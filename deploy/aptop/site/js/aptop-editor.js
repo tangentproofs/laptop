@@ -1,10 +1,47 @@
 /**
- * Tiny CM6 mount helper for the aPToP highlighter (CDN only) + \xx expansions.
+ * CM6 mount helper for the aPToP highlighter (CDN only), optional
+ * keyboard expansions, and a mobile-friendly symbol sheet.
  */
 import { aptopToken, KEYWORDS } from './aptop.js';
-import { expansions } from './expansions.js';
+import { expansions, expansionGroups } from './expansions.js';
 
-export { KEYWORDS, expansions };
+export { KEYWORDS, expansions, expansionGroups };
+
+/** Common aPToP symbols for the insert sheet — glyph + plain name only. */
+export const SYMBOL_SHEET = [
+  { glyph: '∧', name: 'and' },
+  { glyph: '∨', name: 'or' },
+  { glyph: '¬', name: 'not' },
+  { glyph: '⇒', name: 'implies' },
+  { glyph: '⇐', name: 'implied by' },
+  { glyph: '≡', name: 'equivalent' },
+  { glyph: '≢', name: 'not equivalent' },
+  { glyph: '⊤', name: 'true' },
+  { glyph: '⊥', name: 'false' },
+  { glyph: '≠', name: 'not equal' },
+  { glyph: '≤', name: 'less or equal' },
+  { glyph: '≥', name: 'greater or equal' },
+  { glyph: '×', name: 'times' },
+  { glyph: '·', name: 'dot' },
+  { glyph: '′', name: 'prime' },
+  { glyph: '″', name: 'double prime' },
+  { glyph: '∀', name: 'for all' },
+  { glyph: '∃', name: 'exists' },
+  { glyph: '∈', name: 'in' },
+  { glyph: '∉', name: 'not in' },
+  { glyph: '∪', name: 'union' },
+  { glyph: '∩', name: 'intersection' },
+  { glyph: '⊆', name: 'subset' },
+  { glyph: '∘', name: 'compose' },
+  { glyph: '⟹', name: 'long implies' },
+  { glyph: '⟸', name: 'long implied by' },
+  { glyph: '→', name: 'to' },
+  { glyph: '←', name: 'from' },
+  { glyph: '⊢', name: 'turnstile' },
+  { glyph: '∞', name: 'infinity' },
+  { glyph: '□', name: 'box' },
+  { glyph: '◇', name: 'diamond' },
+];
 
 const _expKeys = Object.keys(expansions);
 const _hasLonger = new Set();
@@ -16,7 +53,7 @@ for (const k of _expKeys)
   for (let i = 1; i < k.length; i++)
     _allPrefixes.add(k.substring(0, i));
 
-/** Build CM6 input handlers for \code → Unicode (mirrors platform ui-edit.mts). */
+/** Quiet desktop input handlers: typed escapes → Unicode (not advertised in UI). */
 function expansionExtensions(isolateHistory, EditorView) {
   const expansionInput = EditorView.inputHandler.of((view, from, _to, text) => {
     if (text.length !== 1) return false;
@@ -94,11 +131,95 @@ async function loadStreamLang() {
   });
 }
 
+/** Insert text at the cursor of a CM6 view (or replace the selection). */
+export function insertIntoEditor(view, text) {
+  if (!view) return;
+  const { from, to } = view.state.selection.main;
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+  });
+  view.focus();
+}
+
+/**
+ * Mobile-friendly symbol sheet. Clicking a glyph inserts into getView().
+ * @param {HTMLElement} host  container for the button + popover
+ * @param {() => import('@codemirror/view').EditorView | null} getView
+ */
+export function mountSymbolSheet(host, getView) {
+  host.classList.add('sym-sheet-host');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sym-sheet-btn';
+  btn.setAttribute('aria-haspopup', 'dialog');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.textContent = 'Symbols';
+  btn.title = 'Insert a common aPToP symbol';
+
+  const pop = document.createElement('div');
+  pop.className = 'sym-sheet';
+  pop.hidden = true;
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Common aPToP symbols');
+
+  const head = document.createElement('div');
+  head.className = 'sym-sheet-head';
+  head.innerHTML = '<span>Insert a symbol</span>';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'sym-sheet-close';
+  close.setAttribute('aria-label', 'Close');
+  close.textContent = '×';
+  head.append(close);
+  pop.append(head);
+
+  const grid = document.createElement('div');
+  grid.className = 'sym-sheet-grid';
+  for (const { glyph, name } of SYMBOL_SHEET) {
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'sym-sheet-cell';
+    cell.title = name;
+    cell.innerHTML = `<span class="glyph">${glyph}</span><span class="name">${name}</span>`;
+    cell.addEventListener('click', () => {
+      insertIntoEditor(getView(), glyph);
+      // Keep sheet open on desktop for multiple inserts; close on narrow screens.
+      if (window.matchMedia('(max-width: 640px)').matches) setOpen(false);
+    });
+    grid.append(cell);
+  }
+  pop.append(grid);
+
+  const hint = document.createElement('p');
+  hint.className = 'sym-sheet-hint';
+  hint.textContent = 'Tap a symbol to drop it into the editor.';
+  pop.append(hint);
+
+  function setOpen(open) {
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) pop.querySelector('.sym-sheet-cell')?.focus();
+  }
+
+  btn.addEventListener('click', () => setOpen(pop.hidden));
+  close.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.hidden) setOpen(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (pop.hidden) return;
+    if (!host.contains(e.target)) setOpen(false);
+  });
+
+  host.append(btn, pop);
+  return { button: btn, popover: pop, setOpen };
+}
+
 /**
  * @param {HTMLElement} parent
  * @param {string} doc
  * @param {{ readOnly?: boolean, maxHeight?: string }} [opts]
- * @returns {Promise<import('https://esm.sh/@codemirror/view@6').EditorView>}
  */
 export async function mountAptopEditor(parent, doc, opts = {}) {
   const readOnly = opts.readOnly === true;

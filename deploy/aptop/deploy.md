@@ -26,9 +26,11 @@ Site header + hero on home / interp / examples / Netty must keep these visible.
 | Path | What |
 |------|------|
 | `/` | Static home (`deploy/aptop/site/`) |
-| `/netty/` | Netty three-pane UI (book .calc examples + demos) |
-| `/interp/` | Editable CM6 editor + Run → `/interp/api/` |
-| `/examples/` | Book-flavored snippets with `mountAptopEditor` + `\xx` |
+| `/netty/` | Netty three-pane UI (Node + Lean kernel) |
+| `/interp/` | Editable CodeMirror runner + Symbols sheet (loopback `:4712` may be stubbed) |
+| `/examples/` | Highlighted editable demos + Symbols sheet |
+| `/netty/` book examples | `.calc` files under `netty-web/public/examples/` load into the proof pane |
+| `/docs/` | Optional later |
 
 ## Upstreams (loopback only)
 
@@ -76,7 +78,33 @@ See `nginx-aptop.snippet.conf`: `/netty/` → `:4711/`, `/interp/api/` → `:471
 plus aPToP glyphs (`\=>` ⇒, `\impliedby` ⇐, `\equiv` ≡, `\times` ×, `\cdot` ·, `\prime` ′, …).
 Wired in `mountAptopEditor` via CM6 `inputHandler`.
 
-## Netty demos
+Under `deploy/aptop/site/js/aptop.js`: CDN-based highlighter (no npm of
+CodeMirror into the Lean repo). Keywords from
+`LaPToP/ProgramTheory/InterpreterLangSyntax.lean` `keywords`; `--` line
+comments; operators `:=`, `==`, `-->`, `<--`, `=>`, `||`, `;..`, `/\`, `\/`,
+`⇐`, `⇒`, etc. Wired into `/interp/` and `/examples/`. UI copy shows glyphs and plain names (Symbols sheet); no “backslash codes” jargon.
+
+## Clone notes for cornerbot
+
+```bash
+# on 45.79.174.182 as michal
+cd /home/michal/ver
+git clone https://github.com/tangentproofs/laptop.git   # or git@github.com:tangentproofs/laptop.git
+# or: pull feat/aptop-site for this PR before merge
+cd laptop
+git fetch origin feat/aptop-site && git checkout feat/aptop-site
+export PATH="$HOME/.elan/bin:$PATH"
+lake build netty
+(cd netty-web && npm ci && npm run build)
+# install nginx snippet + aptop-netty.service; do not enable aptop-interp
+```
+
+## Deferred (v1)
+
+- Full interactive apply for program-theory `.calc` steps that need assignment/ok laws the session may not have (falls back to `direct` so the proof pane still fills)
+- Building `interp` / LaPToP+Mathlib on the aptop box
+- Optional Netty law/calc TextMate-style highlighter
+- `/docs/` Verso/blueprint site
 
 Dropdown **book examples…** loads `netty-web/public/examples/*.calc` from
 `LaPToP/Exercises/calc` (ex121, ex136–137, sum, ex139). **demonstration…**

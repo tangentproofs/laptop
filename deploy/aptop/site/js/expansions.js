@@ -1,7 +1,6 @@
 /**
- * Backslash expansions for aPToP / Netty editors (ported from platform
- * web/js/expansions.mts, plus book glyphs still missing there).
- * Type \code → Unicode. Ambiguous prefixes expand on the next non-match.
+ * Symbol table for aPToP editors (ported from platform web/js/expansions.mts,
+ * plus book glyphs). Quiet desktop typing + the Symbols sheet both use this.
  */
 
 /** @typedef {{ label: string, codes: Record<string, string> }} ExpansionGroup */

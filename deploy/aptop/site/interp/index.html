@@ -22,9 +22,10 @@
 
     <h1>Interpreter</h1>
     <p class="lead">
-      Edit aPToP programming notation, then Run. Backslash expansions:
-      <code>\=></code> ⇒ · <code>\equiv</code> ≡ · <code>\times</code> × ·
-      <code>\cdot</code> · · <code>\prime</code> ′ · <code>\impliedby</code> ⇐.
+      Edit aPToP programming notation, then Run. Common symbols:
+      ∧ and · ∨ or · ⇒ implies · ⇐ implied by · ≡ equivalent ·
+      ⊤ true · ⊥ false · × times · · dot · ′ prime.
+      On a phone, tap <strong>Symbols</strong> to insert them.
     </p>
 
     <div class="sources" role="navigation" aria-label="Book and course">
@@ -47,12 +48,12 @@
             <option value="">(custom)</option>
           </select>
         </label>
-        <input id="args" type="text" value="x=12 y=18" placeholder="--n=10 or x=12 y=18"
+        <input id="args" type="text" value="x=12 y=18" placeholder="n=10 or x=12 y=18"
                style="flex:1;min-width:10rem;padding:0.4rem 0.6rem;border-radius:5px;border:1px solid var(--border);background:var(--code-bg);color:var(--fg);font:inherit" />
         <button type="button" class="primary" id="run">Run</button>
         <span class="hint" id="status"></span>
       </div>
-      <p class="exp-hint">Type <code>\xx</code> for symbols (same table as platform / Netty).</p>
+      <div class="editor-tools"><div id="sym-host" class="sym-mount"></div></div>
       <div id="editor" class="editor" aria-label="aPToP program"></div>
       <div id="out" class="out muted" aria-live="polite">Output appears here.</div>
     </div>
@@ -64,7 +65,7 @@
   </div>
 
   <script type="module">
-    import { mountAptopEditor } from '../js/aptop-editor.js';
+    import { mountAptopEditor, mountSymbolSheet } from '../js/aptop-editor.js';
 
     const DEMOS = {
       gcd: `-- Euclid (aPToP interpreter notation)
@@ -94,6 +95,8 @@ B ⇐ if n = #L then ok else s:= s + L n. n:= n+1. B fi`,
     const demoSel = document.getElementById('demo');
     const argsIn = document.getElementById('args');
     let view = null;
+
+    mountSymbolSheet(document.getElementById('sym-host'), () => view);
 
     function apiUrl() {
       const base = window.location.pathname.endsWith('/')

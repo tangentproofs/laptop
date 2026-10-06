@@ -275,7 +275,7 @@ a.book-link.course { color: var(--good); }
   padding: 0.4rem 1rem 0.6rem;
   border-bottom: 1px solid var(--rule);
   background: var(--pane);
-  max-height: 40vh;
+  max-height: 28vh;
   overflow: auto;
 }
 .book-calc summary {
