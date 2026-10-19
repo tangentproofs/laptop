@@ -1,8 +1,8 @@
-# aptop Interpreter web wrapper — loopback :4712
-# Install: sudo cp deploy/aptop/aptop-interp.service /etc/systemd/system/
-#          sudo systemctl daemon-reload && sudo systemctl enable --now aptop-interp
-# MemoryMax covers Node + Lean child. If .lake/build/bin/interp is missing,
-# the service still runs and /run answers with stub:true.
+# STUB — do NOT install or enable.
+# The interpreter web wrapper is not ready. CLI remains `lake exe interp`.
+# When a Node (or other) wrapper exists, bind loopback only on :4712 and
+# mirror aptop-ampheck.service (User=michal, MemoryMax honest for Lean+runner).
+# Until then, /interp/ is a static coming-soon page under deploy/aptop/site/.
 
 [Unit]
 Description=aptop Interpreter web (loopback :4712)
