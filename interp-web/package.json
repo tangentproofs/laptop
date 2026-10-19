@@ -2,7 +2,7 @@
   "name": "interp-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Loopback wrapper: POST program → .lake/build/bin/interp (mirror of netty-web).",
+  "description": "Loopback wrapper: POST program → .lake/build/bin/interp (mirror of ampheck-web).",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
