@@ -4,7 +4,7 @@ Tested with `lake exe interp` on 2026-12-29. "Slide" is Hehner's text in FMSD le
 
 | Slide | In the interpreter | State |
 | --- | --- | --- |
-| `even y`, `odd y` | the same | Added for this video. It means `y mod 2 = 0` and `y mod 2 = 1`. A program can still use `even` or `odd` as a name. |
+| `even y`, `odd y` | the same | Added for this video. It means `y mod 2 = 0` and `y mod 2 = 1`. If a program uses the word anywhere as a name, it is that name in the whole program. |
 | `x^y` | the same | It worked before. The solution does not use it. It only stands in for a specification that has no refinement yet. |
 | `z×x`, `x:= x×x`, `ok`, `if ... then ... else ... fi` | the same | Works. |
 | `t:= t+1` | the same | Works. Here `t` is a normal variable that starts at 0. The interpreter's own clock is `tick` with `--timed`. For every run with `t`, the script also runs the program with `tick`, and the two times must agree. |

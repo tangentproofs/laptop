@@ -175,8 +175,8 @@ ASCII spellings: <== => \\/ /\\ != <= >= * true false; ⧧ is accepted for ≠.
 comparison. log x is the binary logarithm, a real (0 when x is not positive), and
 floor x rounds down to an integer; floor (log x) does not round first, so it is
 exact. log and floor cannot name variables.
-even x and odd x are x mod 2 = 0 and x mod 2 = 1, unless the program has a variable
-or a specification of that name. A comment runs from -- to the end of the line."
+even x and odd x are x mod 2 = 0 and x mod 2 = 1, unless the program uses
+the word anywhere as a name. A comment runs from -- to the end of the line."
 
 /-- The text of an option after its `--name=` prefix. -/
 private def optValue (a : String) (n : Nat) : String := String.ofList (a.toList.drop n)
