@@ -259,6 +259,7 @@ def lineView (d : Doc) (s : Shown) : LineView :=
     expr := l.expr.render
     kind := match l.expr with
       | .neg _ => "neg"
+      | .app _ _ => "app"
       | .bin _ _ _ => "bin"
       | .cond _ _ _ => "cond"
       | .quant _ _ _ _ => "quant"

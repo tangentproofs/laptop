@@ -37,6 +37,7 @@ def Expr.replaceHole (c h : Expr) : Expr :=
   match c with
   | .mvar n => if n == "□" then h else .mvar n
   | .neg a => .neg (a.replaceHole h)
+  | .app f a => .app f (a.replaceHole h)
   | .bin o l r => .bin o (l.replaceHole h) (r.replaceHole h)
   | .cond x y z => .cond (x.replaceHole h) (y.replaceHole h) (z.replaceHole h)
   | .quant k ids d b => .quant k ids (d.replaceHole h) (b.replaceHole h)
@@ -44,7 +45,8 @@ def Expr.replaceHole (c h : Expr) : Expr :=
 
 namespace Arith
 
-/-- A monomial: the identifiers multiplied, sorted. -/
+/-- A monomial: the atoms multiplied, sorted — identifiers, and the powers,
+quotients and logarithms arithmetic does not look inside, each by its text. -/
 abbrev Mono := List String
 
 /-- A polynomial: monomials with nonzero coefficients, sorted, each once. -/
@@ -88,13 +90,27 @@ def toPoly : Expr → Option Poly
   | .bin .add a b => do return add (← toPoly a) (← toPoly b)
   | .bin .sub a b => do return add (← toPoly a) (scale (-1) (← toPoly b))
   | .bin .mul a b => do return mul (← toPoly a) (← toPoly b)
-  | _ => none
+  | e => if isAtom e then some [([e.render], 1)] else none
+where
+  /-- A number that is not a polynomial, which arithmetic treats as an unknown.
+  Its text is not an identifier, so it cannot be mistaken for one. -/
+  isAtom : Expr → Bool
+    | .bin .pow _ _ | .bin .div _ _ | .app .log _ => true
+    | _ => false
+
+/-- The atoms `toPoly` reads an expression as a polynomial of, in order of first
+occurrence. -/
+def atoms : Expr → List Expr
+  | .num _ => []
+  | .bin .add a b | .bin .sub a b | .bin .mul a b => (atoms a ++ atoms b).eraseDups
+  | e => [e]
 
 /-- Whether an expression is visibly a number: a numeral or an arithmetic
 operator at its top. -/
 def isNumberish : Expr → Bool
   | .num _ => true
   | .bin .add _ _ | .bin .sub _ _ | .bin .mul _ _ => true
+  | .bin .pow _ _ | .bin .div _ _ | .app .log _ => true
   | _ => false
 
 /-- The normal form of a comparison of numbers: its kind (`ge`, `eq`, `ne`) and
@@ -178,6 +194,9 @@ partial def diffs (ok : Expr → Expr → Bool) (a b : Expr) : Option (List (Exp
           let dr ← diffs ok r r'
           return dl.map (fun (c, s, t) => (Expr.bin o c r, s, t)) ++
             dr.map (fun (c, s, t) => (Expr.bin o l' c, s, t))
+    | .app f x, .app g y =>
+        if f != g then none else do
+          return (← diffs ok x y).map fun (c, s, t) => (Expr.app f c, s, t)
     | .neg x, .neg y => do
         return (← diffs ok x y).map fun (c, s, t) => (Expr.neg c, s, t)
     | .cond c x y, .cond c' x' y' => do

@@ -1,0 +1,195 @@
+# Fast exponentiation (aPToP lecture 12, slides 1 to 56): the result part.
+#
+# The numbers x and z are integers here, and y and t are natural. Hehner's x and
+# z are rational; Ampheck has no rational numbers yet.
+#
+# 'refine' gives the refinements of the final program. The refinements that the
+# video shows first and then replaces are theorems, with a number at the end.
+
+state x: int
+state y: nat
+state z: int
+state t: nat
+
+laws boolean power refinement
+
+spec Z = z′ = x^y
+spec P = z′ = z×x^y
+spec PosP = y > 0 ⇒ z′ = z×x^y
+spec EvenP = even y ⇒ z′ = z×x^y
+spec OddP = odd y ⇒ z′ = z×x^y
+spec EvenPosP = even y ∧ y > 0 ⇒ z′ = z×x^y
+
+# --- The accumulator starts at 1 -------------------------------------------
+
+refine Z ⟸ z:= 1. P
+    Z ⟸ z:= 1. P                                    definition of P
+=   Z ⟸ z:= 1. z′ = z×x^y                           substitution law
+=   Z ⇐ z′ = 1×x^y                                  arithmetic
+=   Z ⇐ z′ = x^y                                    definition of Z
+=   Z ⇐ Z                                           reflexive
+=   ⊤
+
+# --- The slow program ------------------------------------------------------
+
+theorem P zero: P ⇐ y = 0 ∧ ok
+    P ⇐ y = 0 ∧ ok                                                      definition of P, ok
+=   z′ = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)            context
+=   z = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             context
+=   z = z×x^0 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             power zero
+=   z = z×1 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)               arithmetic
+=   ⊤ ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)                     base
+=   ⊤
+
+theorem P positive: P ⇐ ¬y = 0 ∧ PosP
+    P ⇐ ¬y = 0 ∧ PosP                               positive
+=   P ⇐ y > 0 ∧ PosP                                definition of PosP
+=   P ⇐ y > 0 ∧ (y > 0 ⇒ z′ = z×x^y)                discharge
+=   P ⇐ y > 0 ∧ z′ = z×x^y                          definition of P
+=   P ⇐ y > 0 ∧ P                                   specialization
+=   ⊤
+
+theorem P 1: P ⇐ if y = 0 then ok else PosP fi
+    P ⇐ if y = 0 then ok else PosP fi               refinement by cases
+=   (P ⇐ y = 0 ∧ ok) ∧ (P ⇐ ¬y = 0 ∧ PosP)          P zero
+=   ⊤ ∧ (P ⇐ ¬y = 0 ∧ PosP)                         P positive
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
+
+theorem PosP 1: PosP ⟸ z:= z×x. y:= y–1. P
+    PosP ⟸ z:= z×x. y:= y–1. P                                          definition of P
+=   PosP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law
+=   PosP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law
+=   PosP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of PosP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation
+=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  power
+=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                        specialization
+=   ⊤
+
+# --- Even and odd ----------------------------------------------------------
+
+theorem PosP even: PosP ⇐ even y ∧ EvenPosP
+    PosP ⇐ even y ∧ EvenPosP                                            definition of PosP, definition of EvenPosP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation
+=   z′ = z×x^y ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ y > 0         discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+
+theorem PosP odd: PosP ⇐ ¬even y ∧ OddP
+    PosP ⇐ ¬even y ∧ OddP                                               not even
+=   PosP ⇐ odd y ∧ OddP                                                 definition of PosP, definition of OddP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                 discharge
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ z′ = z×x^y                           portation
+=   z′ = z×x^y ⇐ y > 0 ∧ (odd y ∧ z′ = z×x^y)                           specialization
+=   ⊤
+
+refine PosP ⇐ if even y then EvenPosP else OddP fi
+    PosP ⇐ if even y then EvenPosP else OddP fi                         refinement by cases
+=   (PosP ⇐ even y ∧ EvenPosP) ∧ (PosP ⇐ ¬even y ∧ OddP)                PosP even
+=   ⊤ ∧ (PosP ⇐ ¬even y ∧ OddP)                                         PosP odd
+=   ⊤ ∧ ⊤                                                               identity
+=   ⊤
+
+theorem EvenPosP 1: EvenPosP ⟸ x:= x×x. y:= y div 2. P
+    EvenPosP ⟸ x:= x×x. y:= y div 2. P                                  definition of P
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. z′ = z×x^y                         substitution law
+=   EvenPosP ⟸ x:= x×x. z′ = z×x^(y div 2)                              substitution law
+=   EvenPosP ⇐ z′ = z×(x×x)^(y div 2)                                   definition of EvenPosP
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ z′ = z×(x×x)^(y div 2)              portation
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+
+theorem OddP 1: OddP ⟸ z:= z×x. y:= y–1. P
+    OddP ⟸ z:= z×x. y:= y–1. P                                          definition of P
+=   OddP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law
+=   OddP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law
+=   OddP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of OddP
+=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation
+=   z′ = z×x^y ⇐ odd y ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  odd positive
+=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))          power
+=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                specialization
+=   ⊤
+
+# --- Keep what we know -----------------------------------------------------
+
+theorem EvenPosP 2: EvenPosP ⟸ x:= x×x. y:= y div 2. PosP
+    EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 substitution law
+=   EvenPosP ⟸ x:= x×x. y div 2 > 0 ⇒ z′ = z×x^(y div 2)                substitution law
+=   EvenPosP ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))                   definition of EvenPosP
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))    portation
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))      half
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ z′ = z×(x×x)^(y div 2))      discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+
+refine OddP ⟸ z:= z×x. y:= y–1. EvenP
+    OddP ⟸ z:= z×x. y:= y–1. EvenP                                      definition of EvenP
+=   OddP ⟸ z:= z×x. y:= y–1. even y ⇒ z′ = z×x^y                        substitution law
+=   OddP ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ z′ = z×x^(y–1))            substitution law
+=   OddP ⇐ y–1: nat ∧ (even (y–1) ⇒ z′ = z×x×x^(y–1))                   odd less one
+=   OddP ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))                        definition of OddP
+=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))        portation
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1)) ∧ odd y          discharge
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ z′ = z×x×x^(y–1))                  odd positive
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x×x^(y–1))          power
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x^y)                specialization
+=   ⊤
+
+theorem EvenP zero: EvenP ⇐ y = 0 ∧ ok
+    EvenP ⇐ y = 0 ∧ ok                              definition of EvenP
+=   (even y ⇒ z′ = z×x^y) ⇐ y = 0 ∧ ok              definition of P
+=   (even y ⇒ P) ⇐ y = 0 ∧ ok                       portation
+=   P ⇐ even y ∧ (y = 0 ∧ ok)                       specialization
+⇐   P ⇐ y = 0 ∧ ok                                  P zero
+=   ⊤
+
+theorem EvenP positive: EvenP ⇐ ¬y = 0 ∧ EvenPosP
+    EvenP ⇐ ¬y = 0 ∧ EvenPosP                                           positive
+=   EvenP ⇐ y > 0 ∧ EvenPosP                                            definition of EvenP, definition of EvenPosP
+=   (even y ⇒ z′ = z×x^y) ⇐ y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation
+=   z′ = z×x^y ⇐ even y ∧ (y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y))       discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+
+refine EvenP ⇐ if y = 0 then ok else EvenPosP fi
+    EvenP ⇐ if y = 0 then ok else EvenPosP fi                           refinement by cases
+=   (EvenP ⇐ y = 0 ∧ ok) ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                  EvenP zero
+=   ⊤ ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                                     EvenP positive
+=   ⊤ ∧ ⊤                                                               identity
+=   ⊤
+
+# --- A better first test ---------------------------------------------------
+
+theorem P even: P ⇐ even y ∧ EvenP
+    P ⇐ even y ∧ EvenP                              definition of EvenP
+=   P ⇐ even y ∧ (even y ⇒ z′ = z×x^y)              discharge
+=   P ⇐ even y ∧ z′ = z×x^y                         definition of P
+=   P ⇐ even y ∧ P                                  specialization
+=   ⊤
+
+theorem P odd: P ⇐ ¬even y ∧ OddP
+    P ⇐ ¬even y ∧ OddP                              not even
+=   P ⇐ odd y ∧ OddP                                definition of OddP
+=   P ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                discharge
+=   P ⇐ odd y ∧ z′ = z×x^y                          definition of P
+=   P ⇐ odd y ∧ P                                   specialization
+=   ⊤
+
+refine P ⇐ if even y then EvenP else OddP fi
+    P ⇐ if even y then EvenP else OddP fi           refinement by cases
+=   (P ⇐ even y ∧ EvenP) ∧ (P ⇐ ¬even y ∧ OddP)     P even
+=   ⊤ ∧ (P ⇐ ¬even y ∧ OddP)                        P odd
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
+
+# --- The time variable -----------------------------------------------------
+
+refine EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP
+    EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP                      definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ z′ = z×x^y        substitution law
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               EvenPosP 2
+=   ⊤

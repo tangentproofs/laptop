@@ -85,6 +85,11 @@ has this, and `∀`/`∃` without a `:` is an error rather than a second form. T
 document also says of a scope that "the domain `d` cannot mention `v`", which is
 refused here (`Parser.quantifier`) rather than read and then quietly misused.
 
+`x^y` is the power, and binds more tightly than `×`; `a div b` is the
+whole-number quotient, at the level of `×`. `even a`, `odd a` and `log a` apply
+the three functions the kernel knows, and their argument is an atom: `even (y-1)`
+needs its brackets. So `div`, `even`, `odd` and `log` are reserved as well.
+
 `:` is `exp7` in the document's grammar — the level of `=` and the comparisons —
 and it is membership: `x: nat` says `x` is one of the bunch `nat`. It is here
 because zooming in to the body of a quantifier gains the context `v: d`. None of
@@ -100,6 +105,7 @@ inductive Tok
   /-- A binary operator. -/                 | op (o : BinOp)
   /-- A *large* `= ⇒ ⇐`: the same operator at the lowest precedence. -/
                                             | bigOp (o : BinOp)
+  /-- `even`, `odd`, `log`. -/              | fn (f : Fn)
   /-- `¬`. -/                               | neg
   /-- `⊤`. -/                               | top
   /-- `⊥`. -/                               | bot
@@ -122,6 +128,7 @@ def render : Tok → String
   | op o => o.symbol
   | bigOp .eq => "≡" | bigOp .imp => "⟹" | bigOp .rimp => "⟸"
   | bigOp o => o.symbol
+  | fn f => f.symbol
   | neg => "¬" | top => "⊤" | bot => "⊥"
   | lpar => "(" | rpar => ")" | comma => "," | dot => "·" | period => "."
   | univ => "∀" | exis => "∃"
@@ -169,7 +176,7 @@ private def symbols : List (List Char × Tok) :=
     ("=".toList, .op .eq), ("<".toList, .op .lt), (">".toList, .op .gt),
     ("+".toList, .op .add), ("-".toList, .op .sub),
     ("–".toList, .op .sub), ("−".toList, .op .sub),
-    ("×".toList, .op .mul), ("*".toList, .op .mul),
+    ("×".toList, .op .mul), ("*".toList, .op .mul), ("^".toList, .op .pow),
     ("¬".toList, .neg), ("~".toList, .neg),
     ("⊤".toList, .top), ("⊥".toList, .bot),
     ("(".toList, .lpar), (")".toList, .rpar), (",".toList, .comma),
@@ -195,6 +202,10 @@ private def tokenizeAux : Nat → List Char → Except String (List Tok)
           else if name == "F" then Tok.bot
           else if name == "forall" then Tok.univ
           else if name == "exists" then Tok.exis
+          else if name == "div" then Tok.op .div
+          else if name == "even" then Tok.fn .even
+          else if name == "odd" then Tok.fn .odd
+          else if name == "log" then Tok.fn .log
           else Tok.ident name
         (tokenizeAux fuel rest).map (tok :: ·)
       else
@@ -208,8 +219,8 @@ def tokenize (s : String) : Except String (List Tok) :=
   tokenizeAux cs.length cs
 
 /-- The operators parsed at each precedence level of the grammar above. Level
-`0` holds the large operators, level `4` is prefix `¬` and level `8` is an
-atom, so those three do not appear here. -/
+`0` holds the large operators, level `6` is prefix `¬`, and level `10` and up are
+powers, function applications and atoms, so those do not appear here. -/
 private def opsAt : Nat → List BinOp
   | 0 => [.eq, .imp, .rimp]
   | 3 => [.imp, .rimp]
@@ -217,7 +228,7 @@ private def opsAt : Nat → List BinOp
   | 5 => [.and]
   | 7 => [.eq, .ne, .lt, .gt, .le, .ge, .mem]
   | 8 => [.add, .sub]
-  | 9 => [.mul]
+  | 9 => [.mul, .div]
   | _ => []
 
 /-- The result of parsing a prefix of a token list. -/
@@ -270,7 +281,23 @@ private partial def pLevel (lvl : Nat) (ts : List Tok) : PRes :=
       match ts with
       | .neg :: rest => (pLevel 6 rest).map (fun p => (Expr.neg p.1, p.2))
       | _ => pLevel 7 ts
-  | 10 =>
+  -- `a^b`. The two operands are atoms or function applications, and `x^y^z` is
+  -- refused, since the two ways to read it differ.
+  | 10 => do
+      let (a, r) ← pLevel 11 ts
+      match r with
+      | .op .pow :: rest => do
+          let (b, r') ← pLevel 11 rest
+          match r' with
+          | .op .pow :: _ => .error "write brackets: ‘x^y^z’ can be read in two ways"
+          | _ => .ok (Expr.bin .pow a b, r')
+      | _ => .ok (a, r)
+  | 11 =>
+      match ts with
+      -- `even a`: the argument is an atom, so anything longer needs brackets.
+      | .fn f :: rest => (pLevel 12 rest).map (fun p => (Expr.app f p.1, p.2))
+      | _ => pLevel 12 ts
+  | 12 =>
       match ts with
       -- `∀ids: d· b`. The `·` closes the domain; the body is parsed at the
       -- weakest level and so runs to the end of the expression, which is where

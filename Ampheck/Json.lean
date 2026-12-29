@@ -17,6 +17,7 @@ can be recognised rather than misread.
 namespace Ampheck
 
 deriving instance Lean.ToJson, Lean.FromJson for BinOp
+deriving instance Lean.ToJson, Lean.FromJson for Fn
 deriving instance Lean.ToJson, Lean.FromJson for Quant
 deriving instance Lean.ToJson, Lean.FromJson for Ty
 deriving instance Lean.ToJson, Lean.FromJson for Pos

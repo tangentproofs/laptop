@@ -112,7 +112,52 @@ theorem ne_norm (a b : Int) : (a ≠ b) = ¬(a - b - 0 = 0) := by apply propext;
 theorem eq_zero_neg (p q : Int) (h : p = -q) : (p = 0) = (q = 0) := by apply propext; omega
 theorem ne_zero_neg (p q : Int) (h : p = -q) : (¬(p = 0)) = ¬(q = 0) := by apply propext; omega
 
+/-! ### Powers, halves and logarithms
+
+What the twins of `laws/power.laws` need beyond automation. A power's exponent is
+an `Int` that is read as a natural number, `x ^ y.toNat`, and `log y` is
+`Nat.log2 y.toNat`. -/
+
+theorem pow_zero (x : Int) : x ^ Int.toNat 0 = 1 := by simp
+
+theorem pow_pred (x y : Int) (h : y > 0) :
+    x * x ^ (y - 1).toNat = x ^ y.toNat := by
+  have e : y.toNat = (y - 1).toNat + 1 := by omega
+  rw [e, Int.pow_succ, Int.mul_comm]
+
+theorem pow_half (x y : Int) (h : y % 2 = 0) :
+    (x * x) ^ (y / 2).toNat = x ^ y.toNat := by
+  have e : y.toNat = 2 * (y / 2).toNat := by omega
+  rw [e, Int.pow_mul, Int.pow_succ, Int.pow_succ, Int.pow_zero, Int.one_mul]
+
+theorem log2_mono {m n : Nat} (h : m ≤ n) : m.log2 ≤ n.log2 := by
+  by_cases hm : m = 0
+  · subst hm; simp
+  · have hn : n ≠ 0 := by omega
+    exact (Nat.le_log2 hn).2 (Nat.le_trans (Nat.log2_self_le hm) h)
+
+theorem log_half (y : Int) (h : y % 2 = 0 ∧ y > 0) :
+    (((y / 2).toNat.log2 : Nat) : Int) + 1 = ((y.toNat.log2 : Nat) : Int) := by
+  have e : (y / 2).toNat = y.toNat / 2 := by omega
+  have h2 : 2 ≤ y.toNat := by omega
+  rw [e, Nat.log2_def y.toNat, ite_eq_left h2]
+  omega
+
+theorem log_mono (a b y : Int) (h : a ≤ b + (((y - 1).toNat.log2 : Nat) : Int)) :
+    a ≤ b + ((y.toNat.log2 : Nat) : Int) := by
+  have := log2_mono (show (y - 1).toNat ≤ y.toNat by omega)
+  omega
+
 end Ampheck.Calc
+
+/-- Prove the twin of a law of powers or logarithms. -/
+macro "ampheck_power" : tactic =>
+  `(tactic| first
+    | exact Ampheck.Calc.pow_zero _
+    | exact Ampheck.Calc.pow_pred _ _ (by assumption)
+    | exact Ampheck.Calc.pow_half _ _ (by assumption)
+    | exact Ampheck.Calc.log_half _ (by assumption)
+    | exact Ampheck.Calc.log_mono _ _ _ (by assumption))
 
 /-- Prove that two formulas differ only by association, symmetry and units. -/
 macro "ampheck_ac" : tactic =>
@@ -140,9 +185,9 @@ macro "ampheck_rule" : tactic =>
        (first
          | ampheck_ac
          | (simp only [*, and_true, true_and, Int.reduceLE, Int.le_refl, Int.add_nonneg,
-             Int.mul_nonneg]; done)
+             Int.mul_nonneg, Int.ediv_nonneg, Int.natCast_nonneg]; done)
          | ((simp only [*, and_true, true_and, Int.reduceLE, Int.le_refl, Int.add_nonneg,
-             Int.mul_nonneg]) <;> ampheck_ac))))
+             Int.mul_nonneg, Int.ediv_nonneg, Int.natCast_nonneg]) <;> ampheck_ac))))
 
 /-- Prove one link of a translated calculation by Lean's automation: for the
 steps no law or rule justifies. -/
@@ -157,3 +202,12 @@ macro "ampheck_step" : tactic =>
                   first | grind | (simp <;> grind) | omega)
                | ((repeat' (first | apply exists_congr | apply forall_congr' | intro))
                     <;> first | grind | (simp <;> grind) | omega)))
+
+/-- Prove a premise of a conditional law that no fact of the context states: that
+a `nat` expression is at least zero, from the theorem's own hypotheses. -/
+macro "ampheck_premise" : tactic =>
+  `(tactic| first
+    | assumption
+    | (simp only [*, Int.add_nonneg, Int.mul_nonneg, Int.ediv_nonneg, Int.natCast_nonneg,
+        Int.reduceLE, Int.le_refl]; done)
+    | ampheck_step)

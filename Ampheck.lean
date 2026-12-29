@@ -13,6 +13,7 @@ import Ampheck.Lean
 import Ampheck.Tactics
 import Ampheck.Twins
 import Ampheck.Proofs.Demo
+import Ampheck.Proofs.FastExp
 
 /-!
 # Ampheck

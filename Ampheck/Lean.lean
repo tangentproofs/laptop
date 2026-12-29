@@ -102,6 +102,7 @@ partial def infer (bound : List String) (expect : Option Ty) (env : Tys) : Expr 
       | some t => if bound.contains n then env else note n t env
       | none => env
   | .neg a => infer bound (some .boolean) env a
+  | .app _ a => infer bound (some .number) env a
   | .bin o l r =>
       match o.operandTy with
       | some t => infer bound (some t) (infer bound (some t) env l) r
@@ -186,6 +187,12 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
   | .top => `(True)
   | .bot => `(False)
   | .neg a => do `(¬ $(← term sc .boolean a))
+  | .app f a => do
+      let a ← term sc .number a
+      match f with
+      | .even => `($a % 2 = 0)
+      | .odd => `($a % 2 = 1)
+      | .log => `(((Nat.log2 (Int.toNat $a) : Nat) : Int))
   | .bin .assign (.var x) e => term sc .boolean (sc.prog.assignBody x e)
   | .bin .seq a b =>
       -- A chain of compositions is one chain whichever way the line brackets
@@ -223,6 +230,8 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       | .add, _ => `($a + $b)
       | .sub, _ => `($a - $b)
       | .mul, _ => `($a * $b)
+      | .pow, _ => `($a ^ (Int.toNat $b))
+      | .div, _ => `($a / $b)
       | o, _ => throwError s!"Ampheck: no translation of ‘{o.symbol}’ here"
   | .cond c x y => do
       let c' ← term sc .boolean c
@@ -337,6 +346,7 @@ no law — is proved by `ampheck_step`, and the command says which steps those w
 def unMVar : Expr → Expr
   | .mvar n => .var n
   | .neg a => .neg (unMVar a)
+  | .app f a => .app f (unMVar a)
   | .bin o l r => .bin o (unMVar l) (unMVar r)
   | .cond c x y => .cond (unMVar c) (unMVar x) (unMVar y)
   | .quant k ids d b => .quant k ids (unMVar d) (unMVar b)
@@ -353,6 +363,7 @@ inductive How
 def hasHole : Expr → Bool
   | .mvar n => n == holeName
   | .neg a => hasHole a
+  | .app _ a => hasHole a
   | .bin _ l r => hasHole l || hasHole r
   | .cond c x y => hasHole c || hasHole x || hasHole y
   | .quant _ _ d b => hasHole d || hasHole b
@@ -369,6 +380,7 @@ def plug : Expr → List Part → Part → Option Expr
 def fill (h : Expr) : Expr → Expr
   | .mvar n => if n == holeName then h else .mvar n
   | .neg a => .neg (fill h a)
+  | .app f a => .app f (fill h a)
   | .bin o l r => .bin o (fill h l) (fill h r)
   | .cond c x y => .cond (fill h c) (fill h x) (fill h y)
   | .quant k ids d b => .quant k ids (fill h d) (fill h b)
@@ -380,6 +392,7 @@ def boundToHole : Expr → List (String × Ty)
       if hasHole b then ids.map (·, (domainTy d).getD .number) ++ boundToHole b
       else boundToHole d
   | .neg a => boundToHole a
+  | .app _ a => boundToHole a
   | .bin _ l r => if hasHole l then boundToHole l else boundToHole r
   | .cond c x y => if hasHole c then boundToHole c else if hasHole x then boundToHole x
       else boundToHole y
@@ -397,6 +410,7 @@ partial def renamedToHole (p : Prog) : Expr → List String
       else p.state.map (·.1) ++ renamedToHole p b
   | .quant _ _ d b => if hasHole b then renamedToHole p b else renamedToHole p d
   | .neg a => renamedToHole p a
+  | .app _ a => renamedToHole p a
   | .bin _ l r => if hasHole l then renamedToHole p l else renamedToHole p r
   | .cond c x y => if hasHole c then renamedToHole p c else if hasHole x then renamedToHole p x
       else renamedToHole p y
@@ -416,6 +430,7 @@ def natBoundToHole : Expr → List String
       if hasHole b then (if d == .var "nat" then ids else []) ++ natBoundToHole b
       else natBoundToHole d
   | .neg a => natBoundToHole a
+  | .app _ a => natBoundToHole a
   | .bin _ l r => if hasHole l then natBoundToHole l else natBoundToHole r
   | .cond c x y => if hasHole c then natBoundToHole c else if hasHole x then natBoundToHole x
       else natBoundToHole y
@@ -493,17 +508,16 @@ partial def mono (leaf : Scope → Bool → CommandElabM Term) (sc : Scope) (wan
         | none => `(Exists.imp (fun ($x) => $acc))) inner
   | _ => throwError "Ampheck: no monotonicity through this operator"
 
-/-- An integer expression as a `Lean.Grind.CommRing.Expr`, its identifiers
-numbered by `vs`. -/
-partial def reify (vs : List String) : Expr → CommandElabM Term
+/-- An integer expression as a `Lean.Grind.CommRing.Expr`, its atoms
+(`Arith.atoms`) numbered by `vs`. -/
+partial def reify (vs : List Expr) : Expr → CommandElabM Term
   | .num n => `(Lean.Grind.CommRing.Expr.num $(quote n))
-  | .var x => do
-      let some i := vs.idxOf? x | throwError s!"Ampheck: {x} is not numbered"
-      `(Lean.Grind.CommRing.Expr.var $(quote i))
   | .bin .add a b => do `(Lean.Grind.CommRing.Expr.add $(← reify vs a) $(← reify vs b))
   | .bin .sub a b => do `(Lean.Grind.CommRing.Expr.sub $(← reify vs a) $(← reify vs b))
   | .bin .mul a b => do `(Lean.Grind.CommRing.Expr.mul $(← reify vs a) $(← reify vs b))
-  | e => throwError s!"Ampheck: {e.render} is not an integer expression"
+  | e => do
+      let some i := vs.idxOf? e | throwError s!"Ampheck: {e.render} is not an integer expression"
+      `(Lean.Grind.CommRing.Expr.var $(quote i))
 
 /-- The context a reified expression is read in: its identifiers, as a
 `Lean.RArray`, balanced. -/
@@ -522,8 +536,14 @@ twin `Ampheck.Calc.ring_eq` on the two sides, or on the normal forms of two
 comparisons, or the value of a comparison of numerals. -/
 def arithLeaf (sc : Scope) (s t : Expr) (s' t' : Term) : CommandElabM Term := do
   let some how := Arith.arith s t | throwError "Ampheck: not arithmetic"
-  let vs := (s.vars ++ t.vars).eraseDups
-  let ctx ← rarray (← vs.mapM fun v => term sc .number (.var v))
+  -- What the two sides are polynomials of: the atoms of the sides themselves, or
+  -- of what the comparisons compare.
+  let sides : Expr → List Expr
+    | .bin o a b => if o.isMargin || o == .ne then [a, b] else [.bin o a b]
+    | e => [e]
+  let vs := ((sides s ++ sides t).flatMap Arith.atoms).eraseDups.filter fun e =>
+    e != .top && e != .bot
+  let ctx ← rarray (← vs.mapM fun v => term sc .number v)
   let ringEq (a b : Term) : CommandElabM Term :=
     `((Ampheck.Calc.ring_eq (ctx := $ctx) $a $b (by decide)))
   match how with
@@ -642,7 +662,12 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         let sub ← ctxEq sc facts (n + 1) leaf .boolean r
         `(propext (imp_congr_left (Iff.of_eq $sub)))
   | .cond c x y => do
-      if hasHole c then throwError "Ampheck: no context in a condition"
+      if hasHole c then
+        -- A condition gains nothing: plain congruence through it.
+        let sub ← ctxEq sc facts (n + 1) leaf .boolean c
+        let H := mkIdent `H
+        let body ← term { sc with hole := some (H, []) } ty (.cond (.mvar holeName) x y)
+        return ← `(congrArg (fun ($H : Prop) => $body) $sub)
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
       let t := (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
       if t != .boolean then throwError "Ampheck: a number conditional"
@@ -677,6 +702,7 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
       let (child, rebuild) : Expr × (Expr → Expr) := match e with
         | .bin o l r => if hasHole l then (l, fun c => .bin o c r) else (r, fun c => .bin o l c)
         | .neg a => (a, fun c => .neg c)
+        | .app f a => (a, fun c => .app f c)
         | e => (e, id)
       if child == e then throwError "Ampheck: no congruence here"
       let cty : Ty := match e with
@@ -684,12 +710,21 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
           | some t => t
           | none => (tyIn sc.env (if hasHole l then r else l)).getD
               ((tyIn sc.env child).getD (if Arith.isNumberish child then .number else .boolean))
+        | .app .. => .number
         | _ => .boolean
       let sub ← ctxEq sc facts (n + 1) leaf cty child
       let H := mkIdent `H
       let τ ← leanTy cty
       let body ← term { sc with hole := some (H, []) } ty (rebuild (.mvar holeName))
       `(congrArg (fun ($H : $τ) => $body) $sub)
+
+/-- What the twin of an earlier theorem is applied to: the identifiers it is
+stated over, and for a natural one the hypothesis that it is at least zero. -/
+def theoremArgs (sc : Scope) (v : Variant) : CommandElabM (List Term) :=
+  v.twinArgs.flatMapM fun x => do
+    let isNat := sc.prog.state.any fun (y, d) => (y == x || prime y == x) && d == .var "nat"
+    let a ← term sc .boolean (.var x)
+    if isNat then return [a, ← `((by assumption))] else return [a]
 
 /-- The Lean proof of one application of a law or rule, as a link from `a` to
 `b` (the line the certificate wrote, or the written line it stands for) with
@@ -733,41 +768,67 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
     let x := ident v
     return (guardHyp x.getId.toString, ← `(0 ≤ $x))
   -- The leaf: the step at the place, `S` to `T`.
-  -- A fact of the context: congruence that gains the facts, and the fact itself
-  -- at the leaf.
+  -- A step whose leaf uses facts of the context: congruence that gains the facts,
+  -- and `base` at the leaf, which proves `L = T` from them.
+  let inContext (L : Expr) (base : Scope → List (Expr × Term) → CommandElabM Term) :
+      CommandElabM (Term × How) := do
+    let leaf : Scope → List (Expr × Term) → CommandElabM Term := fun sc' facts => do
+      let b ← base sc' facts
+      let S' ← term sc' sty S
+      let T' ← term sc' sty T
+      let L' ← term sc' sty L
+      if S == L then `((show $S' = $T' from $b))
+      else `((show $S' = $T' from Eq.trans (show $S' = $L' by ampheck_ac) $b))
+    let core ← ctxEq sc [] 0 leaf ty ctx
+    let A' ← term sc ty a
+    let B' ← term sc ty b
+    let CS' ← term sc ty (fill S ctx)
+    let CT' ← term sc ty (fill T ctx)
+    let e ← `(Eq.trans (show $A' = $CS' by ampheck_ac)
+      (Eq.trans (show $CS' = $CT' from $core) (show $CT' = $B' by ampheck_ac)))
+    let pf ← if ty == .boolean then `(Iff.of_eq $e) else pure e
+    return (pf, How.twin)
   if let some v := s.variant then
     if v.law == "context" then
       if v.op != .eq then throwError "Ampheck: a context step in a direction"
       let f := match v.kind with
         | "eqTop" | "topEq" => if v.kind == "eqTop" then v.lhs else v.rhs
         | _ => .bin .eq v.lhs v.rhs
-      let leaf : Scope → List (Expr × Term) → CommandElabM Term := fun sc' facts => do
+      return ← inContext v.lhs fun sc' facts => do
         let some (_, hf) := facts.find? (fun (e, _) =>
             e.normAssoc == f.normAssoc || (match v.kind with
               | "eqTop" | "topEq" => false
               | _ => e.normAssoc == (Expr.bin .eq v.rhs v.lhs).normAssoc))
           | throwError s!"Ampheck: the fact {f.render} is not in the context Lean gains"
-        let S' ← term sc' sty S
-        let T' ← term sc' sty T
-        let L' ← term sc' sty v.lhs
-        let base ← match v.kind with
+        match v.kind with
           | "eqTop" => `(eq_true $hf)
           | "topEq" => `((eq_true $hf).symm)
           | "flip" => `((show $(← term sc' sty v.lhs) = $(← term sc' sty v.rhs) from
               by first | exact ($hf).symm | exact $hf))
           | _ => `((show $(← term sc' sty v.lhs) = $(← term sc' sty v.rhs) from
               by first | exact $hf | exact ($hf).symm))
-        if S == v.lhs then `((show $S' = $T' from $base))
-        else `((show $S' = $T' from Eq.trans (show $S' = $L' by ampheck_ac) $base))
-      let core ← ctxEq sc [] 0 leaf ty ctx
-      let A' ← term sc ty a
-      let B' ← term sc ty b
-      let CS' ← term sc ty (fill S ctx)
-      let CT' ← term sc ty (fill T ctx)
-      let e ← `(Eq.trans (show $A' = $CS' by ampheck_ac)
-        (Eq.trans (show $CS' = $CT' from $core) (show $CT' = $B' by ampheck_ac)))
-      let pf ← if ty == .boolean then `(Iff.of_eq $e) else pure e
-      return (pf, How.twin)
+    -- A conditional reading whose premise the context settles: the twin, with the
+    -- premise proved from the facts gained on the way in, conjunct by conjunct.
+    -- Under a sequential composition nothing is gained, and the step is left to
+    -- the general case below.
+    if (v.kind == "cond" || v.kind == "condFlip") && v.op == .eq && ty == .boolean
+        && !v.twin.isEmpty then
+      let σ := s.subst ++ c.bind
+      let q := (v.premise.getD .top).instantiate σ
+      return ← inContext (v.lhs.instantiate σ) fun sc' facts => do
+        let lawEnv := theoremTys [] [unMVar v.lhs, unMVar v.rhs, unMVar (v.premise.getD .top)]
+        let insts ← if v.vars.isEmpty then theoremArgs sc' v else v.vars.mapM fun x => do
+          let some e := σ.lookup x | throwError s!"Ampheck: {v.law} leaves {x} unbound"
+          term sc' ((tyIn sc'.env e).getD ((lawEnv.lookup x).getD .boolean)) e
+        let rec prove : Expr → CommandElabM Term
+          | .bin .and l r => do `(And.intro $(← prove l) $(← prove r))
+          | e => do
+              match facts.find? (·.1.normAssoc == e.normAssoc) with
+              | some (_, hf) => pure hf
+              -- A `nat` expression is at least zero: the theorem's own hypotheses.
+              | none => `((by ampheck_premise))
+        let inst ← `(($(mkIdent v.twin.toName) $(insts.toArray)* $(← prove q)))
+        if v.kind == "condFlip" then `(($inst).symm) else pure inst
   let (leafProof, how, isEq, fwd) ← match s.rule, s.variant with
     | some .arith, _ =>
         let pf ← arithLeaf scL S T S' T'
@@ -839,10 +900,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
         let insts ← if v.vars.isEmpty && !v.twinArgs.isEmpty then
             -- An earlier theorem: its twin is applied to the identifiers it is
             -- stated over, and their guards.
-            v.twinArgs.flatMapM fun x => do
-              let isNat := p.state.any fun (y, d) => (y == x || prime y == x) && d == .var "nat"
-              let a ← term scL .boolean (.var x)
-              if isNat then return [a, ← `((by assumption))] else return [a]
+            theoremArgs scL v
           else v.vars.mapM fun x => do
             let some e := σ.lookup x | throwError s!"Ampheck: {v.law} leaves {x} unbound"
             term scL ((tyIn scL.env e).getD ((lawEnv.lookup x).getD .boolean)) e

@@ -1,0 +1,11 @@
+# Laws that take a refinement apart (aPToP §4.1.3 and §11.3.1). They are boolean
+# laws, and Ampheck.Laws checks that each is a tautology. They are a list of
+# their own so that a boolean proof is not offered them at every step.
+#
+# 'refinement by cases' is Hehner's Refinement by Cases: a refinement by an 'if'
+# is two refinements, one for each case. 'portation' moves the condition of a
+# specification 'b ⇒ a' over to the program's side.
+
+refinement by cases: a ⇐ if b then c else d fi ≡ (a ⇐ b ∧ c) ∧ (a ⇐ ¬b ∧ d)
+portation: (b ⇒ a) ⇐ c ≡ a ⇐ b ∧ c
+portation: (b ⇒ a) ⇐ c ≡ a ⇐ c ∧ b

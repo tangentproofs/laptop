@@ -39,6 +39,7 @@ where
   noQuant : Expr → Bool
     | .quant .. => false
     | .neg a => noQuant a
+    | .app _ a => noQuant a
     | .bin _ l r => noQuant l && noQuant r
     | .cond c x y => noQuant c && noQuant x && noQuant y
     | _ => true
@@ -63,6 +64,7 @@ open _root_.Lean Elab Command in
         first
           | grind
           | omega
+          | ampheck_power
           | (simp only [Ampheck.Calc.Imp, Ampheck.Calc.Rimp] at *; grind))
     elabCommand cmd
 
@@ -75,6 +77,14 @@ end Ampheck.Twin.boolean
 namespace Ampheck.Twin.number
 ampheck_twins number
 end Ampheck.Twin.number
+
+namespace Ampheck.Twin.power
+ampheck_twins power
+end Ampheck.Twin.power
+
+namespace Ampheck.Twin.refinement
+ampheck_twins refinement
+end Ampheck.Twin.refinement
 
 /-! ### `law`: a law of the lists as a tactic
 
@@ -91,7 +101,7 @@ syntax (name := lawTac) "law " str : tactic
 open _root_.Lean Elab Tactic in
 @[tactic lawTac] def evalLaw : Tactic := fun stx => do
   let name := (stx[1].isStrLit?).getD ""
-  let laws := (Laws.boolean ++ Laws.number).filter fun l => l.name == name && twinnable l
+  let laws := (Laws.boolean ++ Laws.number ++ Laws.power ++ Laws.refinement).filter fun l => l.name == name && twinnable l
   if laws.isEmpty then throwError s!"there is no law ‘{name}’ with a Lean twin"
   let mut alts : Array (TSyntax `tactic) := #[]
   for l in laws do

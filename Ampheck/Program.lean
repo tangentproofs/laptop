@@ -92,6 +92,7 @@ def fresh (avoid : List String) (n : String) : String :=
 def allNames : Expr → List String
   | var n => [n]
   | neg a => allNames a
+  | app _ a => allNames a
   | bin _ l r => allNames l ++ allNames r
   | cond c x y => allNames c ++ allNames x ++ allNames y
   | quant _ ids d b => ids ++ allNames d ++ allNames b
@@ -104,6 +105,7 @@ def substFuel : Nat → List (String × Expr) → Expr → Expr
   | 0, _, e => e
   | _ + 1, σ, var n => (σ.lookup n).getD (var n)
   | f + 1, σ, neg a => neg (substFuel f σ a)
+  | f + 1, σ, app g a => app g (substFuel f σ a)
   | f + 1, σ, bin o l r => bin o (substFuel f σ l) (substFuel f σ r)
   | f + 1, σ, cond c x y => cond (substFuel f σ c) (substFuel f σ x) (substFuel f σ y)
   | f + 1, σ, quant k ids d b =>
@@ -138,13 +140,18 @@ no `ok`, no named specification. -/
 def isPlain (p : Prog) : Expr → Bool
   | .var n => n != "ok" && !(p.specs.any (·.1 == n))
   | .neg a => p.isPlain a
+  | .app _ a => p.isPlain a
   | .bin o l r => o != .assign && o != .seq && p.isPlain l && p.isPlain r
   | .cond c x y => p.isPlain c && p.isPlain x && p.isPlain y
   | .quant _ _ d b => p.isPlain d && p.isPlain b
   | _ => true
 
 /-- Names a declaration may not take: they already mean something. -/
-def reserved : List String := ["ok", "int", "nat", "bin", "bool"]
+def reserved : List String :=
+  ["ok", "int", "nat", "bin", "bool", "div", "even", "odd", "log"]
+
+/-- The domains the kernel and its Lean translation know. -/
+def domains : List Expr := [.var "int", .var "nat", .var "bin", .var "bool"]
 
 /-- Declare state variables. This and `declareSpec` are the only ways a
 declaration is added, for a proof session and a calculation file alike.
@@ -161,6 +168,10 @@ def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
       state variable before it"
   let mut p := p
   for (v, d) in vs do
+    -- A domain the translation does not know would be read as `int`, and the Lean
+    -- theorem would not say what the calculation says.
+    if !domains.contains d then
+      throw s!"‘{d.render}’ is not a domain Ampheck knows; it knows int, nat, bin and bool"
     if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
       throw s!"‘{v}’ cannot be a state variable"
     if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
@@ -193,14 +204,16 @@ def params (p : Prog) : List String :=
 
 /-- Whether an expression is certainly an element of a domain: anything is an
 `int` or a `bin`, as far as the kernel's expressions go, and a `nat` expression
-built from numerals and `nat` state variables by `+` and `×` is a `nat`. -/
+built from numerals and `nat` state variables by `+`, `×` and `div` is a `nat`,
+and so is every `log`. -/
 def staysIn (p : Prog) (d : Expr) (e : Expr) : Bool :=
   d != .var "nat" || natExpr e
 where
   natExpr : Expr → Bool
     | .num _ => true
     | .var v => p.state.lookup v == some (.var "nat")
-    | .bin .add a b | .bin .mul a b => natExpr a && natExpr b
+    | .bin .add a b | .bin .mul a b | .bin .div a b => natExpr a && natExpr b
+    | .app .log _ => true
     | _ => false
 
 /-- `x′ = e` for `x`, `y′ = y` for every other state variable. -/

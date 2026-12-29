@@ -757,6 +757,15 @@ def contextLaws (d : Doc) : List Law := d.stack.flatMap (·.ctx)
 /-- Every law in force: the context first, then the loaded law lists. -/
 def allLaws (d : Doc) : List Law := d.contextLaws ++ d.laws
 
+/-- Whether what is in force settles a premise: every conjunct of it is settled by
+a law (`Law.settles`) — a zoom gains a conjunction as one law per conjunct, so a
+premise is asked for the same way — or says that a `nat` expression is a `nat`. -/
+def settles (d : Doc) (q : Expr) : Bool :=
+  (Expr.splitAnd q).all fun c =>
+    Law.settles d.allLaws c || match c with
+      | .bin .mem e (.var "nat") => d.prog.staysIn (.var "nat") e
+      | _ => false
+
 /-- The parts of the line `e` that a law may be applied to, or that a zoom can
 open a level on: the whole line first, then each main operand in order, then each
 contiguous segment of its association (`Expr.segments`, which is empty unless the
@@ -887,7 +896,7 @@ def suggestions (d : Doc) : List Suggestion :=
                     -- result's are.
                     let q := v.premise.map (·.instantiate σ)
                     let left := match q with
-                      | some q => if Law.settles d.allLaws q then none else some q
+                      | some q => if d.settles q then none else some q
                       | none => none
                     some { law := v.law, op := o, result := r,
                            holes := (r.mvars ++ (left.elim [] Expr.mvars)).eraseDups,
@@ -933,7 +942,7 @@ def applySuggestion (d : Doc) (s : Suggestion) (bind : Subst := []) : Except Str
   -- A premise is asked again after the bindings, because supplying a variable can
   -- turn a premise the laws in force could not settle into one they can.
   let premise := (s.premise.map (·.instantiate bind)).bind fun q =>
-    if Law.settles d.allLaws q then none else some q
+    if d.settles q then none else some q
   let holes := (result.mvars ++ (premise.elim [] Expr.mvars)).eraseDups
   if !holes.isEmpty then
     throw s!"the suggestion leaves {String.intercalate ", " holes} unconstrained; \
