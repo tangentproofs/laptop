@@ -47,7 +47,7 @@ sum       := prod (('+' | '-') prod)*
 prod      := unary (('×' | '*' | 'div' | 'mod') unary)*
 unary     := ('-' | '¬' | '#') unary | pow
 pow       := app ('^' unary)?
-app       := atom atom*
+app       := ('log' | 'floor') app | atom atom*
 atom      := integer | '⊤' | '⊥' | name | '(' exp ')'
            | '[' ']' | '[' exp (';' exp)* ']'
            | 'if' exp 'then' exp 'else' exp 'fi'
@@ -93,6 +93,11 @@ A name written `c! e` or `c?` anywhere is a channel (Section 9.1.1): `c! e`
 outputs `e`, `c?` inputs, `c` in an expression is the last message input and
 `√c` says whether one is waiting. The channel's script so far is the list
 variable named `c`, so an input script is given as its initial value.
+
+`log x` is the binary logarithm, a real, and `floor x` rounds down to an integer.
+Each applies to all the juxtaposed atoms after it, so `log A i` is `log (A i)` and
+`floor log x` is `floor (log x)`, and binds tighter than `^`, as application does
+in the book. `log` and `floor` are keywords, so neither can name a variable.
 
 Juxtaposition is indexing, as in the book: `A i` is item `i` of `A`, and
 `A i j:= e` assigns an item of a two-dimensional array. Each symbol has an ASCII
@@ -212,7 +217,8 @@ def tokenize : ℕ → List Char → Except String Toks
 def keywords : List String :=
   ["ok", "tick", "ensure", "assert", "if", "then", "else", "fi", "while", "do", "od",
    "new", "in", "end", "or", "and", "not", "true", "false", "div", "mod",
-   "exit", "when", "for", "var", "proc", "print", "rand"]
+   "exit", "when", "for", "var", "proc", "print", "rand",
+   "log", "floor"]
 
 /-- Whether a word is a keyword. -/
 def isKeyword (w : String) : Bool := keywords.contains w
@@ -725,13 +731,25 @@ def parseUnary (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
     | some (.sym "¬") => do let (a, st) ← parseUnary f (advance st); .ok (.un .not a, st)
     | some (.sym "#") => do let (a, st) ← parseUnary f (advance st); .ok (.un .len a, st)
     | _ => do
-      let (a, st) ← parseAtom f st
-      let (a, st) ← parseAppTail f a st
+      let (a, st) ← parseApp f st
       match headTok st with
       | some (.sym "^") => do
         let (b, st) ← parseUnary f (advance st)
         .ok (.bin .pow a b, st)
       | _ => .ok (a, st)
+termination_by structural fuel
+
+/-- `app := ('log' | 'floor') app | atom atom*`. -/
+def parseApp (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
+  match fuel with
+  | 0 => .error "expression too long or too deeply nested"
+  | f + 1 =>
+    match headTok st with
+    | some (.word "log") => do let (a, st) ← parseApp f (advance st); .ok (.un .log a, st)
+    | some (.word "floor") => do let (a, st) ← parseApp f (advance st); .ok (a.floor, st)
+    | _ => do
+      let (a, st) ← parseAtom f st
+      parseAppTail f a st
 termination_by structural fuel
 
 /-- Juxtaposition: `a i j ...` indexes `a` by each atom in turn. -/
@@ -1404,8 +1422,9 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   let (names, chans) := internChans chanNames names
   -- `#c.ready` keeps a network's answer to `√c`
   let names := names ++ (chanNames.map (fun c => "#" ++ c ++ ".ready")).filter (!names.contains ·)
-  match procs.find? isKeyword, procs.find? names.contains, chanNames.find? procs.contains with
-  | some w, _, _ => .error s!"the keyword '{w}' cannot be defined"
+  -- a keyword names nothing: not a specification, a parameter or a channel
+  match (procs ++ defs.flatMap (·.2) ++ chanNames).find? isKeyword, procs.find? names.contains, chanNames.find? procs.contains with
+  | some w, _, _ => .error s!"the keyword '{w}' cannot be used as a name"
   | none, some w, _ => .error s!"'{w}' names a variable, a parameter or a channel, not a specification"
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
   | none, none, none =>
@@ -2191,6 +2210,78 @@ theorem rand_one :
       (((prog.runDist 50 init).filter fun (s, _) => s 0 == .int 1).map (·.2)).sum) =
       some (1 / 3) := by decide +kernel
 
+/-! #### Logarithm and floor
+
+The time bound of slide 56 of the fast exponentiation lecture, `t′ ≤ t + log y`,
+needs both. `floor (log y)` is computed on whole numbers, so the kernel checks it;
+`log y` is on `Float`, so `#guard` does. -/
+
+/-- The fast exponentiation of Section 4.2.2, counting its time in `t`, and the check
+that the time is `floor (log y)`. -/
+def fastExpSrc : String :=
+  "k:= y. z:= 1. while y > 0 do if y mod 2 = 1 then z:= z × x. y:= y-1 else ok fi. \
+  if y > 0 then x:= x × x. y:= y div 2. t:= t+1 else ok fi od. b:= t = floor (log k)"
+
+def fastExpToks : Toks :=
+  [.word "k", .sym ":=", .word "y", .sym ".", .word "z", .sym ":=", .num 1, .sym ".",
+   .word "while", .word "y", .sym ">", .num 0, .word "do",
+     .word "if", .word "y", .word "mod", .num 2, .sym "=", .num 1, .word "then",
+       .word "z", .sym ":=", .word "z", .sym "*", .word "x", .sym ".",
+       .word "y", .sym ":=", .word "y", .sym "-", .num 1, .word "else", .word "ok", .word "fi", .sym ".",
+     .word "if", .word "y", .sym ">", .num 0, .word "then",
+       .word "x", .sym ":=", .word "x", .sym "*", .word "x", .sym ".",
+       .word "y", .sym ":=", .word "y", .word "div", .num 2, .sym ".",
+       .word "t", .sym ":=", .word "t", .sym "+", .num 1, .word "else", .word "ok", .word "fi",
+   .word "od", .sym ".",
+   .word "b", .sym ":=", .word "t", .sym "=", .word "floor", .sym "(", .word "log", .word "k", .sym ")"]
+
+/-- `2^13 = 8192` in time `3 = floor (log 13)`. -/
+theorem fastExp_run :
+    ((parseToksWith ["x", "y"] fastExpToks).toOption.bind fun prog =>
+      prog.run 100 (initWith [(0, .int 2), (1, .int 13)])).map (fun s => (s 3, s 4, s 5)) =
+      some (.int 8192, .int 3, .bool true) := by decide +kernel
+
+/-- The value of an expression, with `A = [3; 8]`, `y = 8` and every other variable `0`. -/
+private def valueOf (src : String) : Except String Value :=
+  (parseExpression ["A", "y"] src).map fun (e, _) =>
+    e.eval (initWith [(0, .list [.int 3, .int 8]), (1, .int 8)])
+
+-- `floor`: down, also below `0`; an integer is its own floor.
+#guard ["floor (7/2)", "floor (-1.5)", "floor (0-0.25)", "floor 2.0", "floor y", "floor (0-3)",
+    "floor 16777216.0", "floor 0.0", "floor (1/0)"].map valueOf =
+  [3, -2, -1, 2, 8, -3, 16777216, 0, 0].map fun k => .ok (.int k)
+
+-- `log` is a real, exact on powers of two, also of reals and below `1`.
+#guard ["log y", "log 1", "log 0.25", "log 8.0", "log (2^200)"].map valueOf =
+  [3, 0, -2, 3, 200].map fun k => .ok (.real (Real32.ofInt k))
+#guard ["2.8 < log 7", "log 7 < 2.81", "2 ≤ log 7", "¬(3 ≤ log 7)", "log y = 3", "log 7 ≠ 3", "log 0.3 < 0-1", "0-2 < log 0.3"].all
+  fun e => valueOf e = .ok (.bool true)
+
+-- What has no logarithm has `0`, as division by `0` has.
+#guard ["log 0", "log (0-8)", "log (0-8.0)", "log ⊤", "log A"].all fun e => valueOf e = .ok (.real 0)
+#guard ["floor (log 0)", "floor (log (0-8))"].all fun e => valueOf e = .ok (.int 0)
+
+-- `log` never rounds up to the next integer, so an integer is at most `log n` just when
+-- it is at most `floor (log n)`, and the two ways to the floor agree.
+#guard (List.range 60).all fun i => [2 ^ i - 1, 2 ^ i, 2 ^ i + 1].all fun n =>
+  let v := Value.int (n : ℕ)
+  (Value.real v.log).floor = v.floorLog && v.floorLog = Nat.log2 n
+#guard [0x3effffff, 0x3f7fffff, 0x3fffffff, 0x40ffffff, 1, 0x7f7fffff].all fun x =>
+  (Value.real (Value.real x).log).floor = (Value.real x).floorLog
+
+-- Each function takes the whole application after it, and binds tighter than `^`.
+#guard valueOf "log A 1" = valueOf "log (A 1)"
+#guard valueOf "floor log A 1 + 1" = .ok (.int 4)
+#guard valueOf "floor (log y)^2" = .ok (.int 9)
+#guard valueOf "-floor (log y)" = .ok (.int (-3))
+#guard valueOf "log log 16" = .ok (.real (Real32.ofInt 2))
+
+-- Neither is a name: not of a variable, a parameter, a specification or a channel.
+#guard ["log:= 1", "floor:= 1", "a:= log", "a:= y log", "new log := 1 in ok end", "log ⇐ ok",
+    "P(floor) ⇐ ok P(1)", "log! 1", "floor?", "a:= √log"].all
+  fun src => (parseProgram src).toOption.isNone
+#guard !validName "log" && !validName "floor" && validName "logs" && validName "floor1"
+
 /-- The self-test the binary runs: each demonstration's name, source, and the
 tokens the theorems above are stated of. -/
 def selfTests : List (String × String × Toks) :=
@@ -2203,7 +2294,8 @@ def selfTests : List (String × String × Toks) :=
    ("parSwap", parSwapSrc, parSwapToks), ("seqPar", seqParSrc, seqParToks),
    ("parTime", parTimeSrc, parTimeToks),
    ("items", itemsSrc, itemsToks), ("nested", nestedSrc, nestedToks), ("probEx1", probEx1Src, probEx1Toks),
-   ("probEx2", probEx2Src, probEx2Toks), ("rand", randSrc, randToks)]
+   ("probEx2", probEx2Src, probEx2Toks), ("rand", randSrc, randToks),
+   ("fastExp", fastExpSrc, fastExpToks)]
 
 end Demo
 

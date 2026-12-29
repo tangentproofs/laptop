@@ -313,6 +313,7 @@ theorem depth_pos : ∀ e : Exp, 0 < depth e
   | .un .len a => by simp only [depth]; exact depth_pos a
   | .un .toReal a => by simp only [depth]; exact depth_pos a
   | .un .rneg a => by simp [depth]
+  | .un .log a | .un .floor a | .un .floorLog a => by simp only [depth]; exact depth_pos a
   | .index _ _ => by simp [depth]
   | .cond c _ _ => by simp only [depth]; have := depth_pos c; omega
   | .lit _ | .var _ | .nil | .cons _ _ => by simp [depth]

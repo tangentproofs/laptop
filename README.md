@@ -52,6 +52,8 @@ lake exe interp --demo=deepExit                    # do ... exit 2 when ... od
 echo 'b:= true /\ false == false /\ true' | lake exe interp   # => b = ⊤
 echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 3.500000, y = 5.250000
 echo 'y:= y/2. b:= y = 5. r:= y mod 2' | lake exe interp --y=10   # => y = 5.000000, b = ⊤, r = 1
+echo 'a:= log y. b:= floor (log y)' | lake exe interp --y=7   # => y = 7, a = 2.807355, b = 2
+lake exe interp --demo=fastExp --x=2 --y=13        # the time of fast exponentiation is floor (log y)
 ```
 
 A program file may be written the book's way, as refinements; a name on the
@@ -125,7 +127,13 @@ lists (`[3; 1; 2]`), and a variable never assigned is `0`. `--NAME=EXP` gives a
 variable its initial value. An array is a list variable, as in the book:
 juxtaposition indexes (`A i`), and `A i:= e` is the book's `A:= i→e | A`. The
 book's symbols (`≠ ≤ ≥ ∧ ∨ ¬ ⇒ ×`) are accepted, each with an ASCII spelling.
-`--all` searches for every poststate (`runAll`) instead of running the
+`log x` is the book's binary logarithm, a real, and `floor x` rounds down to an
+integer. `log x` is `0` when `x` is not positive, as `x div 0` is. A real rounds, but
+`log x` never rounds up to the next integer, and `floor (log x)` is computed on
+whole numbers, so it is exact. A sum such as `t + log y` can round, so for a time
+bound with large numbers write `t + floor (log y)`, which is the same bound on a
+whole-number time. `log` and `floor` are keywords, so a variable cannot have either
+name. `--all` searches for every poststate (`runAll`) instead of running the
 deterministic interpreter once, which is what a choice needs. `--timed` adds a
 clock: `tick` advances it, and a false `assert` waits until `∞` where a false
 `ensure` has no poststate at all. `--timed --all` searches on the clock
@@ -180,7 +188,10 @@ of processes, over 32-bit integers and binaries. `≠ ≤ > ≥ ⇒ ⇐` and the
 `== --> <--` are rewritten into the compiled operators, `a ^ n` for a literal
 `n` into a product, and `div`/`mod` by a divisor that may be negative into a
 conditional expression (b4's `dv`/`md` agree with the book's floor division
-only for a positive divisor). It names the first construct
+only for a positive divisor). `floor (log e)` for an integer `e` becomes a sum of
+comparisons with the powers of two (`floorLogB4_eval`); b4 has no logarithm and no
+instruction from a real to an integer, so `log e` alone and the floor of a real are
+refused. It names the first construct
 it does not take, and warns when a value leaves 32 bits. `interp --selftest`
 checks it against the interpreters on the demonstrations.
 

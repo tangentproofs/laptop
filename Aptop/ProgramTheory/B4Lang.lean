@@ -17,7 +17,8 @@ machine, a network on a swarm (`B4.Swarm`). Named statements are laid out from
 `0x100` and called with `cl`; local variables keep their old values on the
 control stack. `≠ ≤ > ≥` are rewritten into `= <` and `¬`, `⇒` into `¬` and
 `∨`, `a ^ n` (for a literal `n`) into products, and `div`/`mod` by a divisor
-that may be negative into a conditional expression, all of which the compiler
+that may be negative into a conditional expression, and `floor (log a)` into a sum
+of comparisons with the powers of two, all of which the compiler
 handles. What the machine computes is, by `CompileB4.load_correct` and
 `CompileNet.swarm_correct`, what the language computes, as long as no value
 leaves 32 bits; `interp --selftest` also compares the two on the demonstrations.
@@ -43,6 +44,13 @@ def Exp.divB4 (op : BinOp) (a b : Exp) : Exp :=
   | .lit (.int k) => if 0 < k then .bin op a b else byNeg a b
   | _ => .cond (.bin .lt b (.lit (.int 0))) (byNeg a b) (.bin op a b)
 
+/-- `floor (log a)` for a 32-bit integer `a`: how many of `2^1, ..., 2^n` are at
+most `a`, with `n = 30`, as `2^31` is not a 32-bit integer. -/
+def Exp.floorLogB4 (a : Exp) : ℕ → Exp
+  | 0 => .lit (.int 0)
+  | n + 1 => .bin .add (a.floorLogB4 n)
+      (.cond (.bin .lt a (.lit (.int (2 ^ (n + 1))))) (.lit (.int 0)) (.lit (.int 1)))
+
 /-- An expression in the operators the compiler takes, or why not. -/
 def Exp.toB4 : Exp → Except String Exp
   | .lit (.int k) => .ok (.lit (.int k))
@@ -52,6 +60,10 @@ def Exp.toB4 : Exp → Except String Exp
   | .un .neg (.lit (.int k)) => .ok (.lit (.int (-k)))
   | .un .neg a => do .ok (.un .neg (← a.toB4))
   | .un .not a => do .ok (.un .not (← a.toB4))
+  -- both are rewritten in `B4Program.prepare`, once it is known what is a real
+  | .un .floor a => do .ok (.un .floor (← a.toB4))
+  | .un .floorLog a => do .ok (.un .floorLog (← a.toB4))
+  | .un .log _ => .error "the b4 compiler takes log only as floor (log e): b4 has no logarithm"
   | .bin op a b => do
     let a ← a.toB4
     let b ← b.toB4
@@ -132,6 +144,39 @@ theorem powB4_eval (a : Exp) (st : St) : ∀ n : ℕ,
     | bool b => simp [BinOp.apply, Value.toInt]
     | list l => simp [BinOp.apply, Value.toInt]
 
+theorem floorLogB4_count (a : Exp) (st : St) {k : ℤ} (ha : a.eval st = .int k) : ∀ n : ℕ,
+    (a.floorLogB4 n).eval st = .int (min n (Nat.log 2 k.toNat) : ℕ)
+  | 0 => by simp [Exp.floorLogB4, Exp.eval]
+  | n + 1 => by
+    have key : k < 2 ^ (n + 1) ↔ Nat.log 2 k.toNat < n + 1 := by
+      have hp : ((2 ^ (n + 1) : ℕ) : ℤ) = 2 ^ (n + 1) := by push_cast; rfl
+      have hpos : 0 < 2 ^ (n + 1) := Nat.two_pow_pos (n + 1)
+      by_cases h0 : k.toNat = 0
+      · simp only [h0, Nat.log_zero_right]; omega
+      · rw [Nat.log_lt_iff_lt_pow (by norm_num) h0]; omega
+    have hc : (Exp.cond (.bin .lt a (.lit (.int (2 ^ (n + 1))))) (.lit (.int 0)) (.lit (.int 1))).eval st =
+        .int (if Nat.log 2 k.toNat < n + 1 then 0 else 1) := by
+      simp only [Exp.eval, ha, BinOp.apply, Value.isReal_int, Bool.or_false, Bool.false_eq_true,
+        ite_false, Value.toInt_int, Value.toBool_bool, decide_eq_true_eq, key]
+      split_ifs <;> rfl
+    have hs : ∀ x y : ℤ, BinOp.apply .add (.int x) (.int y) = .int (x + y) := fun _ _ => rfl
+    show BinOp.apply .add ((a.floorLogB4 n).eval st) (Exp.eval _ st) = _
+    rw [floorLogB4_count a st ha n, hc, hs]
+    congr 1
+    split_ifs with h <;> omega
+
+/-- **`floor (log a)` on b4**: for a 32-bit integer the sum of comparisons is the
+exact floor of the binary logarithm. -/
+theorem floorLogB4_eval (a : Exp) (st : St) {k : ℤ} (ha : a.eval st = .int k) (hk : InRange k) :
+    (a.floorLogB4 30).eval st = (Exp.un .floorLog a).eval st := by
+  have h : Nat.log 2 k.toNat ≤ 30 := by
+    by_cases h0 : k.toNat = 0
+    · simp [h0]
+    · have := (Nat.log_lt_iff_lt_pow (b := 2) (x := 31) (by norm_num) h0).mpr (by have := hk.2; omega)
+      omega
+  rw [floorLogB4_count a st ha 30, min_eq_right h]
+  simp [Exp.eval, ha, UnOp.apply, Value.floorLog_int]
+
 theorem divB4_eval (op : BinOp) (hop : op = .div ∨ op = .mod) (a b : Exp) (st : St) :
     (Exp.divB4 op a b).eval st = BinOp.apply op (a.eval st) (b.eval st) := by
   have hneg : ∀ v : Value, (UnOp.apply .neg v).toInt = - v.toInt := by
@@ -191,7 +236,13 @@ theorem Exp.toB4_eval : ∀ (e e' : Exp), e.toB4 = .ok e' → ∀ st, e'.eval st
     cases ha : a.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, ha] at h
     | ok a' => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, ha] at h; subst h; simp [Exp.eval, ih a' ha st]
-  | case8 op a b iha ihb =>
+  | case8 a ih | case9 a ih =>
+    intro e' h st
+    cases ha : a.toB4 with
+    | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, ha] at h
+    | ok a' => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, ha] at h; subst h; simp [Exp.eval, ih a' ha st]
+  | case10 a => intro e' h st; simp [Exp.toB4] at h
+  | case11 op a b iha ihb =>
     intro e' h st
     cases ha : a.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, ha] at h
@@ -226,12 +277,12 @@ theorem Exp.toB4_eval : ∀ (e e' : Exp), e.toB4 = .ok e' → ∀ st, e'.eval st
               simp only [Exp.eval, hbn]
           · cases h
         all_goals (subst h; simp only [Exp.eval, ea, eb])
-  | case9 x i ih =>
+  | case12 x i ih =>
     intro e' h st
     cases hi : i.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi] at h
     | ok i' => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi] at h; subst h; simp [Exp.eval, ih i' hi st]
-  | case10 c a b ihc iha ihb =>
+  | case13 c a b ihc iha ihb =>
     intro e' h st
     cases hc : c.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hc] at h
@@ -244,8 +295,8 @@ theorem Exp.toB4_eval : ∀ (e e' : Exp), e.toB4 = .ok e' → ∀ st, e'.eval st
         | ok b' =>
           simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hc, ha, hb] at h; subst h
           simp [Exp.eval, ihc c' hc st, iha a' ha st, ihb b' hb st]
-  | case11 x => intro e' h st; simp [Exp.toB4] at h; subst h; rfl
-  | case12 x i j ihi ihj =>
+  | case14 x => intro e' h st; simp [Exp.toB4] at h; subst h; rfl
+  | case15 x i j ihi ihj =>
     intro e' h st
     cases hi : i.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi] at h
@@ -253,12 +304,12 @@ theorem Exp.toB4_eval : ∀ (e e' : Exp), e.toB4 = .ok e' → ∀ st, e'.eval st
       cases hj : j.toB4 with
       | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi, hj] at h
       | ok j' => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi, hj] at h; subst h; simp [Exp.eval, ihi i' hi st, ihj j' hj st]
-  | case13 x i ih =>
+  | case16 x i ih =>
     intro e' h st
     cases hi : i.toB4 with
     | error => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi] at h
     | ok i' => simp [Exp.toB4, bind, Except.bind, pure, Except.pure, hi] at h; subst h; simp [Exp.eval, ih i' hi st]
-  | case14 t h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 =>
+  | case17 =>
     intro e' h st
     unfold Exp.toB4 at h
     split at h <;> first | (exfalso; simp_all) | cases h
@@ -335,7 +386,7 @@ theorem powB4_items (a : Exp) (n : ℕ) : (a.powB4 n).items? = none := by
 theorem toB4_items : ∀ (e e' : Exp), e.toB4 = .ok e' → e'.items? = none := by
   intro e
   induction e using Exp.toB4.induct with
-  | case8 op a b _ _ =>
+  | case11 op a b _ _ =>
     intro e' h
     simp only [Exp.toB4, bind, Except.bind] at h
     cases ha : a.toB4 <;> cases hb : b.toB4 <;> simp only [ha, hb, reduceCtorEq] at h
@@ -345,7 +396,7 @@ theorem toB4_items : ∀ (e e' : Exp), e.toB4 = .ok e' → e'.items? = none := b
       | (split at h <;> (try split_ifs at h) <;>
           simp only [Except.ok.injEq, reduceCtorEq] at h <;> subst h <;>
           first | rfl | exact powB4_items _ _)
-  | case14 t h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 =>
+  | case17 =>
     intro e' h
     unfold Exp.toB4 at h
     split at h <;> first | (exfalso; simp_all) | cases h
@@ -740,6 +791,7 @@ def _root_.Aptop.ProgramTheory.CompileB4.Stmt.mapExp (f : Exp → Exp) : Stmt �
   | .fill x es => .fill x (es.map f)
   | .choice p q => .choice (p.mapExp f) (q.mapExp f)
   | .ensure c => .ensure (f c)
+  | .guard c => .guard (f c)
   | .prob a b p q => .prob (f a) (f b) (p.mapExp f) (q.mapExp f)
   | p => p
 
@@ -759,7 +811,8 @@ def Exp.realB (rv ra : ℕ → Bool) : Exp → Bool
 
 /-- An expression with the operators on reals made explicit, as b4 needs them:
 `+ – × <` on a real become `fa fs fm fl`, an integer meeting a real is converted
-(`fi`), and `-x` on a real flips the sign bit. -/
+(`fi`), and `-x` on a real flips the sign bit. The floor of an integer is the
+integer; the floor of a real stays as it is, and `prepare` refuses it. -/
 def Exp.realize (rv ra : ℕ → Bool) : Exp → Exp
   | .bin op a b =>
     let r := a.realB rv ra || b.realB rv ra
@@ -774,6 +827,7 @@ def Exp.realize (rv ra : ℕ → Bool) : Exp → Exp
     | .rdiv => .bin .rdiv (toR a a') (toR b b')
     | op => .bin op a' b'
   | .un .neg a => if a.realB rv ra then .un .rneg (a.realize rv ra) else .un .neg (a.realize rv ra)
+  | .un .floor a => if a.realB rv ra then .un .floor (a.realize rv ra) else a.realize rv ra
   | .un op a => .un op (a.realize rv ra)
   | .index a i => .index (a.realize rv ra) (i.realize rv ra)
   | .cond c a b => .cond (c.realize rv ra) (a.realize rv ra) (b.realize rv ra)
@@ -815,6 +869,24 @@ def B4Program.reals (bp : B4Program) (s : St) : (ℕ → Bool) × (ℕ → Bool)
     (as.find? fun (x, e) => ra x && ints e).map (·.1)
   (rv, ra, mixed)
 
+/-- Whether an expression takes the floor of a real, or of a real's logarithm. -/
+def Exp.floorsReal (rv ra : ℕ → Bool) : Exp → Bool
+  | .un op a => ((op == .floor || op == .floorLog) && a.realB rv ra) || a.floorsReal rv ra
+  | .bin _ a b | .index a b | .cons a b => a.floorsReal rv ra || b.floorsReal rv ra
+  | .cond c a b => c.floorsReal rv ra || a.floorsReal rv ra || b.floorsReal rv ra
+  | _ => false
+
+/-- Each `floor (log a)` of an integer as the sum of comparisons that is its value
+(`floorLogB4_eval`). -/
+def Exp.expandLog : Exp → Exp
+  | .un .floorLog a => a.expandLog.floorLogB4 30
+  | .un op a => .un op a.expandLog
+  | .bin op a b => .bin op a.expandLog b.expandLog
+  | .index a i => .index a.expandLog i.expandLog
+  | .cond c a b => .cond c.expandLog a.expandLog b.expandLog
+  | .cons a r => .cons a.expandLog r.expandLog
+  | e => e
+
 /-- Whether the compiler has code for an expression. -/
 def Exp.b4Ok : Exp → Bool
   | .lit (.int _) | .lit (.bool _) | .var _ => true
@@ -822,7 +894,7 @@ def Exp.b4Ok : Exp → Bool
   | .bin op a b =>
     [BinOp.add, .sub, .mul, .div, .mod, .eq, .lt, .and, .or, .radd, .rsub, .rmul, .rdiv,
       .rlt].contains op && a.b4Ok && b.b4Ok
-  | .un .neg a | .un .not a | .un .toReal a | .un .rneg a => a.b4Ok
+  | .un .neg a | .un .not a | .un .toReal a | .un .rneg a | .un .floorLog a => a.b4Ok
   | .un .len (.var _) => true
   | .index (.var _) i => i.b4Ok
   | .cond c a b => c.b4Ok && a.b4Ok && b.b4Ok
@@ -904,6 +976,9 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     | .list vs => if ra x then .list (vs.map fun v => .real v.toReal) else .list vs
     | v => v
   for p in bp.procs ++ bp.defs.map (·.2) do
+    if p.exps.any (Exp.floorsReal rv ra) then
+      throw "the b4 compiler takes floor e and floor (log e) only of an integer e: b4 has no \
+        instruction from a real to an integer"
     if !(p.exps.all Exp.b4Ok) then
       throw "the b4 compiler takes only integers, binaries, variables, items of arrays and \
         their lengths (a two-dimensional array must start as a list of lists, or be assigned one)"
@@ -933,9 +1008,11 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
   for (x, y) in copies do
     if arrs.contains x && capOf x != capOf y then
       throw s!"b4's arrays keep their length: {name x} and {name y} have different lengths"
-  -- a check before every access to an array, that the index is inside it
-  let procs := bp.procs.map fun p => (p.expandCopies capOf).guarded capOf
-  let defs := bp.defs.map fun (k, p) => (k, (p.expandCopies capOf).guarded capOf)
+  -- a check before every access to an array, that the index is inside it; and then
+  -- `floor (log a)`, which computes `a` many times, so that `a` is checked once
+  let procs := bp.procs.map fun p => ((p.expandCopies capOf).guarded capOf).mapExp Exp.expandLog
+  let defs := bp.defs.map fun (k, p) =>
+    (k, ((p.expandCopies capOf).guarded capOf).mapExp Exp.expandLog)
   let bp' : B4Program := ⟨procs, defs, bp.names, bp.chans⟩
   let s' : St := fun x => match capOf x, s x with
     | some k, .int _ => .list (List.replicate k (.int 0))
@@ -1150,6 +1227,47 @@ namespace Demo
 #eval b4Outcome ["n"] forLoopToks (fun x => if x = 0 then .int 10 else .int 0) 100000
 #eval b4Outcome ["x", "y"] gcdToks (fun x => if x = 0 then .int 12 else if x = 1 then .int 18 else .int 0) 100000
 #eval b4Outcome ["x", "y"] swapToks (fun x => if x = 0 then .int 1 else if x = 1 then .int 2 else .int 0) 1000
+
+/-! #### `floor` and `log` on b4 -/
+
+/-- Whether b4 computes what the interpreter does, with the integer `k` in `y`. -/
+private def sameOnB4 (src : String) (k : ℤ) : Bool :=
+  let st := initWith [(0, .int k)]
+  match tokenize (src.length + 1) src.toList with
+  | .error _ => false
+  | .ok ts =>
+    match (parseToksWith ["y"] ts), b4Outcome ["y"] ts st 100000 with
+    | .ok prog, .ok b => (prog.run 100 st).any (b.agreesWith prog.names ·)
+    | _, _ => false
+
+/-- The message of the b4 compiler for a program it does not take. -/
+private def b4Error (src : String) (y : Value := .int 8) : String :=
+  match tokenize (src.length + 1) src.toList with
+  | .error e => e
+  | .ok ts => match b4Outcome ["y"] ts (initWith [(0, y)]) 100000 with
+    | .error e => e
+    | .ok _ => ""
+
+-- At each power of two and beside it, to the ends of 32 bits, and where there is no logarithm.
+#guard ((List.range 31).flatMap fun i => [2 ^ i - 1, 2 ^ i, 2 ^ i + 1]).all fun n =>
+  sameOnB4 "a:= floor (log y)" (n : ℕ)
+#guard [0, -1, -8, 2 ^ 31 - 1, -2 ^ 31].all (sameOnB4 "a:= floor (log y)")
+#guard sameOnB4 "a:= floor y + floor (y div 3)" (-7)
+-- In a condition, in an index, and in a loop. An index in it is checked, once.
+#guard sameOnB4 "A:= [5; 6; 7; 8]. a:= A (floor (log y)). b:= 3 ≤ floor (log (A 3))" 8
+#guard sameOnB4 "while floor (log y) > 2 do y:= y div 2. t:= t+1 od" 1000
+
+#guard (tokenize 100 "a:= floor (log (A y))".toList).toOption.any fun ts =>
+  let run := fun k => b4Outcome ["y", "A"] ts (initWith [(0, .int k), (1, .list [.int 3, .int 9])]) 1000
+  (run 1).toOption.any (fun b => b.status == .halted && b.vars == [("y", 1), ("a", 3)]) &&
+    (run 2).toOption.any (·.status == .fault)
+
+-- What b4 cannot do it names: a logarithm that is not rounded, and the floor of a real.
+#guard ((b4Error "a:= log y").splitOn "takes log only as floor (log e)").length = 2
+#guard ((b4Error "a:= y ≤ log y").splitOn "takes log only as floor (log e)").length = 2
+#guard ["a:= floor (y/2)", "a:= floor (log (y/2))", "a:= 1 + floor 2.5"].all fun src =>
+  ((b4Error src).splitOn "only of an integer e").length = 2
+#guard ((b4Error "a:= floor (log y)" (.real 0x41000000)).splitOn "only of an integer e").length = 2
 
 end Demo
 

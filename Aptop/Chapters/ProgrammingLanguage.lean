@@ -1294,7 +1294,7 @@ $`t = \infty`, which the finiteness condition excludes — and that is exactly t
 untimed reading, where it has no behaviour at all.
 :::
 
-:::theorem "interpreter_language" (parent := "programming_language_core") (tags := "programs, interpreter, syntax, arrays, cli, hehner-5.1.0") (effort := "large") (lean := "Aptop.ProgramTheory.Interpreter.Lang.Value, Aptop.ProgramTheory.Interpreter.Lang.Value.decEq, Aptop.ProgramTheory.Interpreter.Lang.Value.index, Aptop.ProgramTheory.Interpreter.Lang.Value.update, Aptop.ProgramTheory.Interpreter.Lang.Value.update_single, Aptop.ProgramTheory.Interpreter.Lang.UnOp.apply, Aptop.ProgramTheory.Interpreter.Lang.BinOp.apply, Aptop.ProgramTheory.Interpreter.Lang.Exp, Aptop.ProgramTheory.Interpreter.Lang.Exp.eval, Aptop.ProgramTheory.Interpreter.Lang.assignIdx, Aptop.ProgramTheory.Interpreter.Lang.assignIdx_nil, Aptop.ProgramTheory.Interpreter.Lang.getElem?_set_ite, Aptop.ProgramTheory.Interpreter.Lang.denote_assignIdx_iff, Aptop.ProgramTheory.Interpreter.Lang.denote_assignIdx_seq, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₁_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₁_test, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₂_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.twoDim_run, Aptop.ProgramTheory.Interpreter.Lang.tokenize, Aptop.ProgramTheory.Interpreter.Lang.parseProg, Aptop.ProgramTheory.Interpreter.Lang.parseExp, Aptop.ProgramTheory.Interpreter.Lang.parseToksWith, Aptop.ProgramTheory.Interpreter.Lang.parseProgramWith, Aptop.ProgramTheory.Interpreter.Lang.renderState, Aptop.ProgramTheory.Interpreter.Lang.Demo.parse_sumTo, Aptop.ProgramTheory.Interpreter.Lang.Demo.sumTo_ten, Aptop.ProgramTheory.Interpreter.Lang.Demo.parse_backtrack, Aptop.ProgramTheory.Interpreter.Lang.Demo.backtrack_runAll, Aptop.ProgramTheory.Interpreter.Lang.Demo.backtrack_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrays_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.big_ops, Aptop.ProgramTheory.Interpreter.Lang.Demo.lt_neg_tokens, Aptop.ProgramTheory.Interpreter.Lang.Demo.selfTests_tokenize")
+:::theorem "interpreter_language" (parent := "programming_language_core") (tags := "programs, interpreter, syntax, arrays, cli, hehner-5.1.0") (effort := "large") (lean := "Aptop.ProgramTheory.Interpreter.Lang.Value, Aptop.ProgramTheory.Interpreter.Lang.Value.decEq, Aptop.ProgramTheory.Interpreter.Lang.Value.index, Aptop.ProgramTheory.Interpreter.Lang.Value.update, Aptop.ProgramTheory.Interpreter.Lang.Value.update_single, Aptop.ProgramTheory.Interpreter.Lang.Value.floorLog_int, Aptop.ProgramTheory.Interpreter.Lang.UnOp.apply, Aptop.ProgramTheory.Interpreter.Lang.BinOp.apply, Aptop.ProgramTheory.Interpreter.Lang.Exp, Aptop.ProgramTheory.Interpreter.Lang.Exp.eval, Aptop.ProgramTheory.Interpreter.Lang.assignIdx, Aptop.ProgramTheory.Interpreter.Lang.assignIdx_nil, Aptop.ProgramTheory.Interpreter.Lang.getElem?_set_ite, Aptop.ProgramTheory.Interpreter.Lang.denote_assignIdx_iff, Aptop.ProgramTheory.Interpreter.Lang.denote_assignIdx_seq, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₁_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₁_test, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrayExample₂_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.twoDim_run, Aptop.ProgramTheory.Interpreter.Lang.tokenize, Aptop.ProgramTheory.Interpreter.Lang.parseProg, Aptop.ProgramTheory.Interpreter.Lang.parseExp, Aptop.ProgramTheory.Interpreter.Lang.parseToksWith, Aptop.ProgramTheory.Interpreter.Lang.parseProgramWith, Aptop.ProgramTheory.Interpreter.Lang.renderState, Aptop.ProgramTheory.Interpreter.Lang.Demo.parse_sumTo, Aptop.ProgramTheory.Interpreter.Lang.Demo.sumTo_ten, Aptop.ProgramTheory.Interpreter.Lang.Demo.parse_backtrack, Aptop.ProgramTheory.Interpreter.Lang.Demo.backtrack_runAll, Aptop.ProgramTheory.Interpreter.Lang.Demo.backtrack_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.arrays_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.big_ops, Aptop.ProgramTheory.Interpreter.Lang.Demo.lt_neg_tokens, Aptop.ProgramTheory.Interpreter.Lang.Demo.fastExp_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.selfTests_tokenize")
 The interpreter's own language. The syntax of {uses "interpreter_cli"}[] ran the
 demonstrations over three integer variables with fixed names; this is the
 language the command line now runs. Programs are still the core syntax of
@@ -1315,7 +1315,11 @@ when an operand is one, and an integer meeting a real is converted. The book's
 reals are exact; these round. $`a \le b` on reals is $`\lnot(b < a)`, which
 differs from IEEE 754 only for NaN. For $`=`, $`\ne` and $`\mathrm{mod}` a real that
 is a whole number is that integer, so after $`y := y/2` for an even $`y` they are
-right on $`y`. $`\mathbf{if}\ a/b\ \mathbf{then}` is the
+right on $`y`.
+$`\log x` is the binary logarithm, a real, and
+$`\mathit{floor}\ x` rounds down to an integer; $`\mathit{floor}\ (\log x)` is computed
+on whole numbers, so it is exact, and on an integer it is `Nat.log 2`
+(`Value.floorLog_int`). $`\mathbf{if}\ a/b\ \mathbf{then}` is the
 probabilistic choice, as before.
 
 The book writes $`=`, $`\Rightarrow` and $`\Leftarrow` at two precedences: small,
@@ -1798,7 +1802,10 @@ compiler's rewrites (`≠ ≤ > ≥ ⇒`, $`a ^ n`, $`\mathbf{div}` and $`\mathb
 a negative divisor) keep the meaning is proved too (`Exp.toB4_eval`,
 `Stmt.toB4_toProg`). The further rewrites `interp --b4` makes just before
 compiling are checked by the self-test, not proved: two-dimensional arrays by
-rows, the operators on reals made explicit, and array copies item by item.
+rows, the operators on reals made explicit, array copies item by item, and
+$`\mathit{floor}\ (\log a)` as a sum of comparisons with the powers of two. That this
+sum has the value of $`\mathit{floor}\ (\log a)` for every 32-bit integer is proved
+(`floorLogB4_eval`).
 :::
 
 :::proof "interpreter_swarm"

@@ -61,7 +61,7 @@ usage: interp [options] [file]
                      --NAME=EXP overrides): sumTo, backtrack, arrays,
                      listSum, exitLoop, deepExit, forLoop, gcd, swap, sort,
                      subset, even,
-                     channel, parSwap, seqPar, parTime, probEx1, probEx2, rand,
+                     channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp,
                      and the networks sendRecv, buffer, deadlock, doubler,
                      pipeline, poll
   --NAME=EXP         the initial value of variable NAME, an expression such as
@@ -80,7 +80,8 @@ usage: interp [options] [file]
                      a || of processes, arrays (A i, A i j, A i:= e, A:= [..],
                      #A; each array keeps its length), backtracking (P or Q,
                      ensure c) and probabilistic choice (if a/b then, rand n)
-                     in a program without ||, on 32-bit integers
+                     in a program without ||, on 32-bit integers; log only
+                     as floor (log e), of an integer e
   --seed=K           the seed of --b4's probabilistic choices (default: the
                      clock)
   --net              run as a network of communicating processes (Chapter 9),
@@ -130,7 +131,7 @@ sum       := prod (('+' | '-') prod)*
 prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' gives a real; 5.0 = 5, and 5.0 mod 2 is 1
 unary     := ('-' | '¬' | '#') unary | pow
 pow       := app ('^' unary)?
-app       := atom atom*
+app       := ('log' | 'floor') app | atom atom*
 atom      := integer | real | '⊤' | '⊥' | name | '(' exp ')'   -- real: 1.5, IEEE single
            | '[' ']' | '[' exp (';' exp)* ']'
            | 'if' exp 'then' exp 'else' exp 'fi'
@@ -171,7 +172,9 @@ indexing: A i is item i of list A, counting from 0, and A i:= e is the book's
 A:= i→e | A. '+' adds integers and catenates lists; #L is the length of L.
 ASCII spellings: <== => \\/ /\\ != <= >= * true false; ⧧ is accepted for ≠.
 ¬ binds tightest, as in the book; the word 'not' binds looser than a
-comparison. A comment runs from -- to the end of the line."
+comparison. log x is the binary logarithm, a real (0 when x is not positive), and
+floor x rounds down to an integer; floor (log x) does not round first, so it is
+exact. log and floor cannot name variables. A comment runs from -- to the end of the line."
 
 /-- The text of an option after its `--name=` prefix. -/
 private def optValue (a : String) (n : Nat) : String := String.ofList (a.toList.drop n)
@@ -225,6 +228,7 @@ def demoDefaults : String → List (String × String)
   | "listSum" => [("L", "[3;4;5]")]
   | "exitLoop" => [("n", "5")]
   | "swap" => [("x", "1"), ("y", "2")]
+  | "fastExp" => [("x", "2"), ("y", "13")]
   | "even" => [("c", "[7]")]
   | "channel" => [("c", "[3;4;5]")]
   | "doubler" => [("c", "[1;2;5]")]
@@ -254,6 +258,7 @@ def demoSrc : String → Option String
   | "probEx1" => some Lang.Demo.probEx1Src
   | "probEx2" => some Lang.Demo.probEx2Src
   | "rand" => some Lang.Demo.randSrc
+  | "fastExp" => some Lang.Demo.fastExpSrc
   | "sendRecv" => some Lang.Demo.sendRecvSrc
   | "buffer" => some Lang.Demo.bufferSrc
   | "deadlock" => some Lang.Demo.deadlockSrc
@@ -452,6 +457,7 @@ def runSelfTest : IO UInt32 := do
      ("forLoop", ["n"], Lang.Demo.forLoopToks, given [(0, 10)]),
      ("gcd", ["x", "y"], Lang.Demo.gcdToks, given [(0, 12), (1, 18)]),
      ("swap", ["x", "y"], Lang.Demo.swapToks, given [(0, 1), (1, 2)]),
+     ("fastExp", ["x", "y"], Lang.Demo.fastExpToks, given [(0, 2), (1, 13)]),
      ("sort", ["n", "A"], Lang.Demo.sortToks, Function.update (given [(0, 6)]) 1
        (.list ([5, 3, 9, 1, 4, 2].map .int)))]
   -- The allocator: read from its source, it is the statement proved (Alloc.alloc_sEval).
@@ -721,7 +727,7 @@ def main (args : List String) : IO UInt32 := do
       | some name =>
         match demoSrc name with
         | some src => pure (Except.ok src)
-        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, sendRecv, buffer, deadlock, doubler or pipeline)")
+        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp, sendRecv, buffer, deadlock, doubler or pipeline)")
       | none => readSource o
     let o := match o.demo with
       | some name =>
