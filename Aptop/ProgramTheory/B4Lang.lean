@@ -876,6 +876,8 @@ def Exp.mayNonInt (v a : ℕ → Bool) : Exp → Bool
   | .lit (.int _) => false
   | .var x => v x
   | .index (.var x) _ => a x
+  -- an item of a row: judged once the rows are laid out, when it is `.index (.var x) _`
+  | .index (.index _ _) _ => false
   | .un .neg e => e.mayNonInt v a
   | .un .len _ | .un .floor _ | .un .floorLog _ => false
   | .bin op e e' =>
@@ -906,12 +908,14 @@ def _root_.Aptop.ProgramTheory.CompileB4.Stmt.messages :
   | _ => ([], [], [])
 
 /-- Which variables and which arrays may hold a value that is not an integer: those
-that start with one, or may be given one by an assignment or by a message, and each
-variable that is an array (the least such sets, by iteration). -/
+that start with one, or may be given one by an assignment, by a copy `x:= y` of an
+array or by a message, and each variable that is an array (the least such sets, by
+iteration). -/
 def B4Program.nonInts (bp : B4Program) (s : St) : (ℕ → Bool) × (ℕ → Bool) :=
   let ss := bp.procs ++ bp.defs.map (·.2)
   let vs := ss.flatMap (·.assigned.1)
   let as := ss.flatMap (·.assigned.2)
+  let copies := ss.flatMap Stmt.copies
   let sends := ss.flatMap (·.messages.1)
   let recvs := ss.flatMap (·.messages.2.1)
   let isInt : Value → Bool := fun | .int _ => true | _ => false
@@ -926,7 +930,7 @@ def B4Program.nonInts (bp : B4Program) (s : St) : (ℕ → Bool) × (ℕ → Boo
   let step := fun ((v, a, c) : List ℕ × List ℕ × List ℕ) =>
     let non := Exp.mayNonInt v.contains a.contains
     ((v ++ (vs.filter (non ·.2)).map (·.1) ++ (recvs.filter (c.contains ·.1)).map (·.2)).eraseDups,
-     (a ++ (as.filter (non ·.2)).map (·.1)).eraseDups,
+     (a ++ (as.filter (non ·.2)).map (·.1) ++ (copies.filter (a.contains ·.2)).map (·.1)).eraseDups,
      (c ++ (sends.filter (non ·.2)).map (·.1)).eraseDups)
   -- each round that is not the last adds a variable, an array or a channel
   let rounds := 2 * bp.names.length + bp.chans.length + 1
@@ -974,6 +978,15 @@ def B4Program.dims (bp : B4Program) (s : St) : ℕ → Option (ℕ × ℕ) := fu
         | none => none
       | [] => none
 
+/-- Refuse `floor` of what may not be an integer: it is nothing to do for an integer,
+and b4 cannot do it for another value. -/
+def B4Program.checkFloors (bp : B4Program) (s : St) : Except String Unit :=
+  let (v, a) := bp.nonInts s
+  if (bp.procs ++ bp.defs.map (·.2)).any fun p => p.exps.any (Exp.floorsNonInt v a) then
+    .error "the b4 compiler takes floor e and floor (log e) only of an integer e: b4 has no \
+      instruction from a real to an integer, and a word does not say if it is a binary"
+  else .ok ()
+
 /-- Get a program ready for b4's arrays, which keep their length: find the arrays
 (the variables indexed, measured with `#`, assigned a list literal, or copied to
 or from one) and their lengths (the list each starts with, or else the literal
@@ -1001,17 +1014,14 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     if (((bp.procs ++ bp.defs.map (·.2)).flatMap Stmt.fillsOf).filter (·.1 == x)).any
         (·.2.length != r) then
       throw s!"b4's arrays keep their length: {name x} has {r} rows"
+  -- `floor` twice: here a row `A i` is still a list, and below each item is `A k`
+  bp.checkFloors s
   let bp : B4Program := ⟨bp.procs.map (·.flat2 dims), bp.defs.map fun (k, p) => (k, p.flat2 dims),
     bp.names, bp.chans⟩
   let s : St := fun x => match dims x, s x with
     | some _, .list rs => .list (rs.flatMap (·.toList))
     | _, v => v
-  -- `floor`, which is nothing to do for an integer, and which b4 cannot do for a real
-  let (nv, na) := bp.nonInts s
-  for p in bp.procs ++ bp.defs.map (·.2) do
-    if p.exps.any (Exp.floorsNonInt nv na) then
-      throw "the b4 compiler takes floor e and floor (log e) only of an integer e: b4 has no \
-        instruction from a real to an integer, and a word does not say if it is a binary"
+  bp.checkFloors s
   -- reals: the operators on them made explicit, integer literals given to them made reals
   let (rv, ra, mixed) := bp.reals s
   if let some x := mixed then
@@ -1339,6 +1349,18 @@ private def b4Error (src : String) (y : Value := .int 8) : String :=
     "(c! 2.5) || (c?. a:= floor c)", "(c! y > 1) || (c?. a:= floor (log c))",
     "(c! y > 1) || (c?. d! c) || (d?. a:= floor d)", "(c! 1) || (a:= floor √c. c?)"].all fun src =>
   ((b4Error src).splitOn "only of an integer e").length = 2
+-- Items also move without a store: by a copy, a chain of copies, a copy in a loop before
+-- the binary is stored, or a copy of rows. A row of a two-dimensional array is a list.
+#guard ["A:= [true]. B:= A. a:= floor (B 0)", "A:= [y > 1]. B:= A. C:= B. a:= floor (log (C 0))",
+    "A:= [1.5]. B:= A. a:= floor (B 0)", "A:= [true]. B:= A. x:= B 0. a:= floor x",
+    "A:= [0]. B:= [0]. while y > 0 do a:= floor (B 0). B:= A. A 0:= y > 1. y:= y-1 od",
+    "A:= [[true; true]]. B:= [[0; 0]]. B:= A. a:= floor (B 0 0)", "A:= [[1; 2]; [3; 4]]. A 0 1:= y > 1. a:= floor (A 1 1)",
+    "A:= [[1; 2]; [3; 4]]. a:= floor (A 1)", "A:= [[1; 2]; [3; 4]]. x:= A 1. a:= floor x",
+    "A:= [[1; 2]; [3; 4]]. C:= [0]. C 0:= A 1. a:= floor (log (C 0))"].all fun src =>
+  ((b4Error src).splitOn "only of an integer e").length = 2
+#guard ["A:= [y; 2]. B:= A. C:= B. a:= floor (C 0) + floor (log (C 1))",
+    "A:= [[y; 2]; [3; 4]]. B:= [[0; 0]; [0; 0]]. B:= A. a:= floor (B 0 0) + floor (log (A 1 1))",
+    "A:= [true]. B:= [y]. A:= B. a:= y"].all (sameOnB4 · 8)
 -- An integer that comes the same ways is taken.
 #guard ["p:= y. q:= p. a:= floor q", "P(p) ⇐ a:= floor p\nP(y+1)", "A:= [0; 0]. A 1:= y. a:= floor (A 1) + #A",
     "p:= y > 1. a:= floor (if p then y else 0 fi)", "x:= y/2. a:= floor (y div 2)",
