@@ -5,23 +5,14 @@ home + Ampheck under `/ampheck/`, the interpreter runner under `/interp/`.
 This directory is the survey and the one path cornerbot / the Linode host should
 follow. Do **not** build Mathlib-heavy Aptop/interp on the aptop box for v1.
 
-Repo is **public**: `https://github.com/tangentproofs/laptop`. Checkout:
+Repo is **public**: `https://github.com/tangentproofs/laptop` (clone as
+`michal` / `tangentstorm` via HTTPS or SSH). Checkout on the host:
 
 ```
 /home/michal/ver/laptop
 ```
 
-Host: tangentcode Linode `45.79.174.182`.
-
-## Canonical book + course (link prominently)
-
-| What | URL |
-|------|-----|
-| aPToP book | https://www.cs.toronto.edu/~hehner/aPToP/ (also hehner.ca/aPToP) |
-| PDF | https://www.cs.toronto.edu/~hehner/aPToP/aPToP.pdf |
-| FMSD video course | https://www.cs.utoronto.ca/~hehner/FMSD/ (also hehner.ca/FMSD) |
-
-Site header + hero on home / interp / examples / Netty must keep these visible.
+Host: tangentcode Linode `45.79.174.182` (box ~4 GB RAM, disk tight).
 
 ## Public layout
 
@@ -192,9 +183,10 @@ curl -s http://127.0.0.1:4712/health        # ok:true, binExists true/false
 curl -s -XPOST https://aptop.tangentcode.com/interp/api/run -d '{"demo":"gcd"}'
 ```
 
-Both units set `MemoryMax=768M`.
+Confirm `node` path (`which node` → often `/usr/bin/node`). Adjust
+`ExecStart` if needed.
 
-## nginx
+## MemoryMax / disk
 
 | Concern | Guidance |
 |---------|----------|
@@ -206,9 +198,7 @@ Both units set `MemoryMax=768M`.
 
 Warn: a full Mathlib build will thrash this box. v1 ships home + Ampheck only.
 
-`deploy/aptop/site/js/expansions.js` (ported from platform `web/js/expansions.mts`)
-plus aPToP glyphs (`\=>` ⇒, `\impliedby` ⇐, `\equiv` ≡, `\times` ×, `\cdot` ·, `\prime` ′, …).
-Wired in `mountAptopEditor` via CM6 `inputHandler`.
+## CodeMirror (interpreter language)
 
 Under `deploy/aptop/site/js/aptop.js`: CDN-based highlighter (no npm of
 CodeMirror into the Lean repo). Keywords from
@@ -239,6 +229,3 @@ lake build ampheck
 - Optional Ampheck law/calc TextMate-style highlighter
 - `/docs/` Verso/blueprint site
 
-Dropdown **book examples…** loads `netty-web/public/examples/*.calc` from
-`LaPToP/Exercises/calc` (ex121, ex136–137, sum, ex139). **demonstration…**
-keeps live kernel demos with **portation** first; gap/fold/merge secondary.

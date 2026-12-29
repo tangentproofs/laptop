@@ -39,8 +39,6 @@ let note = '';
 let noteIsError = false;
 /** Whether the panes are drawn as the command line prints them. */
 let asText = false;
-/** Book .calc example currently shown (from LaPToP/Exercises/calc). */
-let bookExample: { name: string; text: string } | null = null;
 /** What the direct-entry and start rows hold, kept across a redraw. */
 const typed = { start: '', direct: '', ty: 'boolean', startConn: '⇐', directConn: '' };
 /** Book .calc currently loaded (source kept for optional reference). */
@@ -51,41 +49,6 @@ let bookTheorems: CalcTheorem[] = [];
 let examplesManifest: ExamplesManifest | null = null;
 
 
-
-/** Book calculation files shipped under public/examples/ (aPToP §10.4). */
-const BOOK_CALCS: { id: string; label: string; file: string }[] = [
-  { id: 'ex121', label: 'ex121 (ch4 · substitution)', file: 'examples/ch4.calc' },
-  { id: 'ex136', label: 'ex136 (ch4b · boolean assign)', file: 'examples/ch4b.calc' },
-  { id: 'ex137', label: 'ex137 (ch4c · swap / sum)', file: 'examples/ch4c.calc' },
-  { id: 'sum', label: 'sum (ex140 implementation)', file: 'examples/sum.calc' },
-  { id: 'ex139', label: 'ex139 (nat loop refine)', file: 'examples/ex139.calc' },
-];
-
-/** Interactive demos still in the kernel; portation first, UI gadgets last. */
-const UI_DEMOS = ['portation', 'discharge', 'minimize', 'segment', 'segfold', 'gap', 'fold', 'merge'];
-
-function examplesBase(): string {
-  const base = window.location.pathname.endsWith('/')
-    ? window.location.pathname
-    : window.location.pathname.replace(/\/[^/]*$/, '/');
-  return base;
-}
-
-async function loadBookCalc(file: string, label: string): Promise<void> {
-  try {
-    const res = await fetch(examplesBase() + file);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    bookExample = { name: label, text };
-    note = `book example: ${label} (read-only calc — use demonstration… for live portation)`;
-    noteIsError = false;
-    draw();
-  } catch (e) {
-    note = `book example: ${String(e)}`;
-    noteIsError = true;
-    draw();
-  }
-}
 
 /** Make an element. */
 function el<K extends keyof HTMLElementTagNameMap>(

@@ -5,8 +5,7 @@ require VersoBlueprint from git
   "https://github.com/tangentforks/verso-blueprint" @ "bump/lean-4.35"
 
 -- The b4 virtual machine, which Hehner's language is compiled to
--- (`Aptop.ProgramTheory.CompileB4`). Pinned to a commit of the branch carrying
--- its formalization until that is merged.
+-- (`Aptop.ProgramTheory.CompileB4`). Its formalization is on b4's main branch.
 require b4 from git
   "https://github.com/tangentstorm/b4" @ "main" / "imp/lean"
 
