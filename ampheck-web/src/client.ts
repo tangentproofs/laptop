@@ -81,9 +81,45 @@ function apiUrl(): string {
  */
 let holdStatusNote = false;
 
+/**
+ * Which action owns the proof. An action is one thing the user asked for, and
+ * may take many requests (a book replay, a tutorial step's setup). Starting an
+ * action supersedes the one before it, which then sends nothing more and draws
+ * nothing more.
+ */
+let action = 0;
+
+/** Start a new action; the answer says whether it is still the current one. */
+function beginAction(): () => boolean {
+  const mine = ++action;
+  // A superseded load must not go on holding the status bar.
+  holdStatusNote = false;
+  return () => mine === action;
+}
+
+/** The last request's turn: requests go out one at a time, so a superseded
+ * request that is already on its way is answered before the next one is sent,
+ * and can neither reach the kernel after it nor draw over its answer. */
+let turn: Promise<unknown> = Promise.resolve();
+
+/** Send one request of an action, unless the action has been superseded by the
+ * time its turn comes. `null` when it was, or when there was no answer. */
+function sendFor(current: () => boolean, op: Op, arg = ''): Promise<Response | null> {
+  const mine = turn.then(() => (current() ? request(current, op, arg) : null));
+  turn = mine.catch(() => null);
+  return mine;
+}
+
+/** A request that is an action of its own: what a click or a key sends. Reading
+ * the session changes nothing, so it does not supersede a replay. */
+function send(op: Op, arg = ''): Promise<Response | null> {
+  const reads = op === 'save' || op === 'state';
+  return sendFor(reads ? () => true : beginAction(), op, arg);
+}
+
 /** Ask the kernel, then redraw. A refused request leaves the state alone and
  * says why, which is what the kernel's answer already carries. */
-async function send(op: Op, arg = ''): Promise<Response | null> {
+async function request(current: () => boolean, op: Op, arg: string): Promise<Response | null> {
   let answer: Response;
   try {
     const res = await fetch(apiUrl(), {
@@ -93,6 +129,7 @@ async function send(op: Op, arg = ''): Promise<Response | null> {
     });
     answer = (await res.json()) as Response;
   } catch (e) {
+    if (!current()) return null;
     if (!holdStatusNote) {
       note = `the server: ${String(e)}`;
       noteIsError = true;
@@ -101,6 +138,9 @@ async function send(op: Op, arg = ''): Promise<Response | null> {
     return null;
   }
   if (answer.state) state = answer.state;
+  // The kernel did carry this out, so the state is kept, but what to say about
+  // it belongs to the action that has taken over.
+  if (!current()) return null;
   if (!holdStatusNote) {
     note = answer.ok ? '' : answer.error;
     noteIsError = !answer.ok;
@@ -135,9 +175,6 @@ type LoadCalcOpts = {
   reason?: string;
 };
 
-/** Serial so a late reply from an older load cannot overwrite a newer pick. */
-let loadGen = 0;
-
 /** Manifest status line: `MISSING: "ex5a" — law gap — …`. */
 function statusNote(tag: string, name: string, reason: string, detail = ''): string {
   const why = reason ? ` — ${reason}` : '';
@@ -148,22 +185,25 @@ function statusNote(tag: string, name: string, reason: string, detail = ''): str
 /** Replay Ampheck script lines into the kernel (proof pane).
  * Strict: every `apply` must succeed — no silent `direct` fallback.
  * With allowGaps: a failed `apply LAW : CONN EXPR` falls back to `direct CONN EXPR`
- * so FAIL calcs still open with red ! gaps for inspection. */
-async function replayScript(lines: string[], allowGaps = false): Promise<boolean> {
-  await send('reset');
+ * so FAIL calcs still open with red ! gaps for inspection.
+ * Stops, answering false, as soon as another action supersedes `current`. */
+async function replayScript(
+  current: () => boolean, lines: string[], allowGaps = false,
+): Promise<boolean> {
+  if (await sendFor(current, 'reset') === null) return false;
   for (const line of lines) {
     const t = line.trim();
     if (t === '' || t.startsWith('#')) continue;
     const word = t.split(/\s+/)[0] ?? '';
     if (word === 'proof' || word === 'suggest' || word === 'context') continue;
-    const a = await send('cmd', t);
+    const a = await sendFor(current, 'cmd', t);
     if (a === null) return false;
     if (!a.ok) {
       if (allowGaps && word === 'apply') {
         // `apply LAW : CONN EXPR` or `apply LAW : CONN EXPR with …` → direct CONN EXPR
         const m = t.match(/^apply\s+[^:]+:\s*([=≡⇒⇐≤≥⟹⟸])\s+(.+?)(?:\s+with\s+.+)?$/);
         if (m) {
-          const d = await send('cmd', `direct ${m[1]} ${m[2]!.trim()}`);
+          const d = await sendFor(current, 'cmd', `direct ${m[1]} ${m[2]!.trim()}`);
           if (d === null || !d.ok) return false;
           continue;
         }
@@ -191,8 +231,7 @@ async function loadBookCalc(
   const displayOnly = opts.displayOnly === true;
   const tag = opts.status ?? '';
   const reason = opts.reason ?? '';
-  const gen = ++loadGen;
-  const stillCurrent = () => gen === loadGen;
+  const stillCurrent = beginAction();
   // PASS clears any prior hold; FAIL/MISSING hold the status through replay.
   holdStatusNote = tag !== '';
 
@@ -229,7 +268,7 @@ async function loadBookCalc(
     if (displayOnly) {
       const full = theoremToScript(th, false);
       const goal = full === null ? [] : startOnlyScript(full);
-      const ok = await replayScript(goal, false);
+      const ok = await replayScript(stillCurrent, goal, false);
       if (!stillCurrent()) return;
       note = statusNote(
         tag || 'MISSING',
@@ -250,7 +289,7 @@ async function loadBookCalc(
       draw();
       return;
     }
-    const ok = await replayScript(script, allowGaps);
+    const ok = await replayScript(stillCurrent, script, allowGaps);
     if (!stillCurrent()) return;
     const gappy = state !== null && state.lines.some((l) => l.gap);
     if (allowGaps) {
@@ -274,8 +313,12 @@ async function loadBookCalc(
         ? `“${th.name}” left a gap (!) — not a valid Ampheck session`
         : `“${th.name}” failed to apply a step — not a valid Ampheck session`;
       noteIsError = true;
-      await send('reset');
+      const why = note;
+      await sendFor(stillCurrent, 'reset');
       if (!stillCurrent()) return;
+      // The reset was carried out and cleared the bar; say why it was needed.
+      note = why;
+      noteIsError = true;
     }
     draw();
   } catch (e) {
@@ -286,7 +329,7 @@ async function loadBookCalc(
     noteIsError = true;
     draw();
   } finally {
-    if (gen === loadGen) holdStatusNote = false;
+    if (stillCurrent()) holdStatusNote = false;
   }
 }
 
@@ -699,6 +742,8 @@ function itemReason(it: ManifestItem): string {
 /** Open a calc or demo from the hierarchical list.
  * PASS: strict apply-only. FAIL: load with gaps. MISSING: display-only stub. */
 function chooseExample(it: ManifestItem): void {
+  // Every choice takes over, also one that only shows a note.
+  beginAction();
   if ((it.kind ?? 'calc') === 'demo') {
     if (it.status !== 'pass') return;
     const demoId = it.id.startsWith('demo:') ? it.id.slice(5) : it.id;
@@ -862,7 +907,10 @@ function toolbar(s: StateView | null): HTMLElement {
   const file = el('input', { type: 'file', accept: '.json,application/json', id: 'load' });
   file.addEventListener('change', () => {
     const f = file.files?.[0];
-    if (f) void f.text().then((t) => send('load', t));
+    if (f) {
+      const current = beginAction();
+      void f.text().then((t) => sendFor(current, 'load', t));
+    }
     file.value = '';
   });
   bar.append(el('label', { class: 'load', title: 'load a proof file' }, 'load', file));
@@ -965,7 +1013,10 @@ function keys(e: KeyboardEvent): void {
 document.addEventListener('keydown', keys);
 draw();
 void send('state').then(() => initTutorial({
-  send: (op, arg = '') => send(op, arg),
+  begin: () => {
+    const current = beginAction();
+    return { current, send: (op, arg = '') => sendFor(current, op, arg) };
+  },
   state: () => state,
   redraw: draw,
   prefillStart: (ty, conn, text) => {

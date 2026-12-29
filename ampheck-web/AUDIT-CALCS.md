@@ -12,7 +12,7 @@ Hierarchical picker: `public/examples/manifest.json`.
 | `ex121e` | no | **PASS** | every apply ok, no gaps |
 | `ex121f` | yes | **PASS** | every apply ok, no gaps |
 | `ex121g` | yes | **PASS** | every apply ok, no gaps |
-| `ex121h` | no | **FAIL** | no applicable suggestion from a law named ‘definition of p’ @ apply definition of P : = x:= 1. y:= 2 |
+| `ex121h` | no | **FAIL** | no applicable suggestion from a law named ‘ex121g’ @ apply ex121g : = x′ = 1 ∧ y′ = 2 |
 | `ex121i` | no | **FAIL** | no applicable suggestion from a law named ‘arithmetic’ @ apply arithmetic : = x′ = 3 ∧ y′ = 2 |
 | `ex121j` | no | **FAIL** | step 1: unresolved hint “assignment, assignment” |
 | `ex121k` | no | **FAIL** | no applicable suggestion from a law named ‘arithmetic’ @ apply arithmetic : = ∃x″: int· ∃y″: int· x″ > 1 ∧ x″ = x′–1 |

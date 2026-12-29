@@ -46,9 +46,12 @@ def saveFormatVersion : Nat := 2
 def toSaveJson (d : Doc) : Lean.Json :=
   Lean.Json.mkObj [("ampheck", Lean.toJson saveFormatVersion), ("doc", Lean.toJson d)]
 
-/-- Read a proof file. -/
+/-- Read a proof file. The version is under `ampheck`, or under `netty` in a file
+saved before the tool was renamed; the format is the same. -/
 def ofSaveJson (j : Lean.Json) : Except String Doc := do
-  let v : Nat ← (j.getObjVal? "ampheck").bind Lean.fromJson?
+  let key := if (j.getObjVal? "ampheck").toOption.isSome then "ampheck"
+    else if (j.getObjVal? "netty").toOption.isSome then "netty" else "ampheck"
+  let v : Nat ← (j.getObjVal? key).bind Lean.fromJson?
   if v != saveFormatVersion then
     throw s!"this is an Ampheck proof file of format {v}; this kernel writes and \
       reads format {saveFormatVersion}"

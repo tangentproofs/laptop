@@ -590,19 +590,16 @@ def file (init : Ctx) (text : String) : Except String PFile := do
       | .error e => throw s!"line {n}: {e}"
     else if w == "state" then
       let vs ← stateLine n rest
-      for (v, _) in vs do
-        if cx.prog.state.any (·.1 == v) then
-          throw s!"line {n}: ‘{v}’ is already a state variable"
-      cx := { cx with prog := { cx.prog with state := cx.prog.state ++ vs } }
+      let p ← (cx.prog.declareState (cx.laws.map (·.stmt)) vs).mapError (s!"line {n}: " ++ ·)
+      cx := { cx with prog := p }
     else if w == "spec" then
       let (name, body) := firstWord rest
       let body := Parser.trim body
       if name.isEmpty || !Parser.beginsWith body '=' then
         throw s!"line {n}: write ‘spec NAME = SPECIFICATION’"
-      if cx.prog.specs.any (·.1 == name) then
-        throw s!"line {n}: ‘{name}’ is already a specification"
       let e ← (Parser.expr (String.ofList (body.toList.drop 1))).mapError (s!"line {n}: " ++ ·)
-      cx := { cx with prog := { cx.prog with specs := cx.prog.specs ++ [(name, e)] } }
+      let p ← (cx.prog.declareSpec (cx.laws.map (·.stmt)) name e).mapError (s!"line {n}: " ++ ·)
+      cx := { cx with prog := p }
       own := own ++ [name]
     else if w == "theorem" then
       match rest.splitOn ":" with

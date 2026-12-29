@@ -14,7 +14,12 @@ import type { LineView, Response, StateView } from './protocol.js';
 
 /** What the client lends the tutorial. */
 export interface TutorialHost {
-  send(op: 'reset' | 'cmd', arg?: string): Promise<Response | null>;
+  /** Start an action that takes several requests. `current` turns false, and
+   * `send` stops sending, once the user does something else. */
+  begin(): {
+    current(): boolean;
+    send(op: 'reset' | 'cmd', arg?: string): Promise<Response | null>;
+  };
   state(): StateView | null;
   redraw(): void;
   /** Fill the start row (type, direction, first line) without starting. */
@@ -452,6 +457,8 @@ let stepIx = 0;
 let startSig = '';
 /** Running a step's setup: answers are not judged. */
 let settingUp = false;
+/** The latest setup, so that one it superseded does not end it. */
+let setupSerial = 0;
 let offPath = false;
 let finished = false;
 let setupError = '';
@@ -524,17 +531,23 @@ async function beginStep(j: number): Promise<void> {
   const step = LESSONS[lessonIx]!.steps[j]!;
   if (step.setup !== undefined || step.prefill !== undefined || j === 0) {
     settingUp = true;
+    const mine = ++setupSerial;
+    // Until the setup is done, any state it did not reach is off the path.
+    startSig = '';
+    const setup = host.begin();
     try {
-      const r = await host.send('reset');
+      const r = await setup.send('reset');
+      if (!setup.current()) return;
       if (r === null || !r.ok) setupError = r?.error ?? 'the server did not answer';
       if (step.prefill !== undefined) host.prefillStart(...step.prefill);
       for (const line of step.setup ?? []) {
         if (setupError !== '') break;
-        const a = await host.send('cmd', line);
+        const a = await setup.send('cmd', line);
+        if (!setup.current()) return;
         if (a === null || !a.ok) setupError = `${line}: ${a?.error ?? 'the server did not answer'}`;
       }
     } finally {
-      settingUp = false;
+      if (mine === setupSerial) settingUp = false;
     }
   }
   startSig = signature(host.state());

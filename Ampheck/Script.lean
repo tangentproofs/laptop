@@ -29,6 +29,7 @@ laws FILE                                    add a law file
 load FILE / save FILE                        read or write a proof file
 state NAMES: DOMAIN                          declare program state variables
 spec NAME = EXPRESSION                       name a specification
+                                             (both only before ‘start’)
 ```
 
 `undo` is why a session is more than a document: `Session` keeps the documents
@@ -80,20 +81,23 @@ def undo (s : Session) : Except String Session :=
 def remember (s : Session) (d : Doc) : Session :=
   { doc := d, history := s.doc :: s.history }
 
-/-- Add state variables for the programming rules. -/
-def addState (s : Session) (vs : List (String × Expr)) : Except String Session := do
-  for (v, _) in vs do
-    if s.doc.prog.state.any (·.1 == v) then
-      throw s!"‘{v}’ is already a state variable"
-  let p := { s.doc.prog with state := s.doc.prog.state ++ vs }
+/-- Change what is declared. The steps of a proof are justified by the
+declarations they were taken under and are not checked again, so declarations
+come before `start`. -/
+def declare (s : Session) (f : Prog → List Expr → Except String Prog) :
+    Except String Session := do
+  if !s.doc.stack.isEmpty then
+    throw "the proof has already been started; declare ‘state’ and ‘spec’ before ‘start’"
+  let p ← f s.doc.prog (s.doc.laws.map (·.stmt))
   return s.remember { s.doc with prog := p }
 
+/-- Add state variables for the programming rules. -/
+def addState (s : Session) (vs : List (String × Expr)) : Except String Session :=
+  s.declare fun p known => p.declareState known vs
+
 /-- Add a named specification. -/
-def addSpec (s : Session) (name : String) (body : Expr) : Except String Session := do
-  if s.doc.prog.specs.any (·.1 == name) then
-    throw s!"‘{name}’ is already a specification"
-  let p := { s.doc.prog with specs := s.doc.prog.specs ++ [(name, body)] }
-  return s.remember { s.doc with prog := p }
+def addSpec (s : Session) (name : String) (body : Expr) : Except String Session :=
+  s.declare fun p known => p.declareSpec known name body
 
 end Session
 
@@ -171,11 +175,10 @@ def scriptLine (line : String) : Except String (Option ScriptCmd) := do
       match body.splitOn ":" with
       | [name] =>
           if (trim name).isEmpty then throw "apply what?"
-          -- Book hints are title-cased; kernel law/rule names are lowercase.
-          return some (.doc (.applyNamed (trim name).toLower none bind))
+          return some (.doc (.applyNamed (trim name) none bind))
       | name :: expected =>
           let (o, ts) ← connective (← tokenize (String.intercalate ":" expected))
-          return some (.doc (.applyNamed (trim name).toLower (some (o, ← exprOfToks ts)) bind))
+          return some (.doc (.applyNamed (trim name) (some (o, ← exprOfToks ts)) bind))
       | [] => throw "apply what?"
   | "direct" => do
       let (o, ts) ← connective (← tokenize rest)

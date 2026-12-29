@@ -1251,6 +1251,82 @@ def apiTest : IO Bool := do
       IO.eprintln s!"api: the answer to an unknown request does not parse: {e}"
   return ok
 
+/-- Check what a declaration, a law's name and an old proof file may do.
+
+* `state` and `spec` are refused once the proof has started, and are allowed again
+  after undoing the start; a calculation file refuses them once a theorem is about
+  the state or already uses the name.
+* A law is found by its exact name, and with the case ignored only when no law is
+  spelled that way.
+* A proof file saved under the tool's old name loads; other versions do not. -/
+def declareTest : IO Bool := do
+  let bad ← IO.mkRef false
+  let expect (what : String) (held : Bool) : IO Unit := do
+    if held then IO.println s!"declare: {what}"
+    else bad.set true; IO.eprintln s!"declare: FAILED: {what}"
+  let fresh : Session := { doc := { laws := Laws.boolean } }
+  -- Run lines through the request service; the last answer is what is judged.
+  let run (s : Session) (args : List String) : Session × Bool :=
+    args.foldl (fun (s, ok) a =>
+      let (s', r) := Api.respond s { op := "cmd", arg := a }
+      (s', ok && r.ok)) (s, true)
+  let allowed (args : List String) : Bool := (run fresh args).2
+  -- Every line but the last must be taken, and the last must be refused and
+  -- change nothing.
+  let refused (args : List String) : Bool :=
+    let (s, ok) := run fresh args.dropLast
+    let (s', last) := run s (args.drop (args.length - 1))
+    ok && !last && s'.doc == s.doc && s'.history == s.history
+  let okProof := ["state x: int", "start = ok", "apply ok : = x′ = x"]
+  expect "a state variable is refused after a step" (refused (okProof ++ ["state y: int"]))
+  expect "a state variable is refused right after the start"
+    (refused ["state x: int", "start = ok", "state y: int"])
+  expect "a specification is refused after a step"
+    (refused ["state x: int", "start = (x:= 1. R)", "apply substitution law : = R", "spec R = x′ = x"])
+  expect "undoing the start allows declarations again"
+    (allowed (okProof ++ ["undo", "undo", "state y: int", "start = ok", "apply ok : = x′ = x ∧ y′ = y"]))
+  let (s, _) := run fresh okProof
+  let (s', loaded) := Api.respond fresh { op := "load", arg := saveText s.doc }
+  expect "a loaded proof refuses a state variable" (loaded.ok && !(run s' ["state y: int"]).2)
+  expect "a name twice in one ‘state’ is refused" (refused ["state x, x: int"])
+  expect "‘ok’ and a primed name are not state variables"
+    (refused ["state ok: int"] && refused ["state x′: int"])
+  expect "a specification may not share a state variable's name"
+    (refused ["state x: int", "spec x = ⊤"] && refused ["spec x = ⊤", "state x: int"])
+  expect "circular specifications are refused"
+    (refused ["spec R = ¬R"] && refused ["spec A = B", "spec B = ¬A"])
+  -- The same gate, for calculation files.
+  let file (t : String) : Bool := (Proof.checkFile t).toOption.isSome
+  let thm := "theorem t: ok ≡ x′ = x\n  ok    ok\n  = x′ = x\n"
+  expect "a calculation file declares its state first"
+    (file ("state x: int\n" ++ thm) && !file ("state x: int\n" ++ thm ++ "state y: int\n"))
+  let plain := "laws boolean\ntheorem t: ¬¬R ≡ R\n  ¬¬R    double negation\n  = R\n"
+  expect "a calculation file may add what no theorem depends on, and not what one does"
+    (file (plain ++ "state y: int\nspec Q = ⊤\n") && !file (plain ++ "spec R = ⊤\n"))
+  -- Names.
+  expect "‘definition of R’ is found as it is written"
+    (allowed ["spec R = a", "start = R", "apply definition of R : = a"])
+  expect "the case is ignored when no law is spelled that way"
+    (allowed ["start = ¬¬a", "apply Double Negation : = a"]
+      && allowed ["spec R = a", "start = R", "apply Definition Of r"])
+  expect "an exact name is not taken for one that differs in case"
+    (refused ["spec R = a", "spec r = b", "start = r", "apply definition of R"])
+  match Parser.lawFile "My Law: a ∧ b ⟹ a\n" with
+  | .ok ls =>
+      let own : Session := { doc := { laws := ls } }
+      expect "a law file's mixed-case name is found, as written or not"
+        ((run own ["start ⇒ x ∧ y", "apply My Law : ⇒ x"]).2
+          && (run own ["start ⇒ x ∧ y", "apply my law : ⇒ x"]).2)
+  | .error e => expect s!"the mixed-case law parses: {e}" false
+  -- Old proof files, through the text a user has on disk.
+  let old (v : Nat) : String :=
+    (Lean.Json.mkObj [("netty", Lean.toJson v), ("doc", Lean.toJson s.doc)]).pretty
+  let (o, r) := Api.respond fresh { op := "load", arg := old saveFormatVersion }
+  expect "a proof file saved under the old name loads unchanged" (r.ok && o.doc == s.doc)
+  expect "an old file of another format, or no version at all, is refused"
+    (!(loadText (old 1)).toOption.isSome && !(loadText "{\"doc\": {}}").toOption.isSome)
+  return !(← bad.get)
+
 /-- A law list without its twins' names, which a law file does not write: the
 compiled lists carry them (`Law.twin`), and a list read back from its file does
 not. -/
@@ -1367,6 +1443,7 @@ def selftest : IO Bool := do
   if !(← quantTest) then ok := false
   if !(← siteTest) then ok := false
   if !(← apiTest) then ok := false
+  if !(← declareTest) then ok := false
   return ok
 
 /-- Answer JSON requests until standard input ends: one request per line in,

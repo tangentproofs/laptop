@@ -1187,13 +1187,21 @@ def step (d : Doc) : Cmd → Except String Doc
       -- taken as they stand. With bindings it is the suggestions whose every
       -- unconstrained variable the bindings supply, and `expect` is then the line
       -- the suggestion writes once they are supplied.
-      let ok := d.suggestions.filter fun s =>
-        s.law == name &&
+      let fits (named : String → Bool) := d.suggestions.filter fun s =>
+        named s.law &&
           (if bind.isEmpty then s.holes.isEmpty
            else s.holes.all fun h => (bind.lookup h).isSome) &&
           (match expect with
            | some (o, e) => s.op == o && s.result.instantiate bind == e
            | none => true)
+      -- A name is matched as written first. The case is ignored only when no law
+      -- in force is spelled that way, so a book's "Duality" finds `duality` but
+      -- `definition of R` is never taken for `definition of r`.
+      let ok := match fits (· == name) with
+        | [] =>
+            if d.allLaws.any (·.name == name) || d.prog.rules.any (Prog.ruleName · == name) then []
+            else fits (·.toLower == name.toLower)
+        | found => found
       match ok with
       | [s] => d.applySuggestion s bind
       | [] => throw s!"no applicable suggestion from a law named ‘{name}’"

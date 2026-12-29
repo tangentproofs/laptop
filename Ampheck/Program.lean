@@ -143,6 +143,49 @@ def isPlain (p : Prog) : Expr → Bool
   | .quant _ _ d b => p.isPlain d && p.isPlain b
   | _ => true
 
+/-- Names a declaration may not take: they already mean something. -/
+def reserved : List String := ["ok", "int", "nat", "bin", "bool"]
+
+/-- Declare state variables. This and `declareSpec` are the only ways a
+declaration is added, for a proof session and a calculation file alike.
+
+Adding a variable changes what `ok`, `x:= e`, `P. Q` and a named specification
+*say*: with `y` in the state, `ok` says `y′ = y` too. So it is refused once a
+statement in force (`known`: the laws, and the theorems proved so far) is written
+in programming notation, because that statement was made about the smaller
+state. -/
+def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
+    Except String Prog := do
+  if known.any (!p.isPlain ·) then
+    throw "a law or theorem in force is already about the state; declare every \
+      state variable before it"
+  let mut p := p
+  for (v, d) in vs do
+    if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
+      throw s!"‘{v}’ cannot be a state variable"
+    if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
+    if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
+    p := { p with state := p.state ++ [(v, d)] }
+  return p
+
+/-- Name a specification. The name must be new to everything in force: a
+statement that used it as a plain identifier would change its meaning, and a body
+that mentions it — its own, or an earlier one — would make the definition
+circular, which could equate a specification with its own negation. -/
+def declareSpec (p : Prog) (known : List Expr) (name : String) (body : Expr) :
+    Except String Prog := do
+  if name.isEmpty || reserved.contains name then
+    throw s!"‘{name}’ cannot name a specification"
+  if p.specs.any (·.1 == name) then throw s!"‘{name}’ is already a specification"
+  if p.state.any (fun (v, _) => v == name || prime v == name) then
+    throw s!"‘{name}’ is already a state variable"
+  if known.any (·.occurs name) then
+    throw s!"a law or theorem in force already uses ‘{name}’; name the \
+      specification before it"
+  if body.occurs name || p.specs.any (·.2.occurs name) then
+    throw s!"the definition of ‘{name}’ would be circular"
+  return { p with specs := p.specs ++ [(name, body)] }
+
 /-- The state variables and then their primes: the parameters of a named
 specification. -/
 def params (p : Prog) : List String :=
