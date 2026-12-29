@@ -78,7 +78,17 @@ echo 'keyboard?. a:= keyboard. keyboard?. screen! a + keyboard' | lake exe inter
 
 `P || Q` is concurrent composition (Section 8.0): each process owns the
 variables it assigns and sees the other's only at their initial values, so
-`x:= y || y:= x` swaps; on the clock it finishes when both processes have.
+`x:= y || y:= x` swaps; on the clock it finishes when both processes have. The items
+of an array count as separate variables, compared while the program runs:
+
+```bash
+echo 'A i:= 5 || A j:= 6' | lake exe interp --A='[0;0;0]' --i=0 --j=2   # => A = [5; 0; 6]
+echo 'A i:= 5 || A j:= 6' | lake exe interp --A='[0;0;0]' --i=1 --j=1
+# => interp: both processes of a || assign A 1
+```
+
+`docs/dining-video` uses this for Hehner's dining philosophers (Section 8.1.2): the
+programs, their runs, and an Ampheck calculation for each transformation.
 
 A program with channels and a `||` is a network of communicating processes
 (Chapter 9, `Aptop/ProgramTheory/Network.lean`): the processes of the main `||`,

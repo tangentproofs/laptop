@@ -1486,7 +1486,7 @@ demonstrations are decided in the kernel, the timed one through the timed
 interpreter.
 :::
 
-:::theorem "interpreter_concurrency" (parent := "programming_language_core") (tags := "programs, interpreter, concurrency, hehner-8.0") (effort := "medium") (lean := "Aptop.ProgramTheory.Spec.merge, Aptop.ProgramTheory.Spec.parOwn, Aptop.ProgramTheory.Interpreter.run_par, Aptop.ProgramTheory.Interpreter.denote_par, Aptop.ProgramTheory.Interpreter.runAll_par, Aptop.ProgramTheory.Interpreter.writes_par, Aptop.ProgramTheory.Interpreter.denote_par_iff, Aptop.ProgramTheory.Interpreter.Timed.mergeT, Aptop.ProgramTheory.Interpreter.Timed.denoteT_par, Aptop.ProgramTheory.Interpreter.Timed.runT_par, Aptop.ProgramTheory.Interpreter.Timed.runAllT_par, Aptop.ProgramTheory.Interpreter.Lang.parsePar, Aptop.ProgramTheory.Interpreter.Lang.assigned, Aptop.ProgramTheory.Interpreter.Lang.procWrites, Aptop.ProgramTheory.Interpreter.Lang.resolvePar, Aptop.ProgramTheory.Interpreter.Lang.resolveProgram, Aptop.ProgramTheory.Interpreter.Lang.Demo.parSwap_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.seqPar_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.parTime_runT")
+:::theorem "interpreter_concurrency" (parent := "programming_language_core") (tags := "programs, interpreter, concurrency, hehner-8.0") (effort := "medium") (lean := "Aptop.ProgramTheory.Spec.merge, Aptop.ProgramTheory.Spec.parOwn, Aptop.ProgramTheory.Interpreter.run_par, Aptop.ProgramTheory.Interpreter.denote_par, Aptop.ProgramTheory.Interpreter.runAll_par, Aptop.ProgramTheory.Interpreter.writes_par, Aptop.ProgramTheory.Interpreter.denote_par_iff, Aptop.ProgramTheory.Interpreter.Timed.mergeT, Aptop.ProgramTheory.Interpreter.Timed.denoteT_par, Aptop.ProgramTheory.Interpreter.Timed.runT_par, Aptop.ProgramTheory.Interpreter.Timed.runAllT_par, Aptop.ProgramTheory.Interpreter.Lang.parsePar, Aptop.ProgramTheory.Interpreter.Lang.assigned, Aptop.ProgramTheory.Interpreter.Lang.procWrites, Aptop.ProgramTheory.Interpreter.Lang.resolvePar, Aptop.ProgramTheory.Interpreter.Lang.resolveProgram, Aptop.ProgramTheory.Interpreter.Lang.Demo.parSwap_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.seqPar_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.parTime_runT, Aptop.ProgramTheory.Interpreter.Lang.sharePar, Aptop.ProgramTheory.Interpreter.Lang.takeItems, Aptop.ProgramTheory.Interpreter.Lang.getElem?_takeItems, Aptop.ProgramTheory.Interpreter.Lang.parseSharing, Aptop.ProgramTheory.Interpreter.Lang.Demo.items_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.three_run, Aptop.ProgramTheory.Interpreter.Lang.Demo.nested_run")
 Concurrent composition. {uses "concurrent_composition"}[] requires that "$`P`
 and $`Q` have completely different state variables", lets each process mention
 the other's "only as constants", their initial values, and concludes that
@@ -1507,7 +1507,12 @@ only its own variables of those it writes, so the frame check covers it.
 In the language $`P \| Q` binds tighter than sequential composition and looser
 than a choice. Each process owns the variables it may assign, the calls it makes
 being followed through the definitions to their least solution, and two
-processes that may assign the same variable are rejected. The demonstrations
+processes that may assign the same variable are rejected. The items of an array
+count as separate variables, as the dining philosophers need: when both
+processes assign items of one list, each runs on its own copy and lists the
+items it assigns, and the result takes from each copy the items listed. An item
+that both assigned leaves no poststate, and the command line names it. This is
+built from the constructs above, so the theorems about them apply. The demonstrations
 run the book's examples:
 - $`x := y \| y := x` exchanges the values;
 - in $`(x := x+1.\ x := x-1) \| y := x`, $`y` sees only the initial $`x`;

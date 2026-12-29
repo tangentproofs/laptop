@@ -1,0 +1,6 @@
+$ interp --dist s05.aptop
+1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], who = 0
+1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 1; 0; 0; 0], meals = [0; 1; 0; 0; 0], who = 1
+1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 1; 0; 0], meals = [0; 0; 1; 0; 0], who = 2
+1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 1; 0], meals = [0; 0; 0; 1; 0], who = 3
+1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 1], meals = [0; 0; 0; 0; 1], who = 4

@@ -1,0 +1,6 @@
+$ interp --timed --all --rounds=1 s04.aptop
+rounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 6
+rounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 1; 0; 0; 0], meals = [0; 1; 0; 0; 0], time = 6
+rounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 1; 0; 0], meals = [0; 0; 1; 0; 0], time = 6
+rounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 1; 0], meals = [0; 0; 0; 1; 0], time = 6
+rounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 1], meals = [0; 0; 0; 0; 1], time = 6

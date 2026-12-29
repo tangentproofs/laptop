@@ -1,0 +1,13 @@
+state chopstick0, chopstick1, chopstick3: bin
+state meals0: int
+laws boolean
+
+theorem eat zero then up three: (meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick3:= ⊤) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)
+    meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick3:= ⊤          assignment
+=   meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0)          substitution law
+=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi
+
+theorem up three then eat zero: (chopstick3:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)
+    chopstick3:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi          assignment
+=   chopstick3:= ⊤. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)          substitution law
+=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi

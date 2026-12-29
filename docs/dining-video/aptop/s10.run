@@ -1,0 +1,6 @@
+$ interp --timed --order=1 s10.aptop
+order = 1, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=2 s10.aptop
+order = 2, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=3 s10.aptop
+order = 3, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1

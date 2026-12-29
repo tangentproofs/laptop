@@ -418,6 +418,8 @@ def assigns (x : ℕ) : P → Bool
   | .seq p q => assigns x p || assigns x q
   | .cond _ p q => assigns x p || assigns x q
   | .or p q => assigns x p || assigns x q
+  | .par _ p q => assigns x p || assigns x q
+  | .prob _ p q => assigns x p || assigns x q
   | .whileDo _ p => assigns x p
   | .newLocal y _ p => y != x && assigns x p
   | .assignAt _ _ => true

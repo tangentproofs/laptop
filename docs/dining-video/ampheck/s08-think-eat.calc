@@ -1,0 +1,13 @@
+state chopstick2, chopstick3: bin
+state thoughts0, meals2: int
+laws boolean
+
+theorem think zero then eat two: (thoughts0:= thoughts0 + 1. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi) ≡ (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)
+    thoughts0:= thoughts0 + 1. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi          assignment
+=   thoughts0:= thoughts0 + 1. (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)          substitution law
+=   chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi
+
+theorem eat two then think zero: (meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. thoughts0:= thoughts0 + 1) ≡ (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)
+    meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. thoughts0:= thoughts0 + 1          assignment
+=   meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2)          substitution law
+=   chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi

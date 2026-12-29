@@ -79,7 +79,9 @@ either.
 looser than `or`, so `x:= x+1. x:= x-1 || y:= x` needs parentheses around the
 sequence, as the book writes it. Each process owns the variables it may assign,
 through the specifications it calls, and two processes may not assign the same
-one; each sees the other's variables only at their initial values.
+one; each sees the other's variables only at their initial values. The items of
+an array count as separate variables here: `A i:= e || A j:= f` is allowed, and
+has no poststate when `i = j` (see `sharePar`).
 
 `if a/b then P else Q fi` is the probabilistic `if` of Section 5.7: `P` with
 probability `a/b`, `Q` otherwise; a `/` at the top of a condition can only be a
@@ -419,6 +421,11 @@ structure PS where
   /-- In a network, the channels whose `√c` the expressions read since the last
   statement use: each is a `check` the statement must do first. -/
   pending : List ℕ := []
+  /-- The arrays that both processes of some `||` assign, each with the hidden
+  variable that lists the items assigned so far (`sharePar`). -/
+  shared : List (ℕ × ℕ) := []
+  /-- The variables with an item assigned somewhere, `A i:= e`. -/
+  indexed : List ℕ := []
 
 /-- `c! e` in a network: a mark on the channel's (otherwise unused) cursor
 variable, read by `Network`'s translation as output. As a program it does nothing. -/
@@ -524,6 +531,50 @@ def assignAll (xs : List ℕ) (es : List Exp) (st : PS) : PB × PS :=
   let sets : List PB := (xs.zip ts).map fun (x, t) => PB.assign x (.var t)
   (declareAll (ts.zip es) (sets.foldr (fun a b => if b.p matches .ok then a else PB.seq a b) PB.ok),
     st)
+
+/-! ### The items of an array as separate variables
+
+An array is one list variable, so `A 0:= x || A 1:= y` has two processes that
+assign `A`. In the book's rule for `P||Q` they are still separate: they assign
+different items. The interpreter then runs each process on its own `A`, and
+afterward takes from each the items that it assigned. For that, an assignment to
+such an array first lists its item in a hidden variable. An item is a path: `[2]`
+for `A 2:= e`, `[2; 0]` for `A 2 0:= e`, and `[nil]`, the whole array, for
+`A:= e`. -/
+
+/-- Whether the item `p` is `q`, or `q` is inside it. -/
+def itemCovers (p q : Value) : Bool := p.toList.isPrefixOf q.toList
+
+/-- Add an item to a list of items, unless it is there or is inside one that is. -/
+def addItem (items p : Value) : Value :=
+  if items.toList.any (itemCovers · p) then items else .list (items.toList ++ [p])
+
+/-- The item at a path. -/
+def itemAt (v p : Value) : Value := p.toList.foldl (fun v i => v.index i.toInt) v
+
+/-- `a`, with the listed items taken from `b`. -/
+def takeItems (a b items : Value) : Value :=
+  items.toList.foldl (fun a p => a.update (p.toList.map Value.toInt) (itemAt b p)) a
+
+/-- An item that is in both lists, or inside an item of the other list. -/
+def commonItem (ps qs : Value) : Option Value :=
+  ps.toList.findSome? fun p => qs.toList.findSome? fun q =>
+    if itemCovers p q then some q else if itemCovers q p then some p else none
+
+/-- `p`, after listing the item `idx` of each of the variables `xs` that is a
+shared array. The indices have the values they have before `p`. -/
+def PS.listing (st : PS) (xs : List ℕ) (idx : List Exp) (p : PB) : PB :=
+  xs.foldr (fun x p => match st.shared.lookup x with
+    | some m => PB.no (.seq (.assign m fun s =>
+        addItem (s m) (.list (idx.map fun i => .int (i.eval s).toInt))) p.p)
+        "a || of processes that assign one array"
+    | none => p) p
+
+/-- `new x:= e in p end`: a local array has a list of assigned items of its own. -/
+def PS.declaring (st : PS) (x : ℕ) (e : Exp) (p : PB) : PB :=
+  match st.shared.lookup x with
+  | some m => PB.declare m .nil (PB.declare x e p)
+  | none => PB.declare x e p
 
 /-- `n` things, for a message. -/
 def plural (n : ℕ) (thing : String) : String :=
@@ -1098,7 +1149,7 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
       let st ← expectWord "in" st
       let (p, st) ← parseProg f st
       let st ← expectWord "end" st
-      .ok (st.checksThen cs (PB.declare x e p), st)
+      .ok (st.checksThen cs (st.declaring x e p), st)
     | .sym "(" :: ts => do
       let (p, st) ← parseProg f (st.at ts)
       let st ← expectSym ")" st
@@ -1129,29 +1180,31 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
           else if !xs.Nodup then .error "a variable is assigned twice at once"
           else
             let (p, st) := assignAll xs es st
-            .ok (st.withChecks p)
+            .ok (st.withChecks (st.listing xs [] p))
         | .sym ":=" :: .word "rand" :: ts => do
           let (e, st) ← parseAtom f (st.at ts)
           let (hn, st) := newHidden st
           let (hi, st) := newHidden st
           let (k, st) := newProc "rand" st
           let st := st.define k (PB.of (randBody k x hn hi) (randStmt k x hn hi) fun _ => rfl)
-          .ok (st.withChecks (PB.declare hn e (PB.declare hi (.lit (.int 0)) (PB.call k))))
+          .ok (st.withChecks (st.listing [x] [] (PB.declare hn e (PB.declare hi (.lit (.int 0)) (PB.call k)))))
         | _ => do
           let (idx, st) ← parseTarget f st
           let (e, st) ← parseExp f st
+          let st := if idx.isEmpty then st else { st with indexed := x :: st.indexed }
+          let done := fun p => .ok (st.withChecks (st.listing [x] idx p))
           match idx with
-          | [] => .ok (st.withChecks (PB.assign x e))
+          | [] => done (PB.assign x e)
           | [i] =>
             -- as an index, `i` is no list literal (`parseAtom` reads `[` as a list)
             match hi : i.items? with
-            | none => .ok (st.withChecks (PB.of (assignIdx x [i] e) (.store x i e) fun _ => by
-                simp [Stmt.toProg, hi]))
-            | some _ => .ok (st.withChecks (PB.no (assignIdx x [i] e) "a list as an index"))
+            | none => done (PB.of (assignIdx x [i] e) (.store x i e) fun _ => by
+                simp [Stmt.toProg, hi])
+            | some _ => done (PB.no (assignIdx x [i] e) "a list as an index")
           -- the b4 compiler lays a two-dimensional array out by rows (`B4Program.prepare`)
-          | [i, j] => .ok (st.withChecks (PB.of (assignIdx x [i, j] e) (.store x (Exp.ofList [i, j]) e)
-              fun _ => by simp [Stmt.toProg]))
-          | _ => .ok (st.withChecks (PB.no (assignIdx x idx e) "an assignment at more than two indices"))
+          | [i, j] => done (PB.of (assignIdx x [i, j] e) (.store x (Exp.ofList [i, j]) e)
+              fun _ => by simp [Stmt.toProg])
+          | _ => done (PB.no (assignIdx x idx e) "an assignment at more than two indices")
     | t :: _ => .error s!"expected a statement, found '{t.render}'"
     | [] => .error "expected a statement, found the end of the program"
 termination_by structural fuel
@@ -1200,6 +1253,7 @@ def assigned (procW : ℕ → List ℕ) : P → List ℕ
   | .seq p q => assigned procW p ++ assigned procW q
   | .cond _ p q => assigned procW p ++ assigned procW q
   | .or p q => assigned procW p ++ assigned procW q
+  | .prob _ p q => assigned procW p ++ assigned procW q
   | .par _ p q => assigned procW p ++ assigned procW q
   | .whileDo _ p => assigned procW p
   | .newLocal x _ p => (assigned procW p).filter (· != x)
@@ -1215,34 +1269,100 @@ def procWrites (bodies : List (ℕ × P)) : ℕ → List (ℕ × List ℕ) → L
     let w' := bodies.map fun (k, b) => (k, (assigned look b).eraseDups)
     if w' == w then w else procWrites bodies f w'
 
+/-- An array that both processes of a `||` assign, with its hidden variables. -/
+structure SharedArray where
+  /-- The array. -/
+  array : ℕ
+  /-- The items assigned so far. -/
+  items : ℕ
+  /-- The items assigned before the `||`. -/
+  before : ℕ
+  /-- The second process's array. -/
+  other : ℕ
+  /-- The items the second process assigned. -/
+  otherItems : ℕ
+
+/-- The shared arrays of a program, and what to do when two processes assign the
+same item. -/
+structure Sharing where
+  /-- The arrays. -/
+  arrays : List SharedArray := []
+  /-- The hidden variable that keeps the first item two processes both assigned,
+  as the array and the path. -/
+  clash : ℕ := 0
+  /-- The second process's `clash`. -/
+  otherClash : ℕ := 0
+  /-- Whether to go on after a clash, to say what it was (`parseExplaining`). -/
+  explain : Bool := false
+
+/-- `P||Q` when both assign items of the arrays `xs`. `Q` ends by copying its
+arrays to hidden variables, and everything else is the ordinary `||` with `own`.
+After it, each array is `P`'s with the items that `Q` assigned taken from `Q`'s. An item
+that both assigned is a clash: the book's `P∧Q` then gives one variable two
+final values, and there is no poststate. -/
+def sharePar (sh : Sharing) (xs : List SharedArray) (own : ℕ → Bool) (p q : P) : P :=
+  let clear : P → P := fun r => xs.foldr (fun x r => .seq (.assign x.items fun _ => .list []) r) r
+  let copy : P := xs.foldr (fun x r => .seq (.assign x.other (· x.array))
+    (.seq (.assign x.otherItems (· x.items)) r)) (.assign sh.otherClash (· sh.clash))
+  let keep : (St → Value) → P := fun f =>
+    .assign sh.clash fun s => if (s sh.clash).toList.isEmpty then f s else s sh.clash
+  let join : P := xs.foldr (fun x r =>
+    .seq (keep fun s => match commonItem (s x.items) (s x.otherItems) with
+      | some i => .list [.int x.array, i]
+      | none => .list [])
+    (.seq (.assign x.array fun s => takeItems (s x.array) (s x.other) (s x.otherItems))
+    (.seq (.assign x.items fun s => .list
+      ((s x.before).toList ++ (s x.items).toList ++ (s x.otherItems).toList).eraseDups) r)))
+    (if sh.explain then .ok else .ensure fun s => (s sh.clash).toList.isEmpty)
+  let body : P := .seq (.par own (clear p) (clear (.seq q copy)))
+    (.seq (keep (· sh.otherClash)) join)
+  xs.foldr (fun x r => .newLocal x.before (· x.items) (.newLocal x.other (fun _ => .int 0)
+    (.newLocal x.otherItems (fun _ => .list []) r)))
+    (.newLocal sh.otherClash (fun _ => .list []) body)
+
 /-- Settle each `||`: a process owns the variables it may assign, and the two
-processes may not both assign one. -/
-def resolvePar (procW : ℕ → List ℕ) (names : List String) : P → Except String P
+processes may not both assign one, except items of a shared array. -/
+def resolvePar (sh : Sharing) (procW : ℕ → List ℕ) (names : List String) : P → Except String P
   | .par _ p q => do
-    let p ← resolvePar procW names p
-    let q ← resolvePar procW names q
+    let p ← resolvePar sh procW names p
+    let q ← resolvePar sh procW names q
     let a := assigned procW p
     let b := assigned procW q
-    match a.find? b.contains with
+    let xs := sh.arrays.filter fun x => a.contains x.array && b.contains x.array
+    let hidden := sh.clash :: xs.flatMap fun x => [x.array, x.items]
+    if !sh.arrays.isEmpty && a.any (fun x => b.contains x && hidden.contains x) &&
+        !a.any (fun x => b.contains x && !hidden.contains x) then
+      .ok (sharePar sh xs (fun x => a.contains x || hidden.contains x) p q)
+    else
+    match a.find? fun x => b.contains x && (sh.arrays.isEmpty || !hidden.contains x) with
     | some x =>
       let w := names.getD x "?"
       if w.startsWith "#" && w.endsWith ".read" then
         .error s!"both processes of a || input from channel {(w.drop 1).dropEnd 5}"
       else .error s!"both processes of a || assign {w}"
     | none => .ok (.par (fun x => a.contains x) p q)
-  | .seq p q => do .ok (.seq (← resolvePar procW names p) (← resolvePar procW names q))
-  | .cond c p q => do .ok (.cond c (← resolvePar procW names p) (← resolvePar procW names q))
-  | .or p q => do .ok (.or (← resolvePar procW names p) (← resolvePar procW names q))
-  | .whileDo c p => do .ok (.whileDo c (← resolvePar procW names p))
-  | .newLocal x e p => do .ok (.newLocal x e (← resolvePar procW names p))
+  | .seq p q => do .ok (.seq (← resolvePar sh procW names p) (← resolvePar sh procW names q))
+  | .cond c p q => do .ok (.cond c (← resolvePar sh procW names p) (← resolvePar sh procW names q))
+  | .or p q => do .ok (.or (← resolvePar sh procW names p) (← resolvePar sh procW names q))
+  | .prob r p q => do .ok (.prob r (← resolvePar sh procW names p) (← resolvePar sh procW names q))
+  | .whileDo c p => do .ok (.whileDo c (← resolvePar sh procW names p))
+  | .newLocal x e p => do .ok (.newLocal x e (← resolvePar sh procW names p))
   | p => .ok p
 
+/-- The variables that both processes of some `||` of a program may assign. -/
+def overlaps (procW : ℕ → List ℕ) : P → List ℕ
+  | .par _ p q => (assigned procW p).filter (assigned procW q).contains ++
+      overlaps procW p ++ overlaps procW q
+  | .seq p q | .cond _ p q | .or p q | .prob _ p q => overlaps procW p ++ overlaps procW q
+  | .whileDo _ p | .newLocal _ _ p => overlaps procW p
+  | _ => []
+
 /-- Settle every `||` of a parsed file. -/
-def resolveProgram (prog : Program) : Except String Program := do
+def resolveProgram (prog : Program) (sh : Sharing := {}) : Except String Program := do
   let w := procWrites prog.defs (prog.defs.length * (prog.names.length + 1) + 1) []
   let look := fun k => (w.lookup k).getD []
-  let main ← resolvePar look prog.names prog.main
-  let defs ← prog.defs.mapM fun (k, b) => do .ok (k, ← resolvePar look prog.names b)
+  let main ← resolvePar sh look prog.names prog.main
+  let defs ← prog.defs.mapM fun (k, b) => do .ok (k, ← resolvePar sh look prog.names b)
   .ok ⟨main, defs, prog.names, prog.procs⟩
 
 /-- The parameters of the definitions, interned as variables. -/
@@ -1273,8 +1393,10 @@ def internChans : List String → List String → List String × List (String ×
 
 /-- Read a whole token list, starting from a table of variable names already in
 use, as a network of processes if `net`: the main program, if there is one, and
-the parser's final state. The fuel is read off its length. -/
-def parseToksRaw (net : Bool) (names : List String) (ts : Toks) : Except String (Option PB × PS) :=
+the parser's final state. The fuel is read off its length. `shared` are the arrays
+whose assigned items are to be listed. -/
+def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (ℕ × ℕ) := []) :
+    Except String (Option PB × PS) :=
   let defs := scanDefs (ts.length + 1) ts []
   let procs := defs.map (·.1)
   let (names, params) := internParams defs names
@@ -1287,12 +1409,60 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) : Except String 
   | none, some w, _ => .error s!"'{w}' names a variable, a parameter or a channel, not a specification"
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
   | none, none, none =>
-    parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, []⟩
+    parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, [], shared, []⟩
+
+/-- The program of a parsed file, its `||`s not settled yet. -/
+def fileProgram (main : Option PB) (st : PS) : Except String Program :=
+  let defs := st.bodies.map fun (k, b) => (k, b.p)
+  match main with
+  | some p => .ok ⟨p.p, defs, st.names, st.procs⟩
+  | none => if st.procs.isEmpty then .error "the program is empty" else .ok ⟨.call 0, defs, st.names, st.procs⟩
+
+/-- The arrays that both processes of some `||` assign, when they do so by items. -/
+def sharedArrays (prog : Program) (indexed : List ℕ) : List ℕ :=
+  let w := procWrites prog.defs (prog.defs.length * (prog.names.length + 1) + 1) []
+  let look := fun k => (w.lookup k).getD []
+  ((prog.main :: prog.defs.map (·.2)).flatMap (overlaps look)).eraseDups.filter indexed.contains
+
+/-- Hidden variables for shared arrays: each array's, and the clash's. -/
+def shareNames (explain : Bool) : List ℕ → List String → List String × Sharing
+  | [], names =>
+    let (clash, names) := intern "#clash" names
+    let (otherClash, names) := intern "#clash.other" names
+    (names, ⟨[], clash, otherClash, explain⟩)
+  | x :: xs, names =>
+    let w := "#" ++ names.getD x "?"
+    let (items, names) := intern (w ++ ".items") names
+    let (before, names) := intern (w ++ ".before") names
+    let (other, names) := intern (w ++ ".other") names
+    let (otherItems, names) := intern (w ++ ".otherItems") names
+    let (names, sh) := shareNames explain xs names
+    (names, { sh with arrays := ⟨x, items, before, other, otherItems⟩ :: sh.arrays })
+
+/-- Read a token list that is not a network. When two processes assign items of
+one array, it is read again with the assigned items listed (`sharePar`): the
+names found by the first reading keep their variables. -/
+def parseSharing (explain : Bool) (names : List String) (ts : Toks) : Except String Program := do
+  let (main, st) ← parseToksRaw false names ts
+  let prog ← fileProgram main st
+  match if st.net then [] else sharedArrays prog st.indexed with
+  | [] => resolveProgram prog
+  | xs =>
+    let (names, sh) := shareNames explain xs st.names
+    let (main, st) ← parseToksRaw false names ts (sh.arrays.map fun x => (x.array, x.items))
+    let prog ← resolveProgram (← fileProgram main st) sh
+    -- The hidden variables end as they began, so that equal results are equal states.
+    let hidden := sh.arrays.map (·.items) ++ if explain then [] else [sh.clash]
+    .ok { prog with main := hidden.foldr (fun x p => .newLocal x (fun _ => .list []) p) prog.main }
 
 /-- Parse a whole token list, starting from a table of variable names already in
-use, as a network of processes if `net`. -/
+use, as a network of processes if `net`. In a network each process has its own
+variables, and an array is not shared. -/
 def parseToksMode (net : Bool) (names : List String) (ts : Toks) : Except String Program :=
-  match parseToksRaw net names ts with
+  match net with
+  | false => parseSharing false names ts
+  | true =>
+  match parseToksRaw true names ts with
   | .error e => .error e
   | .ok (some p, st) => resolveProgram ⟨p.p, st.bodies.map fun (k, b) => (k, b.p), st.names, st.procs⟩
   | .ok (none, st) =>
@@ -1331,7 +1501,7 @@ def parseToksShadow (names : List String) (ts : Toks) : Except String Shadow := 
 
 /-- Settling the `||`s leaves a program without any alone. -/
 theorem resolvePar_toProg (w : ℕ → List ℕ) (names : List String) :
-    ∀ s : Stmt, resolvePar w names s.toProg = .ok s.toProg := by
+    ∀ s : Stmt, resolvePar {} w names s.toProg = .ok s.toProg := by
   intro s
   induction s with
   | seq p q ihp ihq => simp [Stmt.toProg, resolvePar, ihp, ihq, bind, Except.bind, pure, Except.pure]
@@ -1340,6 +1510,7 @@ theorem resolvePar_toProg (w : ℕ → List ℕ) (names : List String) :
   | loop c p ih => simp [Stmt.toProg, Lang.loop, resolvePar, ih, bind, Except.bind, pure, Except.pure]
   | scope x e p ih => simp [Stmt.toProg, declare, resolvePar, ih, bind, Except.bind, pure, Except.pure]
   | choice p q ihp ihq => simp [Stmt.toProg, resolvePar, ihp, ihq, bind, Except.bind, pure, Except.pure]
+  | prob a b p q ihp ihq => simp [Stmt.toProg, probIf, resolvePar, ihp, ihq, bind, Except.bind]
   | _ => rfl
 
 theorem mapM_forall₂ {α β : Type} {f : α → Except String β} :
@@ -1382,9 +1553,9 @@ theorem one_mapM {bodies : List (ℕ × PB)} {defs : List (ℕ × Stmt)} {msg : 
         · cases hy
 
 theorem resolve_mapM {look : ℕ → List ℕ} {names : List String} {l : List (ℕ × P)} {l' : List (ℕ × P)}
-    (h : l.mapM (fun x : ℕ × P => (do .ok (x.1, ← resolvePar look names x.2) : Except String (ℕ × P)))
+    (h : l.mapM (fun x : ℕ × P => (do .ok (x.1, ← resolvePar {} look names x.2) : Except String (ℕ × P)))
       = .ok l') :
-    ∀ k p, (k, p) ∈ l → ∃ q, (k, q) ∈ l' ∧ resolvePar look names p = .ok q := by
+    ∀ k p, (k, p) ∈ l → ∃ q, (k, q) ∈ l' ∧ resolvePar {} look names p = .ok q := by
   intro k p hp
   induction l generalizing l' with
   | nil => simp at hp
@@ -1407,8 +1578,8 @@ theorem resolve_mapM {look : ℕ → List ℕ} {names : List String} {l : List (
             exact ⟨q', List.mem_cons_of_mem _ hq', hr⟩
 
 theorem resolveProgram_ok {prog prog' : Program} (h : resolveProgram prog = .ok prog') :
-    ∃ look, resolvePar look prog.names prog.main = .ok prog'.main ∧
-      ∀ k p, (k, p) ∈ prog.defs → ∃ q, (k, q) ∈ prog'.defs ∧ resolvePar look prog.names p = .ok q := by
+    ∃ look, resolvePar {} look prog.names prog.main = .ok prog'.main ∧
+      ∀ k p, (k, p) ∈ prog.defs → ∃ q, (k, q) ∈ prog'.defs ∧ resolvePar {} look prog.names p = .ok q := by
   unfold resolveProgram at h
   simp only [bind, Except.bind, pure, Except.pure] at h
   split at h
@@ -1486,6 +1657,34 @@ use; it is a network when it has channels and a `||`. -/
 def parseToksWith (names : List String) (ts : Toks) : Except String Program :=
   parseToksMode false names ts
 
+/-- What `takeItems` does to a list: item `j` comes from `b` when it is listed and
+is in the list, and stays as it was when it is not. -/
+theorem getElem?_takeItems (b : Value) (is : List ℕ) (as : List Value) :
+    ∃ as' : List Value, takeItems (.list as) b (.list (is.map fun i => .list [.int i])) = .list as' ∧
+      as'.length = as.length ∧
+      ∀ j : ℕ, j < as.length → as'[j]? = if j ∈ is then some (b.index j) else as[j]? := by
+  induction is generalizing as with
+  | nil => exact ⟨as, rfl, rfl, by simp⟩
+  | cons i is ih =>
+    by_cases hi : i < as.length
+    · obtain ⟨as', h, hl, hj⟩ := ih (as.set i (b.index i))
+      refine ⟨as', ?_, by simpa using hl, fun j hlt => ?_⟩
+      · rw [← h]
+        simp [takeItems, itemAt, Value.update, hi]
+      · rw [hj j (by simpa using hlt)]
+        by_cases hm : j ∈ is
+        · simp [hm]
+        · by_cases hij : i = j
+          · subst hij; simp [hm, hi]
+          · simp [hm, Ne.symm hij, List.getElem?_set_ne hij]
+    · obtain ⟨as', h, hl, hj⟩ := ih as
+      refine ⟨as', ?_, hl, fun j hlt => ?_⟩
+      · rw [← h]
+        simp [takeItems, itemAt, Value.update, hi]
+      · rw [hj j hlt]
+        have : j ≠ i := by omega
+        simp [this]
+
 /-- The channels `parseToksWith` makes of a token list, each with its variable and
 its cursor variable. -/
 def chansOf (names : List String) (ts : Toks) : List (String × ℕ × ℕ) :=
@@ -1506,9 +1705,9 @@ def parseProgram (src : String) : Except String Program := parseProgramWith [] s
 /-- Parse a lone expression, given the variable names in use. -/
 def parseExpression (names : List String) (src : String) : Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
-  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, []⟩ with
-  | .ok (e, ⟨[], names, _, _, _, _, _, _⟩) => .ok (e, names)
-  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
+  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], []⟩ with
+  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
+  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
 
 /-! ### States -/
@@ -1518,6 +1717,13 @@ hidden variables are not shown. -/
 def renderState (names : List String) (s : St) : String :=
   ", ".intercalate ((names.zipIdx.filter fun (w, _) => !w.startsWith "#").map
     fun (w, k) => s!"{w} = {(s k).render}")
+
+/-- The item that two processes both assigned, in a state that a program read by
+`parseSharing true` reaches. -/
+def clashIn (names : List String) (s : St) : Option String := do
+  match (s (← names.idxOf? "#clash")).toList with
+  | [.int x, i] => some (" ".intercalate (names.getD x.toNat "?" :: i.toList.map Value.render))
+  | _ => none
 
 /-! ### Demonstrations, from their tokens
 
@@ -1825,6 +2031,20 @@ theorem seqPar_run :
       prog.run 10 (initWith [(0, .int 5)])).map (fun s => (s 0, s 1)) =
       some (.int 5, .int 5) := by decide +kernel
 
+/-- A process that is a probabilistic `if` owns what its branches assign, and a `||`
+inside a branch is settled too. -/
+theorem prob_par :
+    ((parseToks [.word "if", .num 1, .sym "/", .num 2, .word "then", .word "x", .sym ":=", .num 1,
+        .word "else", .sym "(", .word "x", .sym ":=", .num 2, .sym "||", .word "z", .sym ":=", .num 4,
+        .sym ")", .word "fi", .sym "||", .word "y", .sym ":=", .num 3]).toOption.map fun prog =>
+      (prog.runDist 20 init).map fun (s, w) => (s 0, s 1, s 2, w)) =
+      some [(.int 1, .int 0, .int 3, 1 / 2), (.int 2, .int 4, .int 3, 1 / 2)] := by decide +kernel
+
+/-- Two processes may not assign one variable, also when one is a probabilistic `if`. -/
+theorem prob_same_variable :
+    parseToks [.word "if", .num 1, .sym "/", .num 2, .word "then", .word "x", .sym ":=", .num 1,
+        .word "fi", .sym "||", .word "x", .sym ":=", .num 3] matches .error _ := by decide +kernel
+
 /-- With a clock, the composition finishes when both processes have: the one that
 ticks twice decides the time. -/
 def parTimeSrc : String := "(tick. tick. a:= 1) || (tick. b:= 2)"
@@ -1838,6 +2058,79 @@ theorem parTime_runT :
     ((parseToks parTimeToks).toOption.bind fun prog =>
       (prog.runT 10 ⟨init, 0⟩).map fun st => (st.mem 0, st.mem 1, st.t)) =
       some (.int 1, .int 2, 2) := by decide +kernel
+
+/-! #### Concurrent assignments to items of one array -/
+
+/-- Process 1 assigns items 0 and 1 of `A`, process 2 item `j`. Each sees the
+other's items at their initial values. -/
+def itemsSrc : String := "(A 0:= 5. A 1:= A 2) || (A j:= A 0. b:= A j)"
+
+def itemsToks : Toks :=
+  [.sym "(", .word "A", .num 0, .sym ":=", .num 5, .sym ".", .word "A", .num 1, .sym ":=",
+   .word "A", .num 2, .sym ")", .sym "||", .sym "(", .word "A", .word "j", .sym ":=",
+   .word "A", .num 0, .sym ".", .word "b", .sym ":=", .word "A", .word "j", .sym ")"]
+
+/-- The result for each `j`: with `j = 1` the two processes assign one item, and
+there is no poststate. Item 3 is outside the list, and nothing is assigned. -/
+theorem items_run :
+    [2, 1, 3].map (fun j => ((parseToksWith ["A", "j"] itemsToks).toOption.bind fun prog =>
+      prog.run 30 (initWith [(0, .list [.int 7, .int 8, .int 9]), (1, .int j)])).map
+        fun s => (s 0, s 2)) =
+      [some (.list [.int 5, .int 9, .int 7], .int 7), none,
+       some (.list [.int 5, .int 9, .int 9], .int 0)] := by decide +kernel
+
+/-- Three processes: a clash of the last two is found, though the first has none. -/
+def threeToks (k : ℕ) : Toks :=
+  [.word "A", .num 0, .sym ":=", .num 1, .sym "||", .word "A", .num 1, .sym ":=", .num 1,
+   .sym "||", .word "A", .num k, .sym ":=", .num 1]
+
+theorem three_run :
+    [2, 1, 0].map (fun k => ((parseToksWith ["A"] (threeToks k)).toOption.bind fun prog =>
+      prog.run 60 (initWith [(0, .list [.int 0, .int 0, .int 0])])).map fun s => s 0) =
+      [some (.list [.int 1, .int 1, .int 1]), none, none] := by decide +kernel
+
+/-- The branch of a choice that clashes has no poststate, and the other one has its own. -/
+theorem choice_clash :
+    ((parseToksWith ["A"] [.sym "(", .word "A", .num 0, .sym ":=", .num 1, .word "or", .word "A",
+        .num 1, .sym ":=", .num 1, .sym ")", .sym "||", .word "A", .num 0, .sym ":=", .num 2]).toOption.map
+      fun prog => (prog.runAll 60 (initWith [(0, .list [.int 0, .int 0])])).map fun s => s 0) =
+      some [.list [.int 2, .int 1]] := by decide +kernel
+
+/-- What the clash was: the item that both processes assigned. -/
+theorem three_clash :
+    [2, 1, 0].map (fun k => ((parseSharing true ["A"] (threeToks k)).toOption.bind fun prog =>
+      (prog.run 60 (initWith [(0, .list [.int 0, .int 0, .int 0])])).map fun s =>
+        (s (prog.names.idxOf "#clash")))) =
+      [some (.list []), some (.list [.int 0, .list [.int 1]]),
+       some (.list [.int 0, .list [.int 0]])] := by decide +kernel
+
+/-- An item assigned before the `||` is not a clash, also inside another `||`;
+and assigning a local array of the same name is not assigning the outer one. -/
+def nestedSrc : String :=
+  "(A 0:= 1. (A 0:= 2 || A 1:= 3). new A:= [9;9;9] in A 2:= 0 end) || A 2:= 4"
+
+def nestedToks : Toks :=
+  [.sym "(", .word "A", .num 0, .sym ":=", .num 1, .sym ".", .sym "(", .word "A", .num 0,
+   .sym ":=", .num 2, .sym "||", .word "A", .num 1, .sym ":=", .num 3, .sym ")", .sym ".",
+   .word "new", .word "A", .sym ":=", .sym "[", .num 9, .sym ";", .num 9, .sym ";", .num 9,
+   .sym "]", .word "in", .word "A", .num 2, .sym ":=", .num 0, .word "end", .sym ")",
+   .sym "||", .word "A", .num 2, .sym ":=", .num 4]
+
+theorem nested_run :
+    ((parseToksWith ["A"] nestedToks).toOption.bind fun prog =>
+      prog.run 60 (initWith [(0, .list [.int 0, .int 0, .int 0])])).map (fun s => s 0) =
+      some (.list [.int 2, .int 3, .int 4]) := by decide +kernel
+
+/-- A variable that is not an array still belongs to one process. -/
+theorem same_variable :
+    parseToks [.word "x", .sym ":=", .num 1, .sym "||", .word "x", .sym ":=", .num 1] matches
+      .error _ := by decide +kernel
+
+/-- An assignment to the whole array clashes with one to any item of it. -/
+theorem whole_and_item :
+    ((parseToksWith ["A"] [.word "A", .sym ":=", .sym "[", .num 1, .sym "]", .sym "||",
+        .word "A", .num 0, .sym ":=", .num 1]).toOption.map fun prog =>
+      (prog.run 60 (initWith [(0, .list [.int 0])])).isNone) = some true := by decide +kernel
 
 /-! #### Probabilistic programs, Section 5.7 -/
 
@@ -1908,7 +2201,8 @@ def selfTests : List (String × String × Toks) :=
    ("sort", sortSrc, sortToks), ("subset", subsetSrc, subsetToks),
    ("even", evenSrc, evenToks), ("channel", channelSrc, channelToks),
    ("parSwap", parSwapSrc, parSwapToks), ("seqPar", seqParSrc, seqParToks),
-   ("parTime", parTimeSrc, parTimeToks), ("probEx1", probEx1Src, probEx1Toks),
+   ("parTime", parTimeSrc, parTimeToks),
+   ("items", itemsSrc, itemsToks), ("nested", nestedSrc, nestedToks), ("probEx1", probEx1Src, probEx1Toks),
    ("probEx2", probEx2Src, probEx2Toks), ("rand", randSrc, randToks)]
 
 end Demo
