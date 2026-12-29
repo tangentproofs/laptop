@@ -1313,7 +1313,9 @@ $`/` divides to a real. A real is kept as an IEEE 754 single-precision number,
 the 32 bits of a `Float32`. The operators $`+ - \times < \le > \ge` are on reals
 when an operand is one, and an integer meeting a real is converted. The book's
 reals are exact; these round. $`a \le b` on reals is $`\lnot(b < a)`, which
-differs from IEEE 754 only for NaN. $`\mathbf{if}\ a/b\ \mathbf{then}` is the
+differs from IEEE 754 only for NaN. For $`=`, $`\ne` and $`\mathrm{mod}` a real that
+is a whole number is that integer, so after $`y := y/2` for an even $`y` they are
+right on $`y`. $`\mathbf{if}\ a/b\ \mathbf{then}` is the
 probabilistic choice, as before.
 
 The book writes $`=`, $`\Rightarrow` and $`\Leftarrow` at two precedences: small,

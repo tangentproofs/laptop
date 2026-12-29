@@ -127,7 +127,7 @@ conj      := neg (('∧' | 'and') neg)*
 neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
 sum       := prod (('+' | '-') prod)*
-prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' gives a real
+prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' gives a real; 5.0 = 5, and 5.0 mod 2 is 1
 unary     := ('-' | '¬' | '#') unary | pow
 pow       := app ('^' unary)?
 app       := atom atom*
@@ -287,6 +287,25 @@ def runSelfTest : IO UInt32 := do
     | .error e =>
       IO.eprintln s!"FAIL  {name}: {e}"
       bad := bad + 1
+  -- `=`, `≠` and `mod` after `y:= y/2`, which leaves a real: right when it is a whole
+  -- number. `e` and `o` are what `even y` and `odd y` mean. `Float32` runs only here:
+  -- the kernel proves the same rules on the bits (`Demo.eq_real`, `Demo.mod_real`).
+  let halfSrc := "y:= y/2. b:= y = 5. n:= y ≠ 5. e:= y mod 2 = 0. o:= y mod 2 = 1. l:= [y] = [5]"
+  let halfTests : List (Int × List Bool) :=
+    [(10, [true, false, false, true, true]), (12, [false, true, true, false, false]),
+     (-10, [false, true, false, true, false]), (0, [false, true, true, false, false])]
+  for (y, want) in halfTests do
+    let got := do
+      let prog ← parseToksWith ["y"] (← tokenize (halfSrc.length + 1) halfSrc.toList)
+      let some r := prog.runFast 1000 (Array.ofFn (n := prog.names.length) fun i =>
+        if i.1 == 0 then Value.int y else .int 0) | throw "no poststate"
+      return ["b", "n", "e", "o", "l"].map fun w => (prog.names.idxOf? w).map (toFun r)
+    match got with
+    | .ok vs =>
+      if vs == want.map (some <| .bool ·) then
+        IO.println s!"ok    half of {y}: =, ≠ and mod are right on a real that is a whole number"
+      else IO.eprintln s!"FAIL  half of {y}: b, n, e, o, l = {reprStr vs}"; bad := bad + 1
+    | .error e => IO.eprintln s!"FAIL  half of {y}: {e}"; bad := bad + 1
   -- The b4 compiler against the interpreters, on the demonstrations it takes.
   let given : List (ℕ × ℤ) → St := fun l x => .int (((l.lookup x).getD 0))
   let b4Tests : List (String × List String × Toks × St) :=
@@ -570,9 +589,9 @@ def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
         | .ok n => n.status == .running || out.status == .running || out.agrees n
         | .error _ => true
     if !agrees then
-      IO.eprintln "interp --b4: warning: some value left 32 bits or some index left its array, \
-        so the machine's result is not the language's (the compiler is proved correct only \
-        within 32 bits and within the arrays)"
+      IO.eprintln "interp --b4: warning: some value left 32 bits, some index left its array, \
+        or = or mod had a real where b4 needs an integer, so the machine's result is not \
+        the language's (the compiler is proved correct only within 32 bits and within the arrays)"
     if out.status == .full then
       IO.println "no room for more choice points: the search keeps more than b4's memory holds"
       return 2

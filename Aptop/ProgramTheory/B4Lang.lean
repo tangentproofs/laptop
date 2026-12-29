@@ -136,12 +136,19 @@ theorem divB4_eval (op : BinOp) (hop : op = .div ∨ op = .mod) (a b : Exp) (st 
     (Exp.divB4 op a b).eval st = BinOp.apply op (a.eval st) (b.eval st) := by
   have hneg : ∀ v : Value, (UnOp.apply .neg v).toInt = - v.toInt := by
     intro v; cases v <;> simp [UnOp.apply, Value.toInt, Value.isReal]
+  have hneg' : ∀ v : Value, (UnOp.apply .neg v).wholeInt = - v.wholeInt := by
+    intro v
+    cases v with
+    | real x =>
+      simp only [UnOp.apply, Value.isReal_real, ite_true, Value.toReal, Value.wholeInt, Real32.whole?_neg]
+      cases Real32.whole? x <;> simp
+    | _ => simp [UnOp.apply, Value.wholeInt, Value.toInt]
   have hdiv : (Exp.bin .div (.un .neg a) (.un .neg b)).eval st = BinOp.apply .div (a.eval st) (b.eval st) := by
     simp [Exp.eval, BinOp.apply, hneg]
   have hmod : (Exp.un .neg (.bin .mod (.un .neg a) (.un .neg b))).eval st =
       BinOp.apply .mod (a.eval st) (b.eval st) := by
-    have hm : ∀ x y, BinOp.apply .mod x y = .int (x.toInt.fmod y.toInt) := fun _ _ => rfl
-    simp only [Exp.eval, hm, hneg, Int.neg_fmod_neg]
+    have hm : ∀ x y, BinOp.apply .mod x y = .int (x.wholeInt.fmod y.wholeInt) := fun _ _ => rfl
+    simp only [Exp.eval, hm, hneg', Int.neg_fmod_neg]
     simp [UnOp.apply]
   have hc : ∀ (c x : Exp) (v : Value), x.eval st = v → (Exp.cond c x x).eval st = v := by
     intro c x v h; simp [Exp.eval, h]

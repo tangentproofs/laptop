@@ -390,7 +390,7 @@ theorem enc_mod {a b : ℤ} (ha : InRange a) (hb : InRange b) (hpos : 0 < b) :
     fromInt32 (toInt32 (fromInt32 a) % toInt32 (fromInt32 b)) =
       enc (BinOp.apply .mod (.int a) (.int b)) := by
   rw [toInt32_fromInt32 ha, toInt32_fromInt32 hb]
-  simp only [BinOp.apply, enc, Value.toInt_int, Int.fmod_eq_emod]
+  simp only [BinOp.apply, enc, Value.wholeInt_int, Int.fmod_eq_emod]
   rw [ite_eq_left (Or.inl hpos.le), add_zero]
 
 /-- A word that is a nonzero integer is not `0`. -/
@@ -410,7 +410,7 @@ theorem runOp_md (s : State) (h : (dpop s).1 ≠ 0) : runOp s 0x84 =
 theorem enc_eq {a b : ℤ} (ha : InRange a) (hb : InRange b) :
     (if fromInt32 a == fromInt32 b then (0xFFFFFFFF : UInt32) else 0) =
       enc (BinOp.apply .eq (.int a) (.int b)) := by
-  simp only [BinOp.apply, enc]
+  simp only [BinOp.apply, enc, Value.whole_int]
   by_cases h : a = b
   · subst h; simp
   · have : fromInt32 a ≠ fromInt32 b := fun e => h (fromInt32_inj ha hb e)
