@@ -1,5 +1,6 @@
 import Aptop.ProgramTheory.B4Lang
 import Aptop.ProgramTheory.Alloc
+import Aptop.ProgramTheory.B4Listing
 
 /-!
 # `interp`: running programs of the aPToP interpreter from a shell
@@ -41,6 +42,8 @@ structure Options where
   net : Bool := false
   /-- Compile to b4 and run there. -/
   b4 : Bool := false
+  /-- Print the b4 code the program compiles to instead of running it. -/
+  b4Code : Bool := false
   /-- Check the tokenizer against the token lists the parser theorems use. -/
   selftest : Bool := false
   /-- Print the grammar. -/
@@ -82,6 +85,8 @@ usage: interp [options] [file]
                      ensure c) and probabilistic choice (if a/b then, rand n)
                      in a program without ||, on 32-bit integers; log only
                      as floor (log e), of an integer e
+  --b4-code          print the b4 code of --b4, in b4's assembly language, and do
+                     not run it
   --seed=K           the seed of --b4's probabilistic choices (default: the
                      clock)
   --net              run as a network of communicating processes (Chapter 9),
@@ -195,6 +200,7 @@ def parseArgs : List String → Options → Except String Options
     else if a == "--timed" then parseArgs rest { o with timed := true }
     else if a == "--dist" then parseArgs rest { o with dist := true }
     else if a == "--net" then parseArgs rest { o with net := true }
+    else if a == "--b4-code" then parseArgs rest { o with b4Code := true }
     else if a == "--b4" then parseArgs rest { o with b4 := true }
     else if a == "--selftest" then parseArgs rest { o with selftest := true }
     else if a == "--grammar" then parseArgs rest { o with grammar := true }
@@ -549,6 +555,12 @@ def runSelfTest : IO UInt32 := do
         IO.println s!"ok    {name}: b4 gives outcomes the program may have ({kinds} of them in 40 seeds)"
       else IO.eprintln s!"FAIL  {name}: b4 gave an outcome the program cannot have"; bad := bad + 1
     | .error e => IO.eprintln s!"FAIL  {name}: {e}"; bad := bad + 1
+  -- The listing of each one's code: it assembles to the compiler's bytes again.
+  for (name, names, toks, start) in b4Tests do
+    match (do B4Listing.ofToks names toks (← parseB4 names toks) start) with
+    | .ok ls => IO.println s!"ok    {name}: the listing of its b4 code assembles to it \
+        ({(ls.map (·.2)).sum} bytes)"
+    | .error e => IO.eprintln s!"FAIL  {name}: b4 listing: {e}"; bad := bad + 1
   for (name, names, toks, start) in b4Tests do
     match parseToksWith names toks, b4Outcome names toks start 100000 with
     | .ok prog, .ok b =>
@@ -617,6 +629,22 @@ def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 :=
       IO.eprintln s!"interp: the processes were still running after {o.fuel} rounds \
         (--fuel); shown is what they had done"
       return 2
+
+/-- Compile to b4 and print the code. -/
+def listB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
+  let listed := do
+    let bp ← parseB4 setNames ts
+    let (names, st) ← initialState bp.names o.sets
+    B4Listing.ofToks setNames ts { bp with names := names } st
+  match listed with
+  | .error e =>
+    IO.eprintln s!"interp --b4-code: {e}"
+    return 1
+  | .ok ls =>
+    for ((text, size), k) in ls.zipIdx do
+      IO.println s!"# {if ls.length == 1 then "" else s!"process {k + 1}: "}{size} bytes"
+      IO.print text
+    return 0
 
 /-- Compile to b4, run, and print what the machines hold. -/
 def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
@@ -741,11 +769,11 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"interp: '{w}' cannot be a variable name"
         return 1
     let setNames := (o.sets.map (·.1)).foldl (fun ns w => (intern w ns).2) []
-    if o.b4 then
+    if o.b4 || o.b4Code then
       match src with
       | .ok text =>
         match tokenize (text.length + 1) text.toList with
-        | .ok ts => return (← runB4 o setNames ts)
+        | .ok ts => return (← if o.b4Code then listB4 o setNames ts else runB4 o setNames ts)
         | .error e => IO.eprintln s!"interp: {e}"; return 1
       | .error e => IO.eprintln s!"interp: {e}"; return 1
     if !o.timed && !o.all && !o.dist then
