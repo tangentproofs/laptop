@@ -190,8 +190,8 @@ of processes, over 32-bit integers and binaries. `≠ ≤ > ≥ ⇒ ⇐` and the
 conditional expression (b4's `dv`/`md` agree with the book's floor division
 only for a positive divisor). `floor (log e)` for an integer `e` becomes a sum of
 comparisons with the powers of two (`floorLogB4_eval`); b4 has no logarithm and no
-instruction from a real to an integer, so `log e` alone and the floor of a real are
-refused. It names the first construct
+instruction from a real to an integer, so `log e` alone is refused, and so is `floor`
+of anything that may be a real, a binary or a list. It names the first construct
 it does not take, and warns when a value leaves 32 bits. `interp --selftest`
 checks it against the interpreters on the demonstrations.
 

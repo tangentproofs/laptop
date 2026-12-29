@@ -812,7 +812,7 @@ def Exp.realB (rv ra : ℕ → Bool) : Exp → Bool
 /-- An expression with the operators on reals made explicit, as b4 needs them:
 `+ – × <` on a real become `fa fs fm fl`, an integer meeting a real is converted
 (`fi`), and `-x` on a real flips the sign bit. The floor of an integer is the
-integer; the floor of a real stays as it is, and `prepare` refuses it. -/
+integer, and `prepare` refuses the floor of anything else before this. -/
 def Exp.realize (rv ra : ℕ → Bool) : Exp → Exp
   | .bin op a b =>
     let r := a.realB rv ra || b.realB rv ra
@@ -827,7 +827,7 @@ def Exp.realize (rv ra : ℕ → Bool) : Exp → Exp
     | .rdiv => .bin .rdiv (toR a a') (toR b b')
     | op => .bin op a' b'
   | .un .neg a => if a.realB rv ra then .un .rneg (a.realize rv ra) else .un .neg (a.realize rv ra)
-  | .un .floor a => if a.realB rv ra then .un .floor (a.realize rv ra) else a.realize rv ra
+  | .un .floor a => a.realize rv ra
   | .un op a => .un op (a.realize rv ra)
   | .index a i => .index (a.realize rv ra) (i.realize rv ra)
   | .cond c a b => .cond (c.realize rv ra) (a.realize rv ra) (b.realize rv ra)
@@ -869,12 +869,69 @@ def B4Program.reals (bp : B4Program) (s : St) : (ℕ → Bool) × (ℕ → Bool)
     (as.find? fun (x, e) => ra x && ints e).map (·.1)
   (rv, ra, mixed)
 
-/-- Whether an expression takes the floor of a real, or of a real's logarithm. -/
-def Exp.floorsReal (rv ra : ℕ → Bool) : Exp → Bool
-  | .un op a => ((op == .floor || op == .floorLog) && a.realB rv ra) || a.floorsReal rv ra
-  | .bin _ a b | .index a b | .cons a b => a.floorsReal rv ra || b.floorsReal rv ra
-  | .cond c a b => c.floorsReal rv ra || a.floorsReal rv ra || b.floorsReal rv ra
+/-- Whether an expression may have a value that is not an integer, given which
+variables (`v`) and arrays (`a`) may hold one. A b4 word does not say what kind of
+value it keeps, so `floor` needs to know this before the program runs. -/
+def Exp.mayNonInt (v a : ℕ → Bool) : Exp → Bool
+  | .lit (.int _) => false
+  | .var x => v x
+  | .index (.var x) _ => a x
+  | .un .neg e => e.mayNonInt v a
+  | .un .len _ | .un .floor _ | .un .floorLog _ => false
+  | .bin op e e' =>
+    if [BinOp.add, .sub, .mul].contains op then e.mayNonInt v a || e'.mayNonInt v a
+    else !(op == .div || op == .mod)
+  | .cond _ e e' => e.mayNonInt v a || e'.mayNonInt v a
+  | _ => true
+
+/-- Whether an expression takes `floor e` or `floor (log e)` of an `e` that may be
+something other than an integer. -/
+def Exp.floorsNonInt (v a : ℕ → Bool) : Exp → Bool
+  | .un op e => ((op == .floor || op == .floorLog) && e.mayNonInt v a) || e.floorsNonInt v a
+  | .bin _ e e' | .index e e' | .cons e e' => e.floorsNonInt v a || e'.floorsNonInt v a
+  | .cond c e e' => c.floorsNonInt v a || e.floorsNonInt v a || e'.floorsNonInt v a
   | _ => false
+
+/-- Where the messages of a statement go: each channel with the expressions sent on
+it, each channel with the variables that receive from it, and the variables that keep
+the answer to a `√c`. -/
+def _root_.Aptop.ProgramTheory.CompileB4.Stmt.messages :
+    Stmt → List (ℕ × Exp) × List (ℕ × ℕ) × List ℕ
+  | .send ch e => ([(ch, e)], [], [])
+  | .recv ch x => ([], [(ch, x)], [])
+  | .check _ q => ([], [], [q])
+  | .seq p q | .cond _ p q | .choice p q | .prob _ _ p q =>
+    let (a, b, c) := p.messages; let (a', b', c') := q.messages; (a ++ a', b ++ b', c ++ c')
+  | .loop _ p | .scope _ _ p => p.messages
+  | _ => ([], [], [])
+
+/-- Which variables and which arrays may hold a value that is not an integer: those
+that start with one, or may be given one by an assignment or by a message, and each
+variable that is an array (the least such sets, by iteration). -/
+def B4Program.nonInts (bp : B4Program) (s : St) : (ℕ → Bool) × (ℕ → Bool) :=
+  let ss := bp.procs ++ bp.defs.map (·.2)
+  let vs := ss.flatMap (·.assigned.1)
+  let as := ss.flatMap (·.assigned.2)
+  let sends := ss.flatMap (·.messages.1)
+  let recvs := ss.flatMap (·.messages.2.1)
+  let isInt : Value → Bool := fun | .int _ => true | _ => false
+  let xs := List.range bp.names.length
+  -- a channel's variable starts with its script, which is its messages, not a value of its own
+  let script := fun x => bp.chans.any (·.2.1 == x)
+  let v₀ := xs.filter (fun x => !isInt (s x) && !script x) ++ ss.flatMap Stmt.arrs ++
+    ss.flatMap (·.messages.2.2)
+  let a₀ := xs.filter fun x => (s x).toList.any (!isInt ·)
+  let c₀ := (List.range bp.chans.length).filter fun c =>
+    (bp.chans[c]?).any fun (_, M, _) => (s M).toList.any (!isInt ·)
+  let step := fun ((v, a, c) : List ℕ × List ℕ × List ℕ) =>
+    let non := Exp.mayNonInt v.contains a.contains
+    ((v ++ (vs.filter (non ·.2)).map (·.1) ++ (recvs.filter (c.contains ·.1)).map (·.2)).eraseDups,
+     (a ++ (as.filter (non ·.2)).map (·.1)).eraseDups,
+     (c ++ (sends.filter (non ·.2)).map (·.1)).eraseDups)
+  -- each round that is not the last adds a variable, an array or a channel
+  let rounds := 2 * bp.names.length + bp.chans.length + 1
+  let (v, a, _) := (List.range rounds).foldl (fun t _ => step t) (v₀.eraseDups, a₀, c₀)
+  (v.contains, a.contains)
 
 /-- Each `floor (log a)` of an integer as the sum of comparisons that is its value
 (`floorLogB4_eval`). -/
@@ -949,6 +1006,12 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
   let s : St := fun x => match dims x, s x with
     | some _, .list rs => .list (rs.flatMap (·.toList))
     | _, v => v
+  -- `floor`, which is nothing to do for an integer, and which b4 cannot do for a real
+  let (nv, na) := bp.nonInts s
+  for p in bp.procs ++ bp.defs.map (·.2) do
+    if p.exps.any (Exp.floorsNonInt nv na) then
+      throw "the b4 compiler takes floor e and floor (log e) only of an integer e: b4 has no \
+        instruction from a real to an integer, and a word does not say if it is a binary"
   -- reals: the operators on them made explicit, integer literals given to them made reals
   let (rv, ra, mixed) := bp.reals s
   if let some x := mixed then
@@ -976,9 +1039,6 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     | .list vs => if ra x then .list (vs.map fun v => .real v.toReal) else .list vs
     | v => v
   for p in bp.procs ++ bp.defs.map (·.2) do
-    if p.exps.any (Exp.floorsReal rv ra) then
-      throw "the b4 compiler takes floor e and floor (log e) only of an integer e: b4 has no \
-        instruction from a real to an integer"
     if !(p.exps.all Exp.b4Ok) then
       throw "the b4 compiler takes only integers, binaries, variables, items of arrays and \
         their lengths (a two-dimensional array must start as a list of lists, or be assigned one)"
@@ -1268,6 +1328,21 @@ private def b4Error (src : String) (y : Value := .int 8) : String :=
 #guard ["a:= floor (y/2)", "a:= floor (log (y/2))", "a:= 1 + floor 2.5"].all fun src =>
   ((b4Error src).splitOn "only of an integer e").length = 2
 #guard ((b4Error "a:= floor (log y)" (.real 0x41000000)).splitOn "only of an integer e").length = 2
+#guard ((b4Error "a:= floor y" (.bool true)).splitOn "only of an integer e").length = 2
+-- So it does for a binary, whose word is `-1`, and a list: as a literal or a comparison,
+-- through variables, a loop, a scope, a parameter, an array, a message or `√c`.
+#guard ["a:= floor true", "a:= floor (y > 1)", "a:= floor (¬(y = 1))", "a:= floor (log (y > 1))",
+    "a:= floor (if y > 1 then y else false fi)", "p:= y > 1. q:= p. a:= floor q",
+    "while y > 1 do a:= floor p. p:= q. q:= y > 2. y:= y-1 od",
+    "new p := y > 1 in a:= floor p end", "P(p) ⇐ a:= floor p\nP(y > 1)",
+    "A:= [0; 0]. A 1:= y > 1. a:= floor (A 0)", "A:= [1; 2]. a:= floor A", "A:= [1; 2]. B:= A. a:= floor B",
+    "(c! 2.5) || (c?. a:= floor c)", "(c! y > 1) || (c?. a:= floor (log c))",
+    "(c! y > 1) || (c?. d! c) || (d?. a:= floor d)", "(c! 1) || (a:= floor √c. c?)"].all fun src =>
+  ((b4Error src).splitOn "only of an integer e").length = 2
+-- An integer that comes the same ways is taken.
+#guard ["p:= y. q:= p. a:= floor q", "P(p) ⇐ a:= floor p\nP(y+1)", "A:= [0; 0]. A 1:= y. a:= floor (A 1) + #A",
+    "p:= y > 1. a:= floor (if p then y else 0 fi)", "x:= y/2. a:= floor (y div 2)",
+    "(c! y) || (c?. a:= floor c)", "(c! y > 1) || (c?. a:= floor (log y))"].all fun src => b4Error src = ""
 
 end Demo
 
