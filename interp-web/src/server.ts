@@ -1,5 +1,5 @@
 /**
- * Interpreter web wrapper: loopback only, mirrors netty-web.
+ * Interpreter web wrapper: loopback only, mirrors ampheck-web.
  * POST /run { program?, args?, demo? } → spawn interp with timeout.
  * If the binary is missing, answers with ok:false stub (UI still works).
  */
