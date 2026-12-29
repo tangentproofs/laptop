@@ -8,7 +8,7 @@ Tested with `lake exe interp` on 2026-12-29. "Slide" is Hehner's text in FMSD le
 | `x^y` | the same | It worked before. The solution does not use it. It only stands in for a specification that has no refinement yet. |
 | `z×x`, `x:= x×x`, `ok`, `if ... then ... else ... fi` | the same | Works. |
 | `t:= t+1` | the same | Works. Here `t` is a normal variable that starts at 0. The interpreter's own clock is `tick` with `--timed`. For every run with `t`, the script also runs the program with `tick`, and the two times must agree. |
-| `y:= y/2` | `y:= y div 2` | Gap: `/` always gives a real. [Issue #67](https://github.com/tangentproofs/laptop/issues/67). |
+| `y:= y/2` | `y:= y div 2` | Gap: `/` always gives a real. A real that is a whole number now works with `=` and `mod` ([issue #67](https://github.com/tangentproofs/laptop/issues/67)), but `y` would still print as a real. |
 | `log y`, `floor` | none | Gap: `log y` even reads as an item of a list named `log`. The program of s29 tests `2^t≤n ∧ n<2^(t+1)`. [Issue #68](https://github.com/tangentproofs/laptop/issues/68). |
 | `y>0 ⇒ z′ = z×x^y` as the left side of a refinement or as a call | a name, such as `PosP` | Gap: primes and specifications are not read. A comment above each refinement says what the name means. [Issue #69](https://github.com/tangentproofs/laptop/issues/69). |
 | a specification with no refinement yet | `P ⇐ z:= z×x^y   -- NOT REFINED YET` | The same gap. The interpreter cannot run or report an open specification, so a stand-in runs. |

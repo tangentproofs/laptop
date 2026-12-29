@@ -60,9 +60,12 @@ def instrs (a : ℕ) : List UInt8 → Except String (List Instr)
       | _ => .error "the code ends inside an instruction"
     else do .ok (⟨a, op, none⟩ :: (← instrs (a + 1) rest))
 
-/-- Whether b4a reads `@w` or `:w` as a register or an address and not as the
-name `w`. -/
-def clashes (w : String) : Bool := (Asm.regNum? w).isSome || (Asm.unhex? w).isSome
+/-- The label of the variable `w`: `w`, or `%w` where b4a would read `@w` or `:w` as
+a register or an address, or where `w` is a label of the code: `main`, `L1`, or a
+named statement's, which starts with `_`. No name of the language has a `%`. -/
+def varLabel (w : String) : String :=
+  let code := w == "main" || w.startsWith "_" || (w.startsWith "L" && (w.drop 1).all Char.isDigit)
+  if code || (Asm.regNum? w).isSome || (Asm.unhex? w).isSome then "%" ++ w else w
 
 /-- The instructions as lines of b4a: `vars` and `labels` name addresses. A line ends
 after a store, a jump, a call, a return and the final `hl`, and before a label. -/
@@ -100,15 +103,15 @@ partial def lines (vars labels : List (ℕ × String)) : List Instr → List Str
     if stop then flush ++ ["      " ++ " ".intercalate (word :: cur).reverse] ++ lines vars labels rest []
     else flush ++ lines vars labels rest (word :: cur)
 
-/-- **The listing** of the code of `p` under the layout `L`: the variables `x` of
-`names` by name, the named statement `k` as `_` and its name (b4a would read `P` as a
+/-- **The listing** of the code of `p` under the layout `L`: the variables of `names`
+by name (`varLabel`), the named statement `k` as `_` and its name (b4a would read `P` as a
 register and `EvenP` as a hex digit), the main program as `main`. An error, unless b4's
 assembler makes the compiler's bytes from it again. -/
 def listing (L : Layout) (names procs : List String) (p : Stmt) : Except String String := do
   let bytes := CompileB4.compile L p
   let is ← instrs 0x100 bytes
   let vars := (names.zipIdx.filter fun (_, k) => L.arrayAt k == none).map fun (w, k) =>
-    (L.addr k, if clashes w then "_" ++ w else w)
+    (L.addr k, varLabel w)
   let entries := L.keys.map fun k => (L.entry k, "_" ++ procs.getD k (toString k))
   let known := entries ++ [(L.start, "main")]
   let jumps := (is.filterMap fun i => if i.op == 0x9A then i.arg else none).eraseDups.filter

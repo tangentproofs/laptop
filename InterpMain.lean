@@ -493,7 +493,10 @@ def runSelfTest : IO UInt32 := do
   -- Whole lists: literals, copies, `#`, and two-dimensional arrays by rows.
   let srcToks := fun (src : String) => (tokenize (src.length + 1) src.toList).toOption.getD []
   let b4Tests := b4Tests ++
-    [("arrays", [], Lang.Demo.arraysToks, given []),
+    [-- Names that are also registers, addresses or labels in the listing.
+     ("names", [], srcToks "P ⇐ if A < 3 then A:= A+1. L1:= L1 + main. P else BAD:= L1 fi A:= 0. main:= 5. _P:= 1. P",
+       given []),
+     ("arrays", [], Lang.Demo.arraysToks, given []),
      ("listSum", ["L"], Lang.Demo.listSumToks, Function.update (given []) 0 (.list ([3, 4, 5].map .int))),
      ("lists", [], srcToks "A:= [1;2;3]. B:= [0;0;0]. B:= A. B 0:= 9. A:= [A 2; A 1; A 0]. n:= #A",
        given []),

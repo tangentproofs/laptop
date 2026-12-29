@@ -176,6 +176,7 @@ that stops so is a network that cannot finish (`no_finish_of_stuck`).
 
 ```bash
 lake exe interp --b4 --demo=sumTo --n=10        # => n = 10, i = 10, s = 55, time = 0
+echo 'y:= y+1' | lake exe interp --b4-code         # print the code, in b4's assembly language
 echo '(c! 3. tick. c! 4) || (c?. y:= c. c?. x:= c)' | lake exe interp --b4
 # => y = 3, x = 4, time = 2
 #    c = [3; 4] sent at [0; 1]
