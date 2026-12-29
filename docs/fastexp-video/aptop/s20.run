@@ -1,0 +1,8 @@
+$ interp --x=2 --y=10 s20.aptop
+x = 4, y = 4, z = 1024
+$ interp --x=3 --y=5 s20.aptop
+x = 3, y = 4, z = 243
+$ interp --x=1.5 --y=4 s20.aptop
+x = 5.062500, y = 0, z = 5.062500
+$ interp --x=7 --y=0 s20.aptop
+x = 7, y = 0, z = 1

@@ -129,7 +129,7 @@ neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
 sum       := prod (('+' | '-') prod)*
 prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' gives a real; 5.0 = 5, and 5.0 mod 2 is 1
-unary     := ('-' | '¬' | '#') unary | pow
+unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow   -- even x is x mod 2 = 0
 pow       := app ('^' unary)?
 app       := ('log' | 'floor') app | atom atom*
 atom      := integer | real | '⊤' | '⊥' | name | '(' exp ')'   -- real: 1.5, IEEE single
@@ -174,7 +174,9 @@ ASCII spellings: <== => \\/ /\\ != <= >= * true false; ⧧ is accepted for ≠.
 ¬ binds tightest, as in the book; the word 'not' binds looser than a
 comparison. log x is the binary logarithm, a real (0 when x is not positive), and
 floor x rounds down to an integer; floor (log x) does not round first, so it is
-exact. log and floor cannot name variables. A comment runs from -- to the end of the line."
+exact. log and floor cannot name variables.
+even x and odd x are x mod 2 = 0 and x mod 2 = 1, unless the program has a variable
+or a specification of that name. A comment runs from -- to the end of the line."
 
 /-- The text of an option after its `--name=` prefix. -/
 private def optValue (a : String) (n : Nat) : String := String.ofList (a.toList.drop n)
@@ -458,6 +460,7 @@ def runSelfTest : IO UInt32 := do
      ("gcd", ["x", "y"], Lang.Demo.gcdToks, given [(0, 12), (1, 18)]),
      ("swap", ["x", "y"], Lang.Demo.swapToks, given [(0, 1), (1, 2)]),
      ("fastExp", ["x", "y"], Lang.Demo.fastExpToks, given [(0, 2), (1, 13)]),
+     ("parity", ["y"], Lang.Demo.parityToks, given [(0, 7)]),
      ("sort", ["n", "A"], Lang.Demo.sortToks, Function.update (given [(0, 6)]) 1
        (.list ([5, 3, 9, 1, 4, 2].map .int)))]
   -- The allocator: read from its source, it is the statement proved (Alloc.alloc_sEval).

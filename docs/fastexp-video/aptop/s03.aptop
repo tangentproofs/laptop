@@ -1,0 +1,5 @@
+-- Z is  z′ = x^y
+Z ⇐ z:= 1. P
+
+-- P is  z′ = z×x^y
+P ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in

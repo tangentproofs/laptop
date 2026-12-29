@@ -1,0 +1,17 @@
+-- Start is  z′ = x^y ∧ T
+Start ⇐ z:= 1. PT
+
+-- PT is  z′ = z×x^y ∧ T
+PT ⇐ if even y then EvenPT else OddPT fi
+
+-- EvenPT is  even y ⇒ z′ = z×x^y ∧ T
+EvenPT ⇐ if y=0 then ok else EvenPosPT fi
+
+-- OddPT is  odd y ⇒ z′ = z×x^y ∧ T
+OddPT ⇐ z:= z×x. y:= y-1. EvenPT
+
+-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ T
+EvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT
+
+-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ T
+PosPT ⇐ if even y then EvenPosPT else OddPT fi

@@ -1,0 +1,8 @@
+$ interp --x=2 --y=10 s33.aptop
+x = 256, y = 0, z = 1024, t = 3
+$ interp --x=3 --y=5 s33.aptop
+x = 81, y = 0, z = 243, t = 2
+$ interp --x=1.5 --y=4 s33.aptop
+x = 5.062500, y = 0, z = 5.062500, t = 2
+$ interp --x=7 --y=0 s33.aptop
+x = 7, y = 0, z = 1, t = 0

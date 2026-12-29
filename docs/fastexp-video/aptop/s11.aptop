@@ -1,0 +1,14 @@
+-- Z is  z′ = x^y
+Z ⇐ z:= 1. P
+
+-- P is  z′ = z×x^y
+P ⇐ if y=0 then ok else PosP fi
+
+-- PosP is  y>0 ⇒ z′ = z×x^y
+PosP ⇐ if even y then EvenPosP else OddP fi
+
+-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y
+EvenPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in
+
+-- OddP is  odd y ⇒ z′ = z×x^y
+OddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in

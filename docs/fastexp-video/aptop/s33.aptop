@@ -1,0 +1,17 @@
+-- Start is  T
+Start ⇐ z:= 1. T
+
+-- T is  if y=0 then t′ = t else t′ ≤ t+floor (log y) fi
+T ⇐ if even y then EvenT else OddT fi
+
+-- EvenT is  even y ⇒ T
+EvenT ⇐ if y=0 then ok else EvenPosT fi
+
+-- OddT is  odd y ⇒ T
+OddT ⇐ z:= z×x. y:= y-1. EvenT
+
+-- EvenPosT is  even y ∧ y>0 ⇒ T
+EvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT
+
+-- PosT is  y>0 ⇒ T
+PosT ⇐ if even y then EvenPosT else OddT fi

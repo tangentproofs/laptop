@@ -45,7 +45,7 @@ neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
 sum       := prod (('+' | '-') prod)*
 prod      := unary (('×' | '*' | 'div' | 'mod') unary)*
-unary     := ('-' | '¬' | '#') unary | pow
+unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow
 pow       := app ('^' unary)?
 app       := ('log' | 'floor') app | atom atom*
 atom      := integer | '⊤' | '⊥' | name | '(' exp ')'
@@ -107,7 +107,10 @@ before a digit is `<` then `-`, so `x<-1` is `x < -1` (write `x <- 1` for `x ⇐
 `= ⇒ ⇐` — the same operators at the lowest precedence, below every other — are
 `==` `-->` `<--` (or `≡` `⟹` `⟸`), so `a ∧ b == b ∧ a` is `(a ∧ b) = (b ∧ a)`;
 the glyph `⇐` is kept for refinement. `¬` binds tightest, as in the book, so `¬x = y` is `(¬x) = y`;
-the word `not` binds looser than a comparison, so `not x = y` is `¬(x = y)`. A
+the word `not` binds looser than a comparison, so `not x = y` is `¬(x = y)`.
+`even x` and `odd x` are the book's, and mean `x mod 2 = 0` and `x mod 2 = 1`; they are
+not keywords, so a program may still have a variable or a specification named
+`even`, and then the word is that name. A
 comment runs from `--` to the end of the line.
 -/
 
@@ -619,6 +622,18 @@ def cmpOp : Tok → Option BinOp
   | .sym ">=" => some .ge
   | _ => none
 
+/-- `even` or `odd` as an operator, with the remainder it asks for: only before an
+atom, and only when the word is not already a variable, a channel or a
+specification of the program. -/
+def parityOp (st : PS) : Option ℤ :=
+  match st.toks with
+  | .word w :: t :: _ =>
+    if (w == "even" || w == "odd") && startsAtom st.procs t && !st.names.contains w &&
+        !st.procs.contains w && !st.chans.any (·.1 == w) then
+      some (if w == "even" then 0 else 1)
+    else none
+  | _ => none
+
 private def headTok (st : PS) : Option Tok := st.toks.head?
 
 private def advance (st : PS) : PS := st.at st.toks.tail
@@ -721,7 +736,7 @@ def parseNeg (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
       | none => .ok (a, st)
 termination_by structural fuel
 
-/-- `unary := ('-' | '¬' | '#') unary | pow`, and `pow := app ('^' unary)?`. -/
+/-- `unary := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow`, and `pow := app ('^' unary)?`. -/
 def parseUnary (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
   match fuel with
   | 0 => .error "expression too long or too deeply nested"
@@ -730,13 +745,18 @@ def parseUnary (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
     | some (.sym "-") => do let (a, st) ← parseUnary f (advance st); .ok (.un .neg a, st)
     | some (.sym "¬") => do let (a, st) ← parseUnary f (advance st); .ok (.un .not a, st)
     | some (.sym "#") => do let (a, st) ← parseUnary f (advance st); .ok (.un .len a, st)
-    | _ => do
-      let (a, st) ← parseApp f st
-      match headTok st with
-      | some (.sym "^") => do
-        let (b, st) ← parseUnary f (advance st)
-        .ok (.bin .pow a b, st)
-      | _ => .ok (a, st)
+    | _ =>
+      match parityOp st with
+      | some r => do
+        let (a, st) ← parseUnary f (advance st)
+        .ok (.bin .eq (.bin .mod a (.lit (.int 2))) (.lit (.int r)), st)
+      | none => do
+        let (a, st) ← parseApp f st
+        match headTok st with
+        | some (.sym "^") => do
+          let (b, st) ← parseUnary f (advance st)
+          .ok (.bin .pow a b, st)
+        | _ => .ok (a, st)
 termination_by structural fuel
 
 /-- `app := ('log' | 'floor') app | atom atom*`. -/
@@ -2007,6 +2027,34 @@ theorem even_runT_empty :
     ((parseToks evenToks).toOption.bind fun prog =>
       (prog.runT 20 ⟨init, 0⟩).map (·.t)) = some ⊤ := by decide +kernel
 
+/-! #### `even` and `odd` -/
+
+/-- `even` and `odd` bind as tightly as `¬` and `#`: `odd y-1` would be `(odd y)-1`. -/
+def paritySrc : String := "p:= even y. q:= odd y. r:= even (y-1) ∧ y > 0"
+
+def parityToks : Toks :=
+  [.word "p", .sym ":=", .word "even", .word "y", .sym ".", .word "q", .sym ":=", .word "odd",
+   .word "y", .sym ".", .word "r", .sym ":=", .word "even", .sym "(", .word "y", .sym "-", .num 1,
+   .sym ")", .sym "/\\", .word "y", .sym ">", .num 0]
+
+theorem parity_run :
+    ([0, 1, 6, -3].map fun y => ((parseToksWith ["y"] parityToks).toOption.bind fun prog =>
+      prog.run 10 (initWith [(0, .int y)])).map (fun s => (s 1, s 2, s 3))) =
+      [some (.bool true, .bool false, .bool false), some (.bool false, .bool true, .bool true),
+       some (.bool true, .bool false, .bool false), some (.bool false, .bool true, .bool false)] := by
+  decide +kernel
+
+/-- A list variable named `even` is still a variable: here `even 1` is its item `1`. -/
+theorem parity_variable :
+    ((parseToksWith ["even"] [.word "b", .sym ":=", .word "even", .num 1]).toOption.bind fun prog =>
+      prog.run 10 (initWith [(0, .list [.int 5, .int 7])])).map (fun s => s 1) =
+      some (.int 7) := by decide +kernel
+
+/-- A specification named `even` is still a specification. -/
+theorem parity_specification :
+    ((parseToks [.word "even", .sym "<==", .word "b", .sym ":=", .num 7]).toOption.bind fun prog =>
+      prog.run 10 init).map (fun s => s 0) = some (.int 7) := by decide +kernel
+
 /-- Input until none is waiting, `√c` being the check: the total of the script
 on `c` is output on `screen`. -/
 def channelSrc : String := "do exit when ¬√c. c?. total:= total + c od. screen! total"
@@ -2290,7 +2338,7 @@ def selfTests : List (String × String × Toks) :=
    ("exitLoop", exitLoopSrc, exitLoopToks), ("deepExit", deepExitSrc, deepExitToks),
    ("forLoop", forLoopSrc, forLoopToks), ("gcd", gcdSrc, gcdToks), ("swap", swapSrc, swapToks),
    ("sort", sortSrc, sortToks), ("subset", subsetSrc, subsetToks),
-   ("even", evenSrc, evenToks), ("channel", channelSrc, channelToks),
+   ("even", evenSrc, evenToks), ("parity", paritySrc, parityToks), ("channel", channelSrc, channelToks),
    ("parSwap", parSwapSrc, parSwapToks), ("seqPar", seqParSrc, seqParToks),
    ("parTime", parTimeSrc, parTimeToks),
    ("items", itemsSrc, itemsToks), ("nested", nestedSrc, nestedToks), ("probEx1", probEx1Src, probEx1Toks),
