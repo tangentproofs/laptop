@@ -1261,8 +1261,8 @@
   {
    "id": "s29",
    "title": "Measure the time",
-   "narration": "How long does it take? Hehner ran it and printed a table. Lean computes the same table, and it matches the floor of the binary log for every y from one up to nine hundred ninety-nine. That is a test, not a proof. Zero is the special case.",
-   "dur": 21,
+   "narration": "How long does it take? Hehner ran it and printed a table. In Lean, a small function that we wrote from the program counts the ticks. It gives the same table, and it matches the floor of the binary log for every y from one up to nine hundred ninety-nine. That is a test, not a proof. Zero is the special case.",
+   "dur": 25,
    "slides": [
     52,
     55
@@ -1272,7 +1272,7 @@
     "rhs": "if y=0 then t' = t else t' = t + floor (log y)"
    },
    "file": "Aptop/Examples/FastExp/Step29.lean",
-   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step29\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\nmutual\n/-- Time to run `P` from exponent `y`: one tick per halving. -/\ndef tP (y : ℕ) : ℕ := if Even y then tEven y else tOdd y\ntermination_by (y, 3)\ndef tEven (y : ℕ) : ℕ := if h : y = 0 then 0 else tEvenPos y (by omega)\ntermination_by (y, 1)\ndef tOdd (y : ℕ) : ℕ := if h : y = 0 then 0 else tEven (y - 1)\ntermination_by (y, 1)\ndef tEvenPos (y : ℕ) (h : 0 < y) : ℕ := 1 + tPos (y / 2)\ntermination_by (y, 0)\ndef tPos (y : ℕ) : ℕ := if h : 0 < y ∧ Even y then tEvenPos y h.1 else tOdd y\ntermination_by (y, 2)\nend\n\n-- Hehner's table on slide 52, y = 0 .. 18.\n#guard (List.range 19).map tP =\n  [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4]\n\n-- It is the floor of the binary logarithm wherever y > 0.\n#guard (List.range 1000).all fun y => y = 0 || tP y = Nat.log 2 y\n\n/-- Slide 55, the exact time. Stated here, tested above, not proved. -/\ndef TExact : Spec ES := fun s s' =>\n  if s.y = 0 then s'.t = s.t else s'.t = s.t + (Nat.log 2 s.y : ℕ∞)\n\nend Aptop.Examples.FastExp.Step29\n",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step29\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\n-- These functions count the ticks. They were written by hand from the program:\n-- one function for each specification, one tick for each halving. No proof here\n-- connects them to the refinements, so the table is a test and not a theorem.\nmutual\n/-- Time to run `P` from exponent `y`: one tick per halving. -/\ndef tP (y : ℕ) : ℕ := if Even y then tEven y else tOdd y\ntermination_by (y, 3)\ndef tEven (y : ℕ) : ℕ := if h : y = 0 then 0 else tEvenPos y (by omega)\ntermination_by (y, 1)\ndef tOdd (y : ℕ) : ℕ := if h : y = 0 then 0 else tEven (y - 1)\ntermination_by (y, 1)\ndef tEvenPos (y : ℕ) (h : 0 < y) : ℕ := 1 + tPos (y / 2)\ntermination_by (y, 0)\ndef tPos (y : ℕ) : ℕ := if h : 0 < y ∧ Even y then tEvenPos y h.1 else tOdd y\ntermination_by (y, 2)\nend\n\n-- Hehner's table on slide 52, y = 0 .. 18.\n#guard (List.range 19).map tP =\n  [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4]\n\n-- It is the floor of the binary logarithm wherever y > 0.\n#guard (List.range 1000).all fun y => y = 0 || tP y = Nat.log 2 y\n\n/-- Slide 55, the exact time. Stated here, tested above, not proved. -/\ndef TExact : Spec ES := fun s s' =>\n  if s.y = 0 then s'.t = s.t else s'.t = s.t + (Nat.log 2 s.y : ℕ∞)\n\nend Aptop.Examples.FastExp.Step29\n",
    "holes": [],
    "goals": [],
    "remaining": [],

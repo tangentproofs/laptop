@@ -3,6 +3,9 @@ import Aptop.Examples.FastExp.Setup
 namespace Aptop.Examples.FastExp.Step29
 open Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp
 
+-- These functions count the ticks. They were written by hand from the program:
+-- one function for each specification, one tick for each halving. No proof here
+-- connects them to the refinements, so the table is a test and not a theorem.
 mutual
 /-- Time to run `P` from exponent `y`: one tick per halving. -/
 def tP (y : ℕ) : ℕ := if Even y then tEven y else tOdd y

@@ -2,7 +2,7 @@
 
 Source: Hehner, FMSD lecture 12, slides 1-56. Data: `hehner-fast-exp.steps.json`.
 
-Length: 457 seconds (7.6 minutes), 34 beats in 7 scenes. The narration for each beat is in the JSON.
+Length: 461 seconds (7.7 minutes), 34 beats in 7 scenes. The narration for each beat is in the JSON.
 
 ## Layout
 
@@ -12,7 +12,7 @@ Length: 457 seconds (7.6 minutes), 34 beats in 7 scenes. The narration for each 
 - An item keeps its id until it closes. So it can fade in, change in place, and fade out (`diff`).
 - When both lists are empty, show "Nothing open". This occurs first at s10.
 
-The goal blocks below are copied from the JSON by a script. If they differ, the JSON is correct.
+The goal blocks below are copied from the JSON. `scripts/test_fastexp_steps.py` checks that they agree.
 
 ## Scene 1: The problem
 
@@ -415,7 +415,7 @@ Right: nothing open.
 
 ## Scene 6: Add time
 
-Beats s27-s29, slides 51-55, 5:37 to 6:20.
+Beats s27-s29, slides 51-55, 5:37 to 6:24.
 
 Insert `t:= t+1` in the left panel. The old proof opens again and closes at once. Then show the table, computed by Lean.
 
@@ -436,17 +436,17 @@ Left: `even y and y>0 => z' = z*x^y` is refined by `x:= x*x. y:= y/2. t:= t+1. y
 
 Right: nothing open.
 
-### s29: Measure the time (slides 52-55, 21 s)
+### s29: Measure the time (slides 52-55, 25 s)
 
 Left: `time` is refined by `if y=0 then t' = t else t' = t + floor (log y)`
 
 Right: nothing open.
 
-**Say this honestly:** the table and the exact time are tested (y up to 999), not proved. "P is refined by P" is also a correct refinement and it never stops, so time is what excludes that program.
+**Say this honestly:** the table and the exact time are tested (y up to 999), not proved. The function that counts the ticks was written by hand from the program. No proof connects it to the refinements. "P is refined by P" is also a correct refinement and it never stops, so time is what excludes that program.
 
 ## Scene 7: Prove the time bound
 
-Beats s30-s34, slides 56-56, 6:20 to 7:37.
+Beats s30-s34, slides 56-56, 6:24 to 7:41.
 
 Hehner leaves these proofs to the viewer. Open six goals, close four, and stop on the two that matter. Then join the result and the time. End on the final file with an empty panel.
 
@@ -526,6 +526,7 @@ Right: nothing open.
 
 - The proofs show that each refinement is correct. `Refinement S` does not show that a body is executable. A reader can see that the final bodies use only assignment, `if`, `ok` and calls.
 - Slide 56 writes `log y` with no floor. The Lean `T` uses `Nat.log 2 y`, the floor. For finite whole-number times the two bounds are the same, but this repo does not prove that.
+- The time table in s29 is a test of a hand-written tick counter. Only the bound `T` in s30-s34 is proved.
 - Slide 51 adds `t:= t+1` to one refinement. In s30-s34 the whole program is checked with it.
 - Ampheck did not check this example. See `ampheck-note.md`.
 - Fibonacci, slides 57-87, is not covered.
