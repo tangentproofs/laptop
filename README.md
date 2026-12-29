@@ -182,7 +182,9 @@ as zeros, and a two-dimensional array (`A i j`, `A i j:= e`, a list of lists)
 is laid out by rows. On them,
 `Alloc.lean` writes the memory allocator of b4's `mm.b4a` in the language and
 proves it against its model of blocks (`alloc_sEval`, `free_sEval`), on b4 as
-well (`alloc_on_b4`). Backtracking — `P or Q`, `ensure c` — runs too
+well (`alloc_on_b4`). `mm.b4a` itself, the bytes it assembles to, is proved
+against the same model in `Aptop/ProgramTheory/MM/Theory.lean` (`mm_init`,
+`mm_alloc`, `mm_free`). Backtracking — `P or Q`, `ensure c` — runs too
 (`CompileBT.lean`): a choice keeps a choice point above the cells, a failed
 `ensure` takes the last one back, and the machine is proved to do what the
 language's backtracking does, finding a poststate the program has

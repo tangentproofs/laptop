@@ -22,7 +22,7 @@ while p ≥ 0 do
       else g:= ⊥ fi fi
     od.
     if M (p+1) ≥ n then
-      if M (p+1) ≥ n + 4 then
+      if M (p+1) ≥ n + 7 then
         q:= p + 3 + n. M q:= M p. M (q+1):= M (p+1) - n - 3. M (q+2):= 0.
         M p:= q. M (p+1):= n
       else ok fi.
@@ -34,14 +34,17 @@ od
 
 asks for `n` cells: it takes the first free block big enough, merging each free
 block it meets with the free blocks after it, and splitting off what is left
-when that is at least four cells. It answers in `r` where the data starts, or
-`-1` when no block is big enough. `M (r-1):= 0` frees it again.
+when that is at least seven cells (a header and four cells of data). It answers
+in `r` where the data starts, or `-1` when no block is big enough.
+`M (r-1):= 0` frees it again.
 
-`Alloc.alloc` is the same algorithm on a list of blocks: `B4.Heap.alloc 3 4`,
+`Alloc.alloc` is the same algorithm on a list of blocks: `B4.Heap.alloc 3 7`,
 the one model of the allocator in the b4 repository, counted in cells (a header
-of 3, a split at 4), of which `B4.MM.alloc` is the instance in bytes (12, 16);
-`alloc_bytes` says the two agree, bytes being four times cells. **`alloc_sEval`** proves that the program, run on a
-heap that holds blocks `bs`, leaves a heap that holds `(alloc n bs).2` and answers
+of 3, a split at 7), of which `B4.MM.alloc` is the instance in bytes (12, 28);
+`alloc_bytes` says the two agree, bytes being four times cells. (`mm.b4a`
+itself is proved in `Aptop.ProgramTheory.MM.Theory`.)
+
+**`alloc_sEval`** proves that the program, run on a heap that holds blocks `bs`, leaves a heap that holds `(alloc n bs).2` and answers
 `(alloc n bs).1` — in 32 bits, so that `CompileB4.load_correct` carries it to the
 b4 machine (`alloc_on_b4`), and `CompileB4.eval_of_sEval` to the language's
 semantics.
@@ -66,13 +69,13 @@ theorem absorb_length (size : ℕ) (bs : List Blk) : (absorb size bs).2.length �
   B4.Heap.absorb_length 3 size bs
 
 /-- Take a free block of `size` for `n`, splitting off the rest when it is at
-least four cells. -/
-abbrev claim (n size : ℕ) : List Blk := B4.Heap.claim 3 4 n size
+least seven cells. -/
+abbrev claim (n size : ℕ) : List Blk := B4.Heap.claim 3 7 n size
 
 /-- **Allocation, on the blocks**: `B4.Heap.alloc` in cells, a header of 3 and a
-split at 4 — the offset of the block taken, if one is big enough, and the
+split at 7 — the offset of the block taken, if one is big enough, and the
 blocks after, merged as far as the search went. -/
-abbrev alloc (n : ℕ) (bs : List Blk) : Option ℕ × List Blk := B4.Heap.alloc 3 4 n bs
+abbrev alloc (n : ℕ) (bs : List Blk) : Option ℕ × List Blk := B4.Heap.alloc 3 7 n bs
 
 /-- **Freeing, on the blocks**: the block at offset `o` is free. -/
 abbrev free (o : ℕ) (bs : List Blk) : List Blk := B4.Heap.free 3 o bs
@@ -132,7 +135,7 @@ def mergeBody : Stmt :=
 /-- `while g do ... od`: merge the free blocks after `p` into it. -/
 def mergeLoop : Stmt := .loop (.var vg) mergeBody
 
-/-- Split off what `n` leaves, when it is at least four cells. -/
+/-- Split off what `n` leaves, when it is at least seven cells. -/
 def split : Stmt :=
   .seq (.assign vq (add (add (.var vp) (lit 3)) (.var vn)))
   (.seq (.store vM (.var vq) (cell (.var vp)))
@@ -143,7 +146,7 @@ def split : Stmt :=
 
 /-- Take block `p`: split it if it is big enough, mark it used, answer it, stop. -/
 def take : Stmt :=
-  .seq (.cond (ge (cell (add (.var vp) (lit 1))) (add (.var vn) (lit 4))) split .ok)
+  .seq (.cond (ge (cell (add (.var vp) (lit 1))) (add (.var vn) (lit 7))) split .ok)
   (.seq (.store vM (add (.var vp) (lit 2)) (lit 1))
   (.seq (.assign vr (add (.var vp) (lit 3))) (.assign vp (lit (-1)))))
 
@@ -173,7 +176,7 @@ def allocSrc : String := "\n".intercalate
    "      else g:= ⊥ fi fi",
    "    od.",
    "    if M (p+1) ≥ n then",
-   "      if M (p+1) ≥ n + 4 then",
+   "      if M (p+1) ≥ n + 7 then",
    "        q:= p + 3 + n. M q:= M p. M (q+1):= M (p+1) - n - 3. M (q+2):= 0.",
    "        M p:= q. M (p+1):= n",
    "      else ok fi.",
@@ -542,10 +545,10 @@ theorem take_runs {L : Layout} {cap : ℕ} (c : Ctx L cap) {d : ℕ} {h : HS} {S
     (inR (by omega) (by omega)) (inR (by norm_num) (by norm_num)) (inR (by omega) (by omega))
   have fc1 : Fits L h.st (cell (add (.var vp) (lit 1))) :=
     fits_cell' c (j := h.p + 1) fp1 (by simp [BinOp.apply]) (by omega) (by omega) hl
-  have fn4 : Fits L h.st (add (.var vn) (lit 4)) := fits_add fn (fits_lit (inR (by norm_num) (by norm_num)))
+  have fn7 : Fits L h.st (add (.var vn) (lit 7)) := fits_add fn (fits_lit (inR (by norm_num) (by norm_num)))
     rfl rfl (inR (by omega) (by omega)) (inR (by norm_num) (by norm_num)) (inR (by omega) (by omega))
-  have fge : Fits L h.st (ge (cell (add (.var vp) (lit 1))) (add (.var vn) (lit 4))) :=
-    fits_ge (x := S) (y := h.n + 4) fc1 fn4 (by simp [BinOp.apply, hS]) (by simp [BinOp.apply])
+  have fge : Fits L h.st (ge (cell (add (.var vp) (lit 1))) (add (.var vn) (lit 7))) :=
+    fits_ge (x := S) (y := h.n + 7) fc1 fn7 (by simp [BinOp.apply, hS]) (by simp [BinOp.apply])
       (inR (by omega) (by omega)) (inR (by omega) (by omega))
   -- after the split, or not: mark used, answer, stop
   have finish : ∀ (h₁ : HS) (S₁ : ℕ) (X : List Blk), h₁.n = h.n → h₁.p = h.p → h₁.r = h.r →
@@ -583,10 +586,10 @@ theorem take_runs {L : Layout} {cap : ℕ} (c : Ctx L cap) {d : ℕ} {h : HS} {S
       · subst hX; rw [m0] at mch ⊢; exact mch
       · rw [m0, ite_eq_right hX] at mch ⊢
         exact chain_frame (by simp) X _ (fun j hj => by rw [r₁, ite_eq_right (by omega)]) mch
-  have hclaim : claim h.n.toNat S = if h.n + 4 ≤ S then [⟨h.n.toNat, true⟩, ⟨S - h.n.toNat - 3, false⟩]
+  have hclaim : claim h.n.toNat S = if h.n + 7 ≤ S then [⟨h.n.toNat, true⟩, ⟨S - h.n.toNat - 3, false⟩]
       else [⟨S, true⟩] := by
     unfold claim B4.Heap.claim; congr 1; apply propext; omega
-  by_cases hsp : h.n + 4 ≤ S
+  by_cases hsp : h.n + 7 ≤ S
   · -- split off the rest
     rw [hclaim, ite_eq_left hsp]
     obtain ⟨q, hq⟩ : ∃ q, q = h.p + 3 + h.n := ⟨_, rfl⟩
