@@ -51,6 +51,7 @@ lake exe interp --demo=listSum --L='[3;1;4;1;5]'   # the refinements of Section 
 lake exe interp --demo=deepExit                    # do ... exit 2 when ... od
 echo 'b:= true /\ false == false /\ true' | lake exe interp   # => b = ⊤
 echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 3.500000, y = 5.250000
+echo 'y:= y/2. b:= y = 5. r:= y mod 2' | lake exe interp --y=10   # => y = 5.000000, b = ⊤, r = 1
 ```
 
 A program file may be written the book's way, as refinements; a name on the

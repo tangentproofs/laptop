@@ -118,6 +118,47 @@ def Real32.pow (x : UInt32) : ℕ → UInt32
 /-- An integer as a real. -/
 def Real32.ofInt (k : ℤ) : UInt32 := (Float32.ofInt k).toBits
 
+/-- The size of the whole number that the bits below the sign stand for, or `none`
+if it is not a whole number (or is infinite or NaN). It is read from the exponent
+and the fraction, not with `Float32`, so the kernel can compute it. -/
+def Real32.wholeMag (m : ℕ) : Option ℕ :=
+  let e := m / 2 ^ 23
+  let f := 2 ^ 23 + m % 2 ^ 23
+  if m = 0 then some 0
+  else if e = 0 ∨ e = 255 then none
+  else if 150 ≤ e then some (f * 2 ^ (e - 150))
+  else if f % 2 ^ (150 - e) = 0 then some (f / 2 ^ (150 - e))
+  else none
+
+/-- The integer a real is equal to, if it is a whole number. -/
+def Real32.whole? (x : UInt32) : Option ℤ :=
+  (Real32.wholeMag (x &&& 0x7FFFFFFF).toNat).map fun n =>
+    if x &&& 0x80000000 = 0 then (n : ℤ) else -n
+
+/-- `–x` is the whole number `–k` just when `x` is the whole number `k`. -/
+theorem Real32.whole?_neg (x : UInt32) :
+    Real32.whole? (Real32.neg x) = (Real32.whole? x).map (- ·) := by
+  have hx : x &&& 0x80000000 = 0 ∨ x &&& 0x80000000 = 0x80000000 := by
+    simp only [← UInt32.toBitVec_inj, UInt32.toBitVec_and]
+    have := BitVec.and_twoPow x.toBitVec 31
+    split at this
+    · exact .inr this
+    · exact .inl this
+  have hd : ∀ a b c : UInt32, (a ^^^ b) &&& c = (a &&& c) ^^^ (b &&& c) := by
+    intro a b c
+    simp only [← UInt32.toBitVec_inj, UInt32.toBitVec_and, UInt32.toBitVec_xor]
+    ext i hi
+    simp [Bool.and_xor_distrib_right]
+  have hm : (x ^^^ 0x80000000) &&& 0x7FFFFFFF = x &&& 0x7FFFFFFF := by
+    rw [hd, show (0x80000000 : UInt32) &&& 0x7FFFFFFF = 0 from rfl, UInt32.xor_zero]
+  have hs : (x ^^^ 0x80000000) &&& 0x80000000 = (x &&& 0x80000000) ^^^ 0x80000000 := by
+    rw [hd, UInt32.and_self]
+  unfold Real32.whole? Real32.neg
+  rw [hm, hs, Option.map_map]
+  congr 1
+  funext n
+  rcases hx with h | h <;> simp [h]
+
 namespace Value
 
 /-- Whether the value is a real. -/
@@ -140,6 +181,31 @@ def toReal : Value → UInt32
 def toInt : Value → ℤ
   | .int k => k
   | _ => 0
+
+/-- The value read as an integer, also when it is a real that is a whole number;
+`0` if it is neither. -/
+def wholeInt : Value → ℤ
+  | .real x => (Real32.whole? x).getD 0
+  | v => v.toInt
+
+mutual
+
+/-- The value with each real that is a whole number, also inside a list, written as
+that integer: two values are `=` when these are the same, so `5.0 = 5`. -/
+def whole : Value → Value
+  | .real x => match Real32.whole? x with
+    | some k => .int k
+    | none => .real x
+  | .list vs => .list (wholes vs)
+  | .int k => .int k
+  | .bool b => .bool b
+
+/-- `whole` of each item. -/
+def wholes : List Value → List Value
+  | [] => []
+  | v :: vs => whole v :: wholes vs
+
+end
 
 /-- The value read as a binary; `⊥` if it is not one. -/
 def toBool : Value → Bool
@@ -174,6 +240,9 @@ def render : Value → String
   | .real x => (Float32.ofBits x).toString
 
 @[simp] theorem toInt_int (k : ℤ) : (int k).toInt = k := rfl
+@[simp] theorem wholeInt_int (k : ℤ) : (int k).wholeInt = k := rfl
+@[simp] theorem whole_int (k : ℤ) : (int k).whole = int k := by simp [whole]
+@[simp] theorem whole_bool (b : Bool) : (bool b).whole = bool b := by simp [whole]
 @[simp] theorem toBool_bool (b : Bool) : (bool b).toBool = b := rfl
 @[simp] theorem toList_list (vs : List Value) : (list vs).toList = vs := rfl
 @[simp] theorem update_nil (v e : Value) : v.update [] e = e := by cases v <;> rfl
@@ -218,7 +287,8 @@ def UnOp.apply : UnOp → Value → Value
   | .len, v => .int v.toList.length
 
 /-- What a binary operator does. `div` and `mod` are the book's floor division and
-its remainder. `+ – × < ≤ > ≥` are on reals when an operand is one, and `/` always
+its remainder; `mod` takes a real that is a whole number as that integer, and `=`
+and `≠` do too, so `y:= y/2` for an even `y` leaves a `y` they are right on. `+ – × < ≤ > ≥` are on reals when an operand is one, and `/` always
 is; on reals, `a ≤ b` is `¬(b < a)` (which differs from IEEE 754 only for NaN). -/
 def BinOp.apply : BinOp → Value → Value → Value
   | .add, .list a, .list b => .list (a ++ b)
@@ -229,11 +299,11 @@ def BinOp.apply : BinOp → Value → Value → Value
   | .mul, a, b => if a.isReal || b.isReal then .real (Real32.mul a.toReal b.toReal)
       else .int (a.toInt * b.toInt)
   | .div, a, b => .int (a.toInt.fdiv b.toInt)
-  | .mod, a, b => .int (a.toInt.fmod b.toInt)
+  | .mod, a, b => .int (a.wholeInt.fmod b.wholeInt)
   | .pow, a, b => if a.isReal && 0 < b.toInt then .real (Real32.pow a.toReal b.toInt.toNat)
       else .int (if 0 ≤ b.toInt then a.toInt ^ b.toInt.toNat else 0)
-  | .eq, a, b => .bool (decide (a = b))
-  | .ne, a, b => .bool (!decide (a = b))
+  | .eq, a, b => .bool (decide (a.whole = b.whole))
+  | .ne, a, b => .bool (!decide (a.whole = b.whole))
   | .lt, a, b => if a.isReal || b.isReal then .bool (Real32.lt a.toReal b.toReal)
       else .bool (decide (a.toInt < b.toInt))
   | .le, a, b => if a.isReal || b.isReal then .bool (!Real32.lt b.toReal a.toReal)
@@ -532,6 +602,34 @@ namespace Demo
 
 /-- A list of `n` zeros, as a literal. -/
 def zeros (n : ℕ) : Value := .list (List.replicate n (.int 0))
+
+/-- The whole numbers among the reals, by their bits: `5`, `-5`, `0`, `-0`, `1`,
+`2^23 + 1` and `2^24` are; `2.5`, `0.5`, the least real above `0`, `∞` and NaN are not. -/
+theorem whole?_bits :
+    [0x40A00000, 0xC0A00000, 0, 0x80000000, 0x3F800000, 0x4B000001, 0x4B800000,
+      0x40200000, 0x3F000000, 1, 0x7F800000, 0x7FC00000].map Real32.whole? =
+      [some 5, some (-5), some 0, some 0, some 1, some 8388609, some 16777216,
+        none, none, none, none, none] := by decide +kernel
+
+/-- `=` and `≠` between a real and an integer, either way round, and in lists:
+`5.0 = 5`, `5 = 5.0`, `5.0 = 6`, `2.5 = 2`, `2.5 = 2.5`, `-0.0 = 0`, `5.0 = ⊤`,
+`[5.0; 2.5] = [5; 2.5]`. -/
+theorem eq_real :
+    [(Value.real 0x40A00000, Value.int 5), (.int 5, .real 0x40A00000), (.real 0x40A00000, .int 6),
+      (.real 0x40200000, .int 2), (.real 0x40200000, .real 0x40200000), (.real 0x80000000, .int 0),
+      (.real 0x40A00000, .bool true),
+      (.list [.real 0x40A00000, .real 0x40200000], .list [.int 5, .real 0x40200000])].map
+      (fun (a, b) => (BinOp.apply .eq a b, BinOp.apply .ne a b)) =
+      [true, true, false, false, true, true, false, true].map
+        (fun b => (Value.bool b, Value.bool !b)) := by decide +kernel
+
+/-- `mod` on reals that are whole numbers: `5.0 mod 2`, `-5.0 mod 2`, `6.0 mod 2`,
+`7 mod 5.0`, `5.0 mod -2`. -/
+theorem mod_real :
+    [(Value.real 0x40A00000, Value.int 2), (.real 0xC0A00000, .int 2), (.real 0x40C00000, .int 2),
+      (.int 7, .real 0x40A00000), (.real 0x40A00000, .int (-2))].map
+      (fun (a, b) => BinOp.apply .mod a b) =
+      [.int 1, .int 1, .int 0, .int 2, .int (-1)] := by decide +kernel
 
 /-- The two examples of Section 5.1.0, on a list variable `A` (variable `0`) and an
 index `i` (variable `1`). First: `A 2:= 3. i:= 2. A i:= 4`, after which
