@@ -4,6 +4,8 @@ set -euo pipefail
 
 # The fast exponentiation steps, their JSON and the storyboard agree (no Lean needed).
 python3 scripts/test_fastexp_steps.py
+# The same for the dining philosophers.
+python3 scripts/test_dining_steps.py
 
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get

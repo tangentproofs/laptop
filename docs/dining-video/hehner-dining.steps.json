@@ -1,0 +1,989 @@
+{
+ "format": "minavo-lean-steps/1",
+ "title": "Dining philosophers, step by step (Hehner, FMSD lecture 29)",
+ "lean_toolchain": "leanprover/lean4:v4.35.0-rc1",
+ "steps": [
+  {
+   "id": "s01",
+   "title": "Five philosophers, five chopsticks",
+   "narration": "Five philosophers sit around a table, with one chopstick between each two of them. To eat, a philosopher needs both chopsticks. All five chopsticks are one array. Here philosopher zero thinks, picks up two chopsticks, eats once, and puts them down.",
+   "dur": 24,
+   "slides": [
+    48,
+    48
+   ],
+   "refinement": {
+    "lhs": "P i",
+    "rhs": "think i. up i. up(i⊕1). eat i. down i. down(i⊕1)"
+   },
+   "file": "docs/dining-video/aptop/s01.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nP(0)\n",
+   "run": "$ interp --timed s01.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 6\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s02",
+   "title": "The textbook solution",
+   "narration": "This is the usual solution in an operating systems textbook: all five live concurrently. Circle plus is addition modulo five. We give it to the interpreter, and it refuses. Two processes assign the same chopstick.",
+   "dur": 22,
+   "slides": [
+    49,
+    53
+   ],
+   "refinement": {
+    "lhs": "life",
+    "rhs": "P 0 || P 1 || P 2 || P 3 || P 4"
+   },
+   "file": "docs/dining-video/aptop/s02.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). (up(i) || up((i+1) mod 5)). eat(i). (down(i) || down((i+1) mod 5))\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nP(0) || P(1) || P(2) || P(3) || P(4)\n",
+   "run": "$ interp --timed s02.aptop\ninterp: both processes of a || assign chopstick 4\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s03",
+   "title": "It is just plain wrong",
+   "narration": "Neighbors share a chopstick, and both assign it. If one picks it up and the other puts it down, the order decides the result. So they cannot be in parallel. The textbook repairs this with semaphores, and then with a cure for deadlock. Hehner says: it is easier to just not make the mistake.",
+   "dur": 27,
+   "slides": [
+    54,
+    54
+   ],
+   "refinement": {
+    "lhs": "up 1 || down 1",
+    "rhs": "not allowed: both sides assign chopstick 1"
+   },
+   "file": "docs/dining-video/aptop/s03.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then up(1). down(1)\nelse if order=2 then down(1). up(1)\nelse up(1) || down(1) fi fi\n",
+   "run": "$ interp --timed --order=1 s03.aptop\norder = 1, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s03.aptop\norder = 2, i = 0, chopstick = [⊥; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=3 s03.aptop\ninterp: both processes of a || assign chopstick 1\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [
+    {
+     "id": "wrong",
+     "file": "docs/dining-video/ampheck/s03-wrong.calc",
+     "text": "state chopstick1: bin\nlaws boolean\n\ntheorem up one then down one: (chopstick1:= ⊤. chopstick1:= ⊥) ≡ (chopstick1′ = ⊥)\n    chopstick1:= ⊤. chopstick1:= ⊥          assignment\n=   chopstick1:= ⊤. (chopstick1′ = ⊥)          substitution law\n=   chopstick1′ = ⊥\n\ntheorem down one then up one: (chopstick1:= ⊥. chopstick1:= ⊤) ≡ (chopstick1′ = ⊤)\n    chopstick1:= ⊥. chopstick1:= ⊤          assignment\n=   chopstick1:= ⊥. (chopstick1′ = ⊤)          substitution law\n=   chopstick1′ = ⊤\n",
+     "verdict": {
+      "up one then down one": "2 steps, 2 checked by law",
+      "down one then up one": "2 steps, 2 checked by law"
+     }
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s04",
+   "title": "One at a time",
+   "narration": "Start again, with no concurrency. Choose any one philosopher, let that one think and eat, and repeat. Hehner's life goes on forever; ours stops after a number of rounds. With one round, there are five possible results.",
+   "dur": 22,
+   "slides": [
+    55,
+    57
+   ],
+   "refinement": {
+    "lhs": "life",
+    "rhs": "(P 0 ∨ P 1 ∨ P 2 ∨ P 3 ∨ P 4). life"
+   },
+   "file": "docs/dining-video/aptop/s04.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)\nlife     ⇐ if rounds=0 then ok\n           else rounds:= rounds-1. (P(0) or P(1) or P(2) or P(3) or P(4)). life fi\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nlife\n",
+   "run": "$ interp --timed --all --rounds=1 s04.aptop\nrounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 6\nrounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 1; 0; 0; 0], meals = [0; 1; 0; 0; 0], time = 6\nrounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 1; 0; 0], meals = [0; 0; 1; 0; 0], time = 6\nrounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 1; 0], meals = [0; 0; 0; 1; 0], time = 6\nrounds = 0, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 1], meals = [0; 0; 0; 0; 1], time = 6\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s05",
+   "title": "Who is next?",
+   "narration": "Hehner leaves the choice open, and says that we could make it with probabilities. That is one way to refine the disjunction. Each philosopher has a chance of one in five.",
+   "dur": 14,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "P 0 ∨ P 1 ∨ P 2 ∨ P 3 ∨ P 4",
+    "rhs": "who:= rand 5. P who"
+   },
+   "file": "docs/dining-video/aptop/s05.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nwho:= rand 5. P(who)\n",
+   "run": "$ interp --dist s05.aptop\n1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], who = 0\n1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 1; 0; 0; 0], meals = [0; 1; 0; 0; 0], who = 1\n1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 1; 0; 0], meals = [0; 0; 1; 0; 0], who = 2\n1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 1; 0], meals = [0; 0; 0; 1; 0], who = 3\n1/5: i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 1], meals = [0; 0; 0; 0; 1], who = 4\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s06",
+   "title": "What the clever compiler sees",
+   "narration": "Now we want concurrency, but only where it changes nothing. The rule is simple: two actions can be concurrent if neither one assigns a variable that the other one uses. A compiler can see ten such facts. We will check each one. Our example is philosopher zero and then philosopher two. It takes time twelve.",
+   "dur": 26,
+   "slides": [
+    58,
+    58
+   ],
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "think 0. up 0. up 1. eat 0. down 0. down 1. think 2. up 2. up 3. eat 2. down 2. down 3"
+   },
+   "file": "docs/dining-video/aptop/s06.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nP(0). P(2)\n",
+   "run": "$ interp --timed s06.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [1; 0; 1; 0; 0], time = 12\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "think-think",
+     "text": "(think i. think j) = (think i || think j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "think-up",
+     "text": "(think i. up j) = (up j. think i) = (think i || up j)",
+     "when": ""
+    },
+    {
+     "id": "think-down",
+     "text": "(think i. down j) = (down j. think i) = (think i || down j)",
+     "when": ""
+    },
+    {
+     "id": "think-eat",
+     "text": "(think i. eat j) = (eat j. think i) = (think i || eat j)",
+     "when": ""
+    },
+    {
+     "id": "up-up",
+     "text": "(up i. up j) = (up i || up j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "up-down",
+     "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "down-down",
+     "text": "(down i. down j) = (down i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "think-think",
+     "think-up",
+     "think-down",
+     "think-eat",
+     "up-up",
+     "up-down",
+     "down-down",
+     "eat-up",
+     "eat-down",
+     "eat-eat",
+     "deadlock"
+    ],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s07",
+   "title": "Any two can think at the same time",
+   "narration": "Any two philosophers can think at the same time. They think their own thoughts. The result is the same, and the time goes from two to one.",
+   "dur": 15,
+   "slides": [
+    59,
+    59
+   ],
+   "refinement": {
+    "lhs": "think i. think j",
+    "rhs": "think i || think j"
+   },
+   "file": "docs/dining-video/aptop/s07.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then think(0). think(2)\nelse think(0) || think(2) fi\n",
+   "run": "$ interp --timed --order=1 s07.aptop\norder = 1, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s07.aptop\norder = 2, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "think-up",
+     "text": "(think i. up j) = (up j. think i) = (think i || up j)",
+     "when": ""
+    },
+    {
+     "id": "think-down",
+     "text": "(think i. down j) = (down j. think i) = (think i || down j)",
+     "when": ""
+    },
+    {
+     "id": "think-eat",
+     "text": "(think i. eat j) = (eat j. think i) = (think i || eat j)",
+     "when": ""
+    },
+    {
+     "id": "up-up",
+     "text": "(up i. up j) = (up i || up j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "up-down",
+     "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "down-down",
+     "text": "(down i. down j) = (down i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "think-think",
+     "file": "docs/dining-video/ampheck/s07-think-think.calc",
+     "text": "state thoughts0, thoughts2: int\nlaws boolean\n\ntheorem think zero then think two: (thoughts0:= thoughts0 + 1. thoughts2:= thoughts2 + 1) ≡ (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1)\n    thoughts0:= thoughts0 + 1. thoughts2:= thoughts2 + 1          assignment\n=   thoughts0:= thoughts0 + 1. (thoughts0′ = thoughts0 ∧ thoughts2′ = thoughts2 + 1)          substitution law\n=   thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1\n\ntheorem think two then think zero: (thoughts2:= thoughts2 + 1. thoughts0:= thoughts0 + 1) ≡ (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1)\n    thoughts2:= thoughts2 + 1. thoughts0:= thoughts0 + 1          assignment\n=   thoughts2:= thoughts2 + 1. (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2)          substitution law\n=   thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1\n",
+     "verdict": {
+      "think zero then think two": "2 steps, 2 checked by law",
+      "think two then think zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(think i. think j) = (think i || think j)",
+      "when": "i⧧j"
+     },
+     "all_pairs": "10 pairs, 20 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "think-think"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s08",
+   "title": "Thinking uses no chopstick",
+   "narration": "Thinking uses no chopstick. So it can happen at the same time as picking up, putting down, or eating. These rules work in both orders, so an action can also move past another one.",
+   "dur": 20,
+   "slides": [
+    60,
+    60
+   ],
+   "refinement": {
+    "lhs": "think i. up j",
+    "rhs": "think i || up j"
+   },
+   "file": "docs/dining-video/aptop/s08.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then think(0). up(1)\nelse if order=2 then up(1). think(0)\nelse if order=3 then think(0) || up(1)\nelse if order=4 then think(0). down(2)\nelse if order=5 then down(2). think(0)\nelse if order=6 then think(0) || down(2)\nelse if order=7 then think(0). eat(2)\nelse if order=8 then eat(2). think(0)\nelse think(0) || eat(2) fi fi fi fi fi fi fi fi\n",
+   "run": "$ interp --timed --order=1 s08.aptop\norder = 1, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s08.aptop\norder = 2, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=3 s08.aptop\norder = 3, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n$ interp --timed --order=4 s08.aptop\norder = 4, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=5 s08.aptop\norder = 5, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=6 s08.aptop\norder = 6, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n$ interp --timed --order=7 s08.aptop\norder = 7, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 2\n$ interp --timed --order=8 s08.aptop\norder = 8, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 2\n$ interp --timed --order=9 s08.aptop\norder = 9, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "up-up",
+     "text": "(up i. up j) = (up i || up j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "up-down",
+     "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "down-down",
+     "text": "(down i. down j) = (down i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "think-up",
+     "file": "docs/dining-video/ampheck/s08-think-up.calc",
+     "text": "state chopstick1: bin\nstate thoughts0: int\nlaws boolean\n\ntheorem think zero then up one: (thoughts0:= thoughts0 + 1. chopstick1:= ⊤) ≡ (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1)\n    thoughts0:= thoughts0 + 1. chopstick1:= ⊤          assignment\n=   thoughts0:= thoughts0 + 1. (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0)          substitution law\n=   chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1\n\ntheorem up one then think zero: (chopstick1:= ⊤. thoughts0:= thoughts0 + 1) ≡ (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1)\n    chopstick1:= ⊤. thoughts0:= thoughts0 + 1          assignment\n=   chopstick1:= ⊤. (chopstick1′ = chopstick1 ∧ thoughts0′ = thoughts0 + 1)          substitution law\n=   chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1\n",
+     "verdict": {
+      "think zero then up one": "2 steps, 2 checked by law",
+      "up one then think zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(think i. up j) = (up j. think i) = (think i || up j)",
+      "when": ""
+     },
+     "all_pairs": "25 pairs, 50 calculations"
+    },
+    {
+     "id": "think-down",
+     "file": "docs/dining-video/ampheck/s08-think-down.calc",
+     "text": "state chopstick2: bin\nstate thoughts0: int\nlaws boolean\n\ntheorem think zero then down two: (thoughts0:= thoughts0 + 1. chopstick2:= ⊥) ≡ (chopstick2′ = ⊥ ∧ thoughts0′ = thoughts0 + 1)\n    thoughts0:= thoughts0 + 1. chopstick2:= ⊥          assignment\n=   thoughts0:= thoughts0 + 1. (chopstick2′ = ⊥ ∧ thoughts0′ = thoughts0)          substitution law\n=   chopstick2′ = ⊥ ∧ thoughts0′ = thoughts0 + 1\n\ntheorem down two then think zero: (chopstick2:= ⊥. thoughts0:= thoughts0 + 1) ≡ (chopstick2′ = ⊥ ∧ thoughts0′ = thoughts0 + 1)\n    chopstick2:= ⊥. thoughts0:= thoughts0 + 1          assignment\n=   chopstick2:= ⊥. (chopstick2′ = chopstick2 ∧ thoughts0′ = thoughts0 + 1)          substitution law\n=   chopstick2′ = ⊥ ∧ thoughts0′ = thoughts0 + 1\n",
+     "verdict": {
+      "think zero then down two": "2 steps, 2 checked by law",
+      "down two then think zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(think i. down j) = (down j. think i) = (think i || down j)",
+      "when": ""
+     },
+     "all_pairs": "25 pairs, 50 calculations"
+    },
+    {
+     "id": "think-eat",
+     "file": "docs/dining-video/ampheck/s08-think-eat.calc",
+     "text": "state chopstick2, chopstick3: bin\nstate thoughts0, meals2: int\nlaws boolean\n\ntheorem think zero then eat two: (thoughts0:= thoughts0 + 1. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi) ≡ (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)\n    thoughts0:= thoughts0 + 1. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi          assignment\n=   thoughts0:= thoughts0 + 1. (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)          substitution law\n=   chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi\n\ntheorem eat two then think zero: (meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. thoughts0:= thoughts0 + 1) ≡ (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)\n    meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. thoughts0:= thoughts0 + 1          assignment\n=   meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. (chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2)          substitution law\n=   chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ thoughts0′ = thoughts0 + 1 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi\n",
+     "verdict": {
+      "think zero then eat two": "2 steps, 2 checked by law",
+      "eat two then think zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(think i. eat j) = (eat j. think i) = (think i || eat j)",
+      "when": ""
+     },
+     "all_pairs": "25 pairs, 50 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "think-up",
+     "think-down",
+     "think-eat"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s09",
+   "title": "Pick up two different chopsticks",
+   "narration": "Different chopsticks can be picked up at the same time. Both sides assign the same array, but not the same item of it, so nothing needs protection. There is no lock. The interpreter runs each side on its own copy, and then takes from each copy the items that it assigned.",
+   "dur": 24,
+   "slides": [
+    61,
+    61
+   ],
+   "refinement": {
+    "lhs": "up i. up j",
+    "rhs": "up i || up j"
+   },
+   "file": "docs/dining-video/aptop/s09.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then up(0). up(1)\nelse if order=2 then up(0) || up(1)\nelse up(1) || up(1) fi fi\n",
+   "run": "$ interp --timed --order=1 s09.aptop\norder = 1, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s09.aptop\norder = 2, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n$ interp --timed --order=3 s09.aptop\ninterp: both processes of a || assign chopstick 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "up-down",
+     "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "down-down",
+     "text": "(down i. down j) = (down i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "up-up",
+     "file": "docs/dining-video/ampheck/s09-up-up.calc",
+     "text": "state chopstick0, chopstick1: bin\nlaws boolean\n\ntheorem up zero then up one: (chopstick0:= ⊤. chopstick1:= ⊤) ≡ (chopstick0′ = ⊤ ∧ chopstick1′ = ⊤)\n    chopstick0:= ⊤. chopstick1:= ⊤          assignment\n=   chopstick0:= ⊤. (chopstick0′ = chopstick0 ∧ chopstick1′ = ⊤)          substitution law\n=   chopstick0′ = ⊤ ∧ chopstick1′ = ⊤\n\ntheorem up one then up zero: (chopstick1:= ⊤. chopstick0:= ⊤) ≡ (chopstick0′ = ⊤ ∧ chopstick1′ = ⊤)\n    chopstick1:= ⊤. chopstick0:= ⊤          assignment\n=   chopstick1:= ⊤. (chopstick0′ = ⊤ ∧ chopstick1′ = chopstick1)          substitution law\n=   chopstick0′ = ⊤ ∧ chopstick1′ = ⊤\n",
+     "verdict": {
+      "up zero then up one": "2 steps, 2 checked by law",
+      "up one then up zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(up i. up j) = (up i || up j)",
+      "when": "i⧧j"
+     },
+     "all_pairs": "10 pairs, 20 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "up-up"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s10",
+   "title": "Pick up one, put down another",
+   "narration": "One chopstick can go up while a different one goes down. We cannot use this rule right away. But each transformation makes other ones possible.",
+   "dur": 14,
+   "slides": [
+    62,
+    62
+   ],
+   "refinement": {
+    "lhs": "up i. down j",
+    "rhs": "up i || down j"
+   },
+   "file": "docs/dining-video/aptop/s10.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then up(0). down(2)\nelse if order=2 then down(2). up(0)\nelse up(0) || down(2) fi fi\n",
+   "run": "$ interp --timed --order=1 s10.aptop\norder = 1, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s10.aptop\norder = 2, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=3 s10.aptop\norder = 3, i = 0, chopstick = [⊤; ⊥; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "down-down",
+     "text": "(down i. down j) = (down i || down j)",
+     "when": "i⧧j"
+    },
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "up-down",
+     "file": "docs/dining-video/ampheck/s10-up-down.calc",
+     "text": "state chopstick0, chopstick2: bin\nlaws boolean\n\ntheorem up zero then down two: (chopstick0:= ⊤. chopstick2:= ⊥) ≡ (chopstick0′ = ⊤ ∧ chopstick2′ = ⊥)\n    chopstick0:= ⊤. chopstick2:= ⊥          assignment\n=   chopstick0:= ⊤. (chopstick0′ = chopstick0 ∧ chopstick2′ = ⊥)          substitution law\n=   chopstick0′ = ⊤ ∧ chopstick2′ = ⊥\n\ntheorem down two then up zero: (chopstick2:= ⊥. chopstick0:= ⊤) ≡ (chopstick0′ = ⊤ ∧ chopstick2′ = ⊥)\n    chopstick2:= ⊥. chopstick0:= ⊤          assignment\n=   chopstick2:= ⊥. (chopstick0′ = ⊤ ∧ chopstick2′ = chopstick2)          substitution law\n=   chopstick0′ = ⊤ ∧ chopstick2′ = ⊥\n",
+     "verdict": {
+      "up zero then down two": "2 steps, 2 checked by law",
+      "down two then up zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+      "when": "i⧧j"
+     },
+     "all_pairs": "20 pairs, 40 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "up-down"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s11",
+   "title": "Put down two different chopsticks",
+   "narration": "And two different chopsticks can be put down at the same time.",
+   "dur": 10,
+   "slides": [
+    63,
+    63
+   ],
+   "refinement": {
+    "lhs": "down i. down j",
+    "rhs": "down i || down j"
+   },
+   "file": "docs/dining-video/aptop/s11.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊤;⊤;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then down(0). down(1)\nelse down(0) || down(1) fi\n",
+   "run": "$ interp --timed --order=1 s11.aptop\norder = 1, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s11.aptop\norder = 2, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "eat-up",
+     "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-down",
+     "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+     "when": "i⧧j ∧ i⊕1⧧j"
+    },
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "down-down",
+     "file": "docs/dining-video/ampheck/s11-down-down.calc",
+     "text": "state chopstick0, chopstick1: bin\nlaws boolean\n\ntheorem down zero then down one: (chopstick0:= ⊥. chopstick1:= ⊥) ≡ (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥)\n    chopstick0:= ⊥. chopstick1:= ⊥          assignment\n=   chopstick0:= ⊥. (chopstick0′ = chopstick0 ∧ chopstick1′ = ⊥)          substitution law\n=   chopstick0′ = ⊥ ∧ chopstick1′ = ⊥\n\ntheorem down one then down zero: (chopstick1:= ⊥. chopstick0:= ⊥) ≡ (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥)\n    chopstick1:= ⊥. chopstick0:= ⊥          assignment\n=   chopstick1:= ⊥. (chopstick0′ = ⊥ ∧ chopstick1′ = chopstick1)          substitution law\n=   chopstick0′ = ⊥ ∧ chopstick1′ = ⊥\n",
+     "verdict": {
+      "down zero then down one": "2 steps, 2 checked by law",
+      "down one then down zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(down i. down j) = (down i || down j)",
+      "when": "i⧧j"
+     },
+     "all_pairs": "10 pairs, 20 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "down-down"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s12",
+   "title": "Eat while others pick up and put down",
+   "narration": "Philosopher zero can eat while chopstick three goes up or down, because it is not one of the two that are used for eating. The condition matters. In the last two runs, chopstick one goes up before the meal, or after it. In one of them, nobody eats.",
+   "dur": 28,
+   "slides": [
+    64,
+    64
+   ],
+   "refinement": {
+    "lhs": "eat i. up j",
+    "rhs": "eat i || up j"
+   },
+   "file": "docs/dining-video/aptop/s12.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊤;⊤;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then eat(0). up(3)\nelse if order=2 then up(3). eat(0)\nelse if order=3 then eat(0) || up(3)\nelse if order=4 then eat(0). down(4)\nelse if order=5 then down(4). eat(0)\nelse if order=6 then eat(0) || down(4)\nelse if order=7 then down(1). up(1). eat(0)\nelse down(1). eat(0). up(1) fi fi fi fi fi fi fi\n",
+   "run": "$ interp --timed --order=1 s12.aptop\norder = 1, i = 0, chopstick = [⊤; ⊤; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 2\n$ interp --timed --order=2 s12.aptop\norder = 2, i = 0, chopstick = [⊤; ⊤; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 2\n$ interp --timed --order=3 s12.aptop\norder = 3, i = 0, chopstick = [⊤; ⊤; ⊥; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 1\n$ interp --timed --order=4 s12.aptop\norder = 4, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 2\n$ interp --timed --order=5 s12.aptop\norder = 5, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 2\n$ interp --timed --order=6 s12.aptop\norder = 6, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 1\n$ interp --timed --order=7 s12.aptop\norder = 7, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 0; 0; 0], time = 3\n$ interp --timed --order=8 s12.aptop\norder = 8, i = 0, chopstick = [⊤; ⊤; ⊥; ⊥; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 3\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "eat-eat",
+     "text": "(eat i. eat j) = (eat i || eat j)",
+     "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+    },
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "eat-up",
+     "file": "docs/dining-video/ampheck/s12-eat-up.calc",
+     "text": "state chopstick0, chopstick1, chopstick3: bin\nstate meals0: int\nlaws boolean\n\ntheorem eat zero then up three: (meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick3:= ⊤) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)\n    meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick3:= ⊤          assignment\n=   meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi\n\ntheorem up three then eat zero: (chopstick3:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)\n    chopstick3:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi          assignment\n=   chopstick3:= ⊤. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick3′ = ⊤ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi\n",
+     "verdict": {
+      "eat zero then up three": "2 steps, 2 checked by law",
+      "up three then eat zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+      "when": "i⧧j ∧ i⊕1⧧j"
+     },
+     "all_pairs": "15 pairs, 30 calculations"
+    },
+    {
+     "id": "eat-down",
+     "file": "docs/dining-video/ampheck/s12-eat-down.calc",
+     "text": "state chopstick0, chopstick1, chopstick4: bin\nstate meals0: int\nlaws boolean\n\ntheorem eat zero then down four: (meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick4:= ⊥) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = ⊥ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)\n    meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick4:= ⊥          assignment\n=   meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = ⊥ ∧ meals0′ = meals0)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = ⊥ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi\n\ntheorem down four then eat zero: (chopstick4:= ⊥. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = ⊥ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)\n    chopstick4:= ⊥. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi          assignment\n=   chopstick4:= ⊥. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = chopstick4 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick4′ = ⊥ ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi\n",
+     "verdict": {
+      "eat zero then down four": "2 steps, 2 checked by law",
+      "down four then eat zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+      "when": "i⧧j ∧ i⊕1⧧j"
+     },
+     "all_pairs": "15 pairs, 30 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "eat-up",
+     "eat-down"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s13",
+   "title": "Two who are not neighbors can eat",
+   "narration": "Last: two philosophers can eat at the same time, if they are not neighbors. That is the tenth fact. Every one of them came from the one rule.",
+   "dur": 16,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "eat i. eat j",
+    "rhs": "eat i || eat j"
+   },
+   "file": "docs/dining-video/aptop/s13.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊤;⊤;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then eat(0). eat(2)\nelse eat(0) || eat(2) fi\n",
+   "run": "$ interp --timed --order=1 s13.aptop\norder = 1, i = 0, chopstick = [⊤; ⊤; ⊤; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 1; 0; 0], time = 2\n$ interp --timed --order=2 s13.aptop\norder = 2, i = 0, chopstick = [⊤; ⊤; ⊤; ⊤; ⊥], thoughts = [0; 0; 0; 0; 0], meals = [1; 0; 1; 0; 0], time = 1\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [
+    {
+     "id": "eat-eat",
+     "file": "docs/dining-video/ampheck/s13-eat-eat.calc",
+     "text": "state chopstick0, chopstick1, chopstick2, chopstick3: bin\nstate meals0, meals2: int\nlaws boolean\n\ntheorem eat zero then eat two: (meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)\n    meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi          assignment\n=   meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi\n\ntheorem eat two then eat zero: (meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)\n    meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi          assignment\n=   meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2)          substitution law\n=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi\n",
+     "verdict": {
+      "eat zero then eat two": "2 steps, 2 checked by law",
+      "eat two then eat zero": "2 steps, 2 checked by law"
+     },
+     "closes": {
+      "text": "(eat i. eat j) = (eat i || eat j)",
+      "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+     },
+     "all_pairs": "5 pairs, 10 calculations"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "eat-eat"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s14",
+   "title": "Move the thinking to the front",
+   "narration": "Now apply the rules. Philosopher two can think before the others put down, eat, and pick up. So the thinking moves to the front, next to the other thinking. Time eleven.",
+   "dur": 16,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "(think 0 || think 2). up 0. up 1. ..."
+   },
+   "file": "docs/dining-video/aptop/s14.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\n(think(0) || think(2)).\nup(0). up(1). eat(0). down(0). down(1).\nup(2). up(3). eat(2). down(2). down(3)\n",
+   "run": "$ interp --timed s14.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [1; 0; 1; 0; 0], time = 11\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s15",
+   "title": "Two hands at a time",
+   "narration": "Each philosopher uses two hands. Two chopsticks go up together, and two go down together. Time seven.",
+   "dur": 10,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "up 0. up 1",
+    "rhs": "up 0 || up 1"
+   },
+   "file": "docs/dining-video/aptop/s15.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\n(think(0) || think(2)).\n(up(0) || up(1)). eat(0). (down(0) || down(1)).\n(up(2) || up(3)). eat(2). (down(2) || down(3))\n",
+   "run": "$ interp --timed s15.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [1; 0; 1; 0; 0], time = 7\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s16",
+   "title": "Everybody picks up together",
+   "narration": "Chopsticks two and three are not used by philosopher zero. So picking them up can move ahead of that meal. Time six.",
+   "dur": 12,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "(up 0 || up 1). ... (up 2 || up 3)",
+    "rhs": "up 0 || up 1 || up 2 || up 3"
+   },
+   "file": "docs/dining-video/aptop/s16.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\n(think(0) || think(2)).\n(up(0) || up(1) || up(2) || up(3)).\neat(0). (down(0) || down(1)).\neat(2). (down(2) || down(3))\n",
+   "run": "$ interp --timed s16.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [1; 0; 1; 0; 0], time = 6\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s17",
+   "title": "And they eat together",
+   "narration": "Then the second meal moves next to the first one, and the putting down is all together. Time four, not twelve. This is as if the two philosophers were in parallel, and we never wrote a lock.",
+   "dur": 14,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "P 0 || P 2"
+   },
+   "file": "docs/dining-video/aptop/s17.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\n(think(0) || think(2)).\n(up(0) || up(1) || up(2) || up(3)).\n(eat(0) || eat(2)).\n(down(0) || down(1) || down(2) || down(3))\n",
+   "run": "$ interp --timed s17.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 0; 1; 0; 0], meals = [1; 0; 1; 0; 0], time = 4\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s18",
+   "title": "Neighbors must take turns",
+   "narration": "Neighbors gain less. They can think together, and chopstick two can go up early. But chopstick one must go up, be used, go down, go up again, be used again, and go down. No rule moves these past each other. Time seven. Nobody waits for a lock. The order is in the program.",
+   "dur": 22,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "P 0. P 1",
+    "rhs": "think together, pick up what is free, then take turns"
+   },
+   "file": "docs/dining-video/aptop/s18.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\nif order=1 then P(0). P(1)\nelse (think(0) || think(1)). (up(0) || up(1) || up(2)). eat(0). (down(0) || down(1)). up(1). eat(1). (down(1) || down(2)) fi\n",
+   "run": "$ interp --timed --order=1 s18.aptop\norder = 1, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 1; 0; 0; 0], meals = [1; 1; 0; 0; 0], time = 12\n$ interp --timed --order=2 s18.aptop\norder = 2, i = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 1; 0; 0; 0], meals = [1; 1; 0; 0; 0], time = 7\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "deadlock",
+     "text": "∃σ′· P 0",
+     "when": "from every state σ"
+    }
+   ],
+   "calculations": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s19",
+   "title": "No deadlock",
+   "narration": "The one-at-a-time program cannot deadlock, because no action ever waits: from every state, philosopher zero has a final state. Each transformation gives an equal program, so none of them can add a deadlock. In this last run, all five have eaten, in time twelve and not thirty.",
+   "dur": 30,
+   "slides": [
+    65,
+    65
+   ],
+   "refinement": {
+    "lhs": "life",
+    "rhs": "concurrent, and it cannot deadlock"
+   },
+   "file": "docs/dining-video/aptop/s19.aptop",
+   "code": "-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.\n-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.\nup(i)    ⇐ chopstick i:= ⊤. tick\ndown(i)  ⇐ chopstick i:= ⊥. tick\n-- Hehner leaves think and eat open. These two are only stand-ins.\nthink(i) ⇐ thoughts i:= thoughts i + 1. tick\neat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick\nP(i)     ⇐ think(i). (up(i) || up((i+1) mod 5)). eat(i). (down(i) || down((i+1) mod 5))\n\nchopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].\n(P(0) || P(2)). (P(1) || P(3)). P(4)\n",
+   "run": "$ interp --timed s19.aptop\ni = 0, chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], thoughts = [1; 1; 1; 1; 1], meals = [1; 1; 1; 1; 1], time = 12\n",
+   "holes": [],
+   "goals": [],
+   "calculations": [
+    {
+     "id": "deadlock",
+     "file": "docs/dining-video/ampheck/s19-deadlock.calc",
+     "text": "state chopstick0, chopstick1: bin\nstate thoughts0, meals0: int\nlaws boolean\n\ntheorem philosopher zero has a final state: (∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. chopstick1:= ⊥)) ≡ (⊥: bin ∧ ⊥: bin)\n    ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. chopstick1:= ⊥)          assignment\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. (chopstick0′ = chopstick0 ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0))          substitution law\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0))          substitution law\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi))          substitution law\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if chopstick0 ∧ ⊤ then 1 else 0 fi))          substitution law\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if ⊤ ∧ ⊤ then 1 else 0 fi))          substitution law\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 + 1 ∧ meals0′ = meals0 + if ⊤ ∧ ⊤ then 1 else 0 fi)          one point\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 + 1)          one point\n=   ∃chopstick0′: bin· ∃chopstick1′: bin· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥)          one point\n=   ∃chopstick0′: bin· (⊥: bin ∧ chopstick0′ = ⊥)          one point\n=   ⊥: bin ∧ ⊥: bin\n",
+     "verdict": {
+      "philosopher zero has a final state": "10 steps, 10 checked by law"
+     },
+     "closes": {
+      "text": "∃σ′· P 0",
+      "when": "from every state σ"
+     }
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "deadlock"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  }
+ ]
+}

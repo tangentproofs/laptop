@@ -1,0 +1,13 @@
+state chopstick0, chopstick1, chopstick2, chopstick3: bin
+state meals0, meals2: int
+laws boolean
+
+theorem eat zero then eat two: (meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)
+    meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi          assignment
+=   meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)          substitution law
+=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi
+
+theorem eat two then eat zero: (meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi) ≡ (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi)
+    meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi          assignment
+=   meals2:= meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi. (chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2)          substitution law
+=   chopstick0′ = chopstick0 ∧ chopstick1′ = chopstick1 ∧ chopstick2′ = chopstick2 ∧ chopstick3′ = chopstick3 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi ∧ meals2′ = meals2 + if chopstick2 ∧ chopstick3 then 1 else 0 fi

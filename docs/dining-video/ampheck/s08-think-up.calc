@@ -1,0 +1,13 @@
+state chopstick1: bin
+state thoughts0: int
+laws boolean
+
+theorem think zero then up one: (thoughts0:= thoughts0 + 1. chopstick1:= ⊤) ≡ (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1)
+    thoughts0:= thoughts0 + 1. chopstick1:= ⊤          assignment
+=   thoughts0:= thoughts0 + 1. (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0)          substitution law
+=   chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1
+
+theorem up one then think zero: (chopstick1:= ⊤. thoughts0:= thoughts0 + 1) ≡ (chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1)
+    chopstick1:= ⊤. thoughts0:= thoughts0 + 1          assignment
+=   chopstick1:= ⊤. (chopstick1′ = chopstick1 ∧ thoughts0′ = thoughts0 + 1)          substitution law
+=   chopstick1′ = ⊤ ∧ thoughts0′ = thoughts0 + 1

@@ -1,0 +1,12 @@
+# What Ampheck checked for each rule: every pair i, j that the rule allows, in both orders.
+# The state has the variables that the two actions use, and no others.
+think-think: 10 pairs, 20 calculations
+think-up: 25 pairs, 50 calculations
+think-down: 25 pairs, 50 calculations
+think-eat: 25 pairs, 50 calculations
+up-up: 10 pairs, 20 calculations
+up-down: 20 pairs, 40 calculations
+down-down: 10 pairs, 20 calculations
+eat-up: 15 pairs, 30 calculations
+eat-down: 15 pairs, 30 calculations
+eat-eat: 5 pairs, 10 calculations

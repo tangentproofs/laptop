@@ -1,0 +1,12 @@
+state thoughts0, thoughts2: int
+laws boolean
+
+theorem think zero then think two: (thoughts0:= thoughts0 + 1. thoughts2:= thoughts2 + 1) ≡ (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1)
+    thoughts0:= thoughts0 + 1. thoughts2:= thoughts2 + 1          assignment
+=   thoughts0:= thoughts0 + 1. (thoughts0′ = thoughts0 ∧ thoughts2′ = thoughts2 + 1)          substitution law
+=   thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1
+
+theorem think two then think zero: (thoughts2:= thoughts2 + 1. thoughts0:= thoughts0 + 1) ≡ (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1)
+    thoughts2:= thoughts2 + 1. thoughts0:= thoughts0 + 1          assignment
+=   thoughts2:= thoughts2 + 1. (thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2)          substitution law
+=   thoughts0′ = thoughts0 + 1 ∧ thoughts2′ = thoughts2 + 1

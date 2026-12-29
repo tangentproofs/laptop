@@ -1,0 +1,12 @@
+state chopstick0, chopstick2: bin
+laws boolean
+
+theorem up zero then down two: (chopstick0:= ⊤. chopstick2:= ⊥) ≡ (chopstick0′ = ⊤ ∧ chopstick2′ = ⊥)
+    chopstick0:= ⊤. chopstick2:= ⊥          assignment
+=   chopstick0:= ⊤. (chopstick0′ = chopstick0 ∧ chopstick2′ = ⊥)          substitution law
+=   chopstick0′ = ⊤ ∧ chopstick2′ = ⊥
+
+theorem down two then up zero: (chopstick2:= ⊥. chopstick0:= ⊤) ≡ (chopstick0′ = ⊤ ∧ chopstick2′ = ⊥)
+    chopstick2:= ⊥. chopstick0:= ⊤          assignment
+=   chopstick2:= ⊥. (chopstick0′ = ⊤ ∧ chopstick2′ = chopstick2)          substitution law
+=   chopstick0′ = ⊤ ∧ chopstick2′ = ⊥

@@ -1,0 +1,18 @@
+$ interp --timed --order=1 s08.aptop
+order = 1, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=2 s08.aptop
+order = 2, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=3 s08.aptop
+order = 3, i = 0, chopstick = [⊥; ⊤; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1
+$ interp --timed --order=4 s08.aptop
+order = 4, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=5 s08.aptop
+order = 5, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 2
+$ interp --timed --order=6 s08.aptop
+order = 6, i = 0, chopstick = [⊥; ⊥; ⊥; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 0; 0; 0], time = 1
+$ interp --timed --order=7 s08.aptop
+order = 7, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 2
+$ interp --timed --order=8 s08.aptop
+order = 8, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 2
+$ interp --timed --order=9 s08.aptop
+order = 9, i = 0, chopstick = [⊥; ⊥; ⊤; ⊤; ⊥], thoughts = [1; 0; 0; 0; 0], meals = [0; 0; 1; 0; 0], time = 1

@@ -145,7 +145,8 @@ arguments are computed first and bound as locals, which the body may not assign.
 P || Q is concurrent composition: it binds tighter than '.' and looser than
 'or'; each process owns the variables it may assign, may not assign the
 other's, and sees the other's only at their initial values. On the clock it
-finishes when both have.
+finishes when both have. The items of an array count as separate variables:
+A i:= e || A j:= f is allowed when i ≠ j, and is an error when the run finds i = j.
 'if a/b then P else Q fi' is probabilistic (Section 5.7): P with probability a/b.
 'x:= rand n' gives x each of 0,..n with probability 1/n. --dist prints the
 distribution of the final states.
@@ -504,6 +505,22 @@ def runProgram (o : Options) (names : List String) (st : St) (prog : Program) : 
          branch the deterministic interpreter chose failed (try --all)"
       return 2
 
+/-- The item of an array that two processes of a `||` both assign, if a run finds
+one. The program is run in the same mode as `runProgram` runs it, but it goes on
+after the clash, so that the final state can say what it was. -/
+def findClash (o : Options) (setNames : List String) (ts : Toks) : Option String := do
+  let prog ← (parseSharing true setNames ts).toOption
+  if !prog.names.contains "#clash" then none
+  let (names, st) ← (initialState prog.names o.sets).toOption
+  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
+  let finals : List St :=
+    if o.dist then (prog.runDist o.fuel st).map (·.1)
+    else if o.timed && o.all then (prog.runAllT o.fuel ⟨st, 0⟩).map (·.mem)
+    else if o.all then prog.runAll o.fuel st
+    else if o.timed then ((prog.runTFast o.fuel (arr, 0)).map fun r => toFun r.1).toList
+    else ((prog.runFast o.fuel arr).map toFun).toList
+  finals.findSome? (clashIn prog.names)
+
 /-- Run a network and print what it does. -/
 def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
   let parsed := do
@@ -690,4 +707,10 @@ def main (args : List String) : IO UInt32 := do
     | .error e =>
       IO.eprintln s!"interp: {e}"
       return 1
-    | .ok (prog, names, st) => runProgram o names st prog
+    | .ok (prog, names, st) =>
+      if prog.names.contains "#clash" then
+        let ts := (src.bind fun text => tokenize (text.length + 1) text.toList).toOption.getD []
+        if let some item := findClash o setNames ts then
+          IO.eprintln s!"interp: both processes of a || assign {item}"
+          return 2
+      runProgram o names st prog

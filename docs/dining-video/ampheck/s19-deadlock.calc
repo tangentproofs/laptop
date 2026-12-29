@@ -1,0 +1,16 @@
+state chopstick0, chopstick1: bin
+state thoughts0, meals0: int
+laws boolean
+
+theorem philosopher zero has a final state: (∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. chopstick1:= ⊥)) ≡ (⊥: bin ∧ ⊥: bin)
+    ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. chopstick1:= ⊥)          assignment
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. chopstick0:= ⊥. (chopstick0′ = chopstick0 ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0))          substitution law
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. meals0:= meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0))          substitution law
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. chopstick1:= ⊤. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if chopstick0 ∧ chopstick1 then 1 else 0 fi))          substitution law
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. chopstick0:= ⊤. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if chopstick0 ∧ ⊤ then 1 else 0 fi))          substitution law
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (thoughts0:= thoughts0 + 1. (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 ∧ meals0′ = meals0 + if ⊤ ∧ ⊤ then 1 else 0 fi))          substitution law
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· ∃meals0′: int· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 + 1 ∧ meals0′ = meals0 + if ⊤ ∧ ⊤ then 1 else 0 fi)          one point
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· ∃thoughts0′: int· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥ ∧ thoughts0′ = thoughts0 + 1)          one point
+=   ∃chopstick0′: bin· ∃chopstick1′: bin· (chopstick0′ = ⊥ ∧ chopstick1′ = ⊥)          one point
+=   ∃chopstick0′: bin· (⊥: bin ∧ chopstick0′ = ⊥)          one point
+=   ⊥: bin ∧ ⊥: bin

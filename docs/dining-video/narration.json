@@ -1,0 +1,519 @@
+{
+ "rules": {
+  "think-think": {
+   "text": "(think i. think j) = (think i || think j)",
+   "when": "i⧧j"
+  },
+  "think-up": {
+   "text": "(think i. up j) = (up j. think i) = (think i || up j)",
+   "when": ""
+  },
+  "think-down": {
+   "text": "(think i. down j) = (down j. think i) = (think i || down j)",
+   "when": ""
+  },
+  "think-eat": {
+   "text": "(think i. eat j) = (eat j. think i) = (think i || eat j)",
+   "when": ""
+  },
+  "up-up": {
+   "text": "(up i. up j) = (up i || up j)",
+   "when": "i⧧j"
+  },
+  "up-down": {
+   "text": "(up i. down j) = (down j. up i) = (up i || down j)",
+   "when": "i⧧j"
+  },
+  "down-down": {
+   "text": "(down i. down j) = (down i || down j)",
+   "when": "i⧧j"
+  },
+  "eat-up": {
+   "text": "(eat i. up j) = (up j. eat i) = (eat i || up j)",
+   "when": "i⧧j ∧ i⊕1⧧j"
+  },
+  "eat-down": {
+   "text": "(eat i. down j) = (down j. eat i) = (eat i || down j)",
+   "when": "i⧧j ∧ i⊕1⧧j"
+  },
+  "eat-eat": {
+   "text": "(eat i. eat j) = (eat i || eat j)",
+   "when": "i⧧j ∧ i⊕1⧧j ∧ i⧧j⊕1"
+  },
+  "deadlock": {
+   "text": "∃σ′· P 0",
+   "when": "from every state σ"
+  }
+ },
+ "steps": [
+  {
+   "title": "Five philosophers, five chopsticks",
+   "slides": [
+    48,
+    48
+   ],
+   "dur": 24,
+   "refinement": {
+    "lhs": "P i",
+    "rhs": "think i. up i. up(i⊕1). eat i. down i. down(i⊕1)"
+   },
+   "narration": "Five philosophers sit around a table, with one chopstick between each two of them. To eat, a philosopher needs both chopsticks. All five chopsticks are one array. Here philosopher zero thinks, picks up two chopsticks, eats once, and puts them down.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    6
+   ]
+  },
+  {
+   "title": "The textbook solution",
+   "slides": [
+    49,
+    53
+   ],
+   "dur": 22,
+   "refinement": {
+    "lhs": "life",
+    "rhs": "P 0 || P 1 || P 2 || P 3 || P 4"
+   },
+   "narration": "This is the usual solution in an operating systems textbook: all five live concurrently. Circle plus is addition modulo five. We give it to the interpreter, and it refuses. Two processes assign the same chopstick.",
+   "runs": [
+    "--timed"
+   ],
+   "refused": [
+    1
+   ]
+  },
+  {
+   "title": "It is just plain wrong",
+   "slides": [
+    54,
+    54
+   ],
+   "dur": 27,
+   "refinement": {
+    "lhs": "up 1 || down 1",
+    "rhs": "not allowed: both sides assign chopstick 1"
+   },
+   "narration": "Neighbors share a chopstick, and both assign it. If one picks it up and the other puts it down, the order decides the result. So they cannot be in parallel. The textbook repairs this with semaphores, and then with a cure for deadlock. Hehner says: it is easier to just not make the mistake.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2",
+    "--timed --order=3"
+   ],
+   "refused": [
+    3
+   ],
+   "times": [
+    2,
+    2,
+    null
+   ],
+   "calcs": [
+    "wrong"
+   ]
+  },
+  {
+   "title": "One at a time",
+   "slides": [
+    55,
+    57
+   ],
+   "dur": 22,
+   "refinement": {
+    "lhs": "life",
+    "rhs": "(P 0 ∨ P 1 ∨ P 2 ∨ P 3 ∨ P 4). life"
+   },
+   "narration": "Start again, with no concurrency. Choose any one philosopher, let that one think and eat, and repeat. Hehner's life goes on forever; ours stops after a number of rounds. With one round, there are five possible results.",
+   "runs": [
+    "--timed --all --rounds=1"
+   ],
+   "times": [
+    6
+   ]
+  },
+  {
+   "title": "Who is next?",
+   "slides": [
+    56,
+    56
+   ],
+   "dur": 14,
+   "refinement": {
+    "lhs": "P 0 ∨ P 1 ∨ P 2 ∨ P 3 ∨ P 4",
+    "rhs": "who:= rand 5. P who"
+   },
+   "narration": "Hehner leaves the choice open, and says that we could make it with probabilities. That is one way to refine the disjunction. Each philosopher has a chance of one in five.",
+   "runs": [
+    "--dist"
+   ]
+  },
+  {
+   "title": "What the clever compiler sees",
+   "slides": [
+    58,
+    58
+   ],
+   "dur": 26,
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "think 0. up 0. up 1. eat 0. down 0. down 1. think 2. up 2. up 3. eat 2. down 2. down 3"
+   },
+   "narration": "Now we want concurrency, but only where it changes nothing. The rule is simple: two actions can be concurrent if neither one assigns a variable that the other one uses. A compiler can see ten such facts. We will check each one. Our example is philosopher zero and then philosopher two. It takes time twelve.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    12
+   ],
+   "opens": [
+    "think-think",
+    "think-up",
+    "think-down",
+    "think-eat",
+    "up-up",
+    "up-down",
+    "down-down",
+    "eat-up",
+    "eat-down",
+    "eat-eat",
+    "deadlock"
+   ]
+  },
+  {
+   "title": "Any two can think at the same time",
+   "slides": [
+    59,
+    59
+   ],
+   "dur": 15,
+   "refinement": {
+    "lhs": "think i. think j",
+    "rhs": "think i || think j"
+   },
+   "narration": "Any two philosophers can think at the same time. They think their own thoughts. The result is the same, and the time goes from two to one.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2"
+   ],
+   "same": true,
+   "times": [
+    2,
+    1
+   ],
+   "closes": [
+    "think-think"
+   ]
+  },
+  {
+   "title": "Thinking uses no chopstick",
+   "slides": [
+    60,
+    60
+   ],
+   "dur": 20,
+   "refinement": {
+    "lhs": "think i. up j",
+    "rhs": "think i || up j"
+   },
+   "narration": "Thinking uses no chopstick. So it can happen at the same time as picking up, putting down, or eating. These rules work in both orders, so an action can also move past another one.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2",
+    "--timed --order=3",
+    "--timed --order=4",
+    "--timed --order=5",
+    "--timed --order=6",
+    "--timed --order=7",
+    "--timed --order=8",
+    "--timed --order=9"
+   ],
+   "same": 3,
+   "times": [
+    2,
+    2,
+    1,
+    2,
+    2,
+    1,
+    2,
+    2,
+    1
+   ],
+   "closes": [
+    "think-up",
+    "think-down",
+    "think-eat"
+   ]
+  },
+  {
+   "title": "Pick up two different chopsticks",
+   "slides": [
+    61,
+    61
+   ],
+   "dur": 24,
+   "refinement": {
+    "lhs": "up i. up j",
+    "rhs": "up i || up j"
+   },
+   "narration": "Different chopsticks can be picked up at the same time. Both sides assign the same array, but not the same item of it, so nothing needs protection. There is no lock. The interpreter runs each side on its own copy, and then takes from each copy the items that it assigned.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2",
+    "--timed --order=3"
+   ],
+   "same": 2,
+   "times": [
+    2,
+    1,
+    null
+   ],
+   "refused": [
+    3
+   ],
+   "closes": [
+    "up-up"
+   ]
+  },
+  {
+   "title": "Pick up one, put down another",
+   "slides": [
+    62,
+    62
+   ],
+   "dur": 14,
+   "refinement": {
+    "lhs": "up i. down j",
+    "rhs": "up i || down j"
+   },
+   "narration": "One chopstick can go up while a different one goes down. We cannot use this rule right away. But each transformation makes other ones possible.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2",
+    "--timed --order=3"
+   ],
+   "same": true,
+   "times": [
+    2,
+    2,
+    1
+   ],
+   "closes": [
+    "up-down"
+   ]
+  },
+  {
+   "title": "Put down two different chopsticks",
+   "slides": [
+    63,
+    63
+   ],
+   "dur": 10,
+   "refinement": {
+    "lhs": "down i. down j",
+    "rhs": "down i || down j"
+   },
+   "narration": "And two different chopsticks can be put down at the same time.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2"
+   ],
+   "same": true,
+   "times": [
+    2,
+    1
+   ],
+   "closes": [
+    "down-down"
+   ]
+  },
+  {
+   "title": "Eat while others pick up and put down",
+   "slides": [
+    64,
+    64
+   ],
+   "dur": 28,
+   "refinement": {
+    "lhs": "eat i. up j",
+    "rhs": "eat i || up j"
+   },
+   "narration": "Philosopher zero can eat while chopstick three goes up or down, because it is not one of the two that are used for eating. The condition matters. In the last two runs, chopstick one goes up before the meal, or after it. In one of them, nobody eats.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2",
+    "--timed --order=3",
+    "--timed --order=4",
+    "--timed --order=5",
+    "--timed --order=6",
+    "--timed --order=7",
+    "--timed --order=8"
+   ],
+   "same": 3,
+   "times": [
+    2,
+    2,
+    1,
+    2,
+    2,
+    1,
+    3,
+    3
+   ],
+   "closes": [
+    "eat-up",
+    "eat-down"
+   ]
+  },
+  {
+   "title": "Two who are not neighbors can eat",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 16,
+   "refinement": {
+    "lhs": "eat i. eat j",
+    "rhs": "eat i || eat j"
+   },
+   "narration": "Last: two philosophers can eat at the same time, if they are not neighbors. That is the tenth fact. Every one of them came from the one rule.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2"
+   ],
+   "same": true,
+   "times": [
+    2,
+    1
+   ],
+   "closes": [
+    "eat-eat"
+   ]
+  },
+  {
+   "title": "Move the thinking to the front",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 16,
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "(think 0 || think 2). up 0. up 1. ..."
+   },
+   "narration": "Now apply the rules. Philosopher two can think before the others put down, eat, and pick up. So the thinking moves to the front, next to the other thinking. Time eleven.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    11
+   ],
+   "as_before": 6
+  },
+  {
+   "title": "Two hands at a time",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 10,
+   "refinement": {
+    "lhs": "up 0. up 1",
+    "rhs": "up 0 || up 1"
+   },
+   "narration": "Each philosopher uses two hands. Two chopsticks go up together, and two go down together. Time seven.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    7
+   ],
+   "as_before": 6
+  },
+  {
+   "title": "Everybody picks up together",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 12,
+   "refinement": {
+    "lhs": "(up 0 || up 1). ... (up 2 || up 3)",
+    "rhs": "up 0 || up 1 || up 2 || up 3"
+   },
+   "narration": "Chopsticks two and three are not used by philosopher zero. So picking them up can move ahead of that meal. Time six.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    6
+   ],
+   "as_before": 6
+  },
+  {
+   "title": "And they eat together",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 14,
+   "refinement": {
+    "lhs": "P 0. P 2",
+    "rhs": "P 0 || P 2"
+   },
+   "narration": "Then the second meal moves next to the first one, and the putting down is all together. Time four, not twelve. This is as if the two philosophers were in parallel, and we never wrote a lock.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    4
+   ],
+   "as_before": 6
+  },
+  {
+   "title": "Neighbors must take turns",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 22,
+   "refinement": {
+    "lhs": "P 0. P 1",
+    "rhs": "think together, pick up what is free, then take turns"
+   },
+   "narration": "Neighbors gain less. They can think together, and chopstick two can go up early. But chopstick one must go up, be used, go down, go up again, be used again, and go down. No rule moves these past each other. Time seven. Nobody waits for a lock. The order is in the program.",
+   "runs": [
+    "--timed --order=1",
+    "--timed --order=2"
+   ],
+   "same": true,
+   "times": [
+    12,
+    7
+   ]
+  },
+  {
+   "title": "No deadlock",
+   "slides": [
+    65,
+    65
+   ],
+   "dur": 30,
+   "refinement": {
+    "lhs": "life",
+    "rhs": "concurrent, and it cannot deadlock"
+   },
+   "narration": "The one-at-a-time program cannot deadlock, because no action ever waits: from every state, philosopher zero has a final state. Each transformation gives an equal program, so none of them can add a deadlock. In this last run, all five have eaten, in time twelve and not thirty.",
+   "runs": [
+    "--timed"
+   ],
+   "times": [
+    12
+   ],
+   "closes": [
+    "deadlock"
+   ]
+  }
+ ]
+}

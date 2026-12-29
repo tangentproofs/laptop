@@ -1,0 +1,17 @@
+-- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.
+-- Each action takes time 1. That is our choice, so that we can see what runs concurrently.
+up(i)    ⇐ chopstick i:= ⊤. tick
+down(i)  ⇐ chopstick i:= ⊥. tick
+-- Hehner leaves think and eat open. These two are only stand-ins.
+think(i) ⇐ thoughts i:= thoughts i + 1. tick
+eat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick
+
+chopstick:= [⊤;⊤;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
+if order=1 then eat(0). up(3)
+else if order=2 then up(3). eat(0)
+else if order=3 then eat(0) || up(3)
+else if order=4 then eat(0). down(4)
+else if order=5 then down(4). eat(0)
+else if order=6 then eat(0) || down(4)
+else if order=7 then down(1). up(1). eat(0)
+else down(1). eat(0). up(1) fi fi fi fi fi fi fi
