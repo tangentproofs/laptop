@@ -146,7 +146,8 @@ P || Q is concurrent composition: it binds tighter than '.' and looser than
 'or'; each process owns the variables it may assign, may not assign the
 other's, and sees the other's only at their initial values. On the clock it
 finishes when both have. The items of an array count as separate variables:
-A i:= e || A j:= f is allowed when i ≠ j, and is an error when the run finds i = j.
+A i:= e || A j:= f is allowed when i ≠ j, and has no poststate when i = j. A search
+(--all, --dist) goes on with its other branches.
 'if a/b then P else Q fi' is probabilistic (Section 5.7): P with probability a/b.
 'x:= rand n' gives x each of 0,..n with probability 1/n. --dist prints the
 distribution of the final states.
@@ -270,6 +271,141 @@ def readSource (o : Options) : IO (Except String String) := do
     catch e =>
       return .error s!"cannot read '{f}': {e}"
   | none => return .ok (← (← IO.getStdin).readToEnd)
+
+/-- The initial state: the names given on the command line are the first in the
+table, so they print first, and each is set to the value of its expression. -/
+def initialState (names : List String) (sets : List (String × String)) :
+    Except String (List String × St) := do
+  let mut names := names
+  let mut s := init
+  for (w, src) in sets do
+    let (x, ns) := intern w names
+    let (e, ns) ← (parseExpression ns src).mapError fun m => s!"the value of {w}: {m}"
+    names := ns
+    s := Function.update s x (e.eval s)
+  return (names, s)
+
+/-- Collect equal states of a distribution, comparing them on the variables
+the program has. -/
+def collect (n : ℕ) (d : List (St × ℚ)) : List (St × ℚ) :=
+  d.foldl (fun acc (s, w) =>
+    let key := (List.range n).map s
+    match acc.findIdx? fun (t, _) => (List.range n).map t == key with
+    | some i => acc.modify i fun (t, v) => (t, v + w)
+    | none => acc ++ [(s, w)]) []
+
+/-- The item of an array that two processes of a `||` both assign, if a run finds
+one. The program is run in the same mode as `report` runs it, but it goes on
+after the clash, so that the final state can say what it was. -/
+def findClash (o : Options) (setNames : List String) (ts : Toks) : Option String := do
+  let prog ← (parseSharing true setNames ts).toOption
+  if !prog.names.contains "#clash" then none
+  let (names, st) ← (initialState prog.names o.sets).toOption
+  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
+  let finals : List St :=
+    if o.dist then (prog.runDist o.fuel st).map (·.1)
+    else if o.timed && o.all then (prog.runAllT o.fuel ⟨st, 0⟩).map (·.mem)
+    else if o.all then prog.runAll o.fuel st
+    else if o.timed then ((prog.runTFast o.fuel (arr, 0)).map fun r => toFun r.1).toList
+    else ((prog.runFast o.fuel arr).map toFun).toList
+  finals.findSome? (clashIn prog.names)
+
+/-- What the command line prints for a run, and its exit status. -/
+structure Report where
+  /-- Standard output, line by line. -/
+  out : List String := []
+  /-- Standard error, line by line. -/
+  err : List String := []
+  /-- The exit status. -/
+  code : UInt32 := 0
+  deriving BEq
+
+/-- Run a program and say what it reaches. A clash (`findClash`) is one way to have
+no final state. So it takes the place of the message that there is none; and when a
+search has found others, they are all given, and a note says why a branch has none. -/
+def report (o : Options) (names : List String) (st : St) (prog : Program) (clash : Option String) :
+    Report :=
+  let shown (s : St) : String := renderState names s
+  let found (lines : List String) : Report :=
+    ⟨lines, (clash.map fun i => s!"interp: note: a branch has no poststate, because both \
+      processes of a || assign {i}").toList, 0⟩
+  let none' (why : String) : Report :=
+    ⟨[], [match clash with
+      | some i => s!"interp: both processes of a || assign {i}"
+      | none => "interp: no poststate — " ++ why], 2⟩
+  let search := "the program has none, or the fuel ran out"
+  -- The deterministic runs use the array interpreters, which compute what `run`
+  -- and `runT` compute (`Program.runFast_eq`, `Program.runTFast_eq`).
+  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
+  if o.dist then
+    if o.timed || o.all then
+      ⟨[], ["interp: --dist cannot be combined with --timed or --all"], 1⟩
+    else
+    let d := collect names.length (prog.runDist o.fuel st)
+    let lost := 1 - mass d
+    let lines := d.map (fun (s, w) => s!"{w}: {shown s}") ++ if lost == 0 then [] else
+      [s!"{lost}: no final state (no termination within the fuel, or a failed ensure\
+        {if clash.isSome then ", or a clash" else ""})"]
+    { found lines with code := if d.isEmpty then 2 else 0 }
+  else if o.timed && o.all then
+    match prog.runAllT o.fuel ⟨st, 0⟩ with
+    | [] => none' search
+    | results => found (results.map fun r => s!"{shown r.mem}, time = {renderTime r.t}")
+  else if o.timed then
+    match prog.runTFast o.fuel (arr, 0) with
+    | some (r, t) => found [s!"{shown (toFun r)}, time = {renderTime t}"]
+    | none => none' "the program has none (a failed `ensure`), the fuel \
+        ran out, or the branch the deterministic interpreter chose failed (try --all)"
+  else if o.all then
+    match prog.runAll o.fuel st with
+    | [] => none' search
+    | results => found (results.map shown)
+  else
+    match prog.runFast o.fuel arr with
+    | some r => found [shown (toFun r)]
+    | none => none' "the program has none, the fuel ran out, or the \
+        branch the deterministic interpreter chose failed (try --all)"
+
+/-- Run a program and print what it reaches. -/
+def runProgram (o : Options) (names : List String) (st : St) (prog : Program)
+    (clash : Option String) : IO UInt32 := do
+  let r := report o names st prog clash
+  r.out.forM IO.println
+  r.err.forM IO.eprintln
+  return r.code
+
+/-- The report on a source text, as `main` makes it for a program that is not a network. -/
+def reportSource (o : Options) (src : String) : Except String Report := do
+  let setNames := (o.sets.map (·.1)).foldl (fun ns w => (intern w ns).2) []
+  let ts ← tokenize (src.length + 1) src.toList
+  let prog ← parseToksWith setNames ts
+  let (names, st) ← initialState prog.names o.sets
+  return report o names st prog (findClash o setNames ts)
+
+/-- Programs with a clash in some branches, or in all, and what each mode prints. -/
+def clashTests : List (String × Options × String × Report) :=
+  let two := "(A 0:= 1 or A 1:= 1) || A 0:= 2"
+  let sets := [("A", "[0;0]")]
+  let note := ["interp: note: a branch has no poststate, because both processes of a || assign A 0"]
+  let clash : Report := ⟨[], ["interp: both processes of a || assign A 0"], 2⟩
+  let lost := fun p => s!"{p}: no final state (no termination within the fuel, or a failed ensure, or a clash)"
+  let half := "if 1/2 then A 0:= 1 else A 1:= 1 fi || A 0:= 2"
+  [("clash, --all", { all := true, sets }, two, ⟨["A = [2; 1]"], note, 0⟩),
+   ("clash, --timed --all", { all := true, timed := true, sets }, two, ⟨["A = [2; 1], time = 0"], note, 0⟩),
+   ("clash, --dist", { dist := true, sets }, half, ⟨["1/2: A = [2; 1]", lost "1/2"], note, 0⟩),
+   ("clash, once", { sets }, two, clash),
+   ("clash, --timed", { timed := true, sets }, two, clash),
+   ("clash in all, --all", { all := true, sets }, "A 0:= 1 || A 0:= 2", clash),
+   ("clash in all, --dist", { dist := true, sets }, "A 0:= 1 || A 0:= 2", ⟨[lost "1"], note, 2⟩),
+   ("clash, bad options", { dist := true, all := true, sets }, two,
+     ⟨[], ["interp: --dist cannot be combined with --timed or --all"], 1⟩),
+   ("no clash, --all", { all := true, sets }, "(A 0:= 1 or A 0:= 3) || A 1:= 2",
+     ⟨["A = [1; 2]", "A = [3; 2]"], [], 0⟩),
+   -- One final state is one outcome, whatever items the branches assigned on the way.
+   ("same state, --dist", { dist := true, sets := [("A", "[1;1;0]")] },
+     "if 1/2 then A 0:= 1 else A 1:= 1 fi || A 2:= 2", ⟨["1: A = [1; 1; 2]"], [], 0⟩),
+   ("no || in one branch, --dist", { dist := true, sets := [("A", "[1;1]")] },
+     "if 1/2 then ok else (A 0:= 1 || A 1:= 1) fi", ⟨["1: A = [1; 1]"], [], 0⟩)]
 
 /-- Check that the tokenizer takes each demonstration source to the token list
 the parser theorems are stated of. Those theorems (`parseToks_sumTo` and its
@@ -423,103 +559,17 @@ def runSelfTest : IO UInt32 := do
       if b.agrees o then IO.println s!"ok    {name}: the b4 swarm computes what the network machine does"
       else IO.eprintln s!"FAIL  {name}: the b4 swarm and the network machine differ"; bad := bad + 1
     | _, _ => IO.eprintln s!"FAIL  {name}: does not run on both"; bad := bad + 1
+  for (name, o, src, want) in clashTests do
+    match reportSource o src with
+    | .ok got =>
+      if got == want then IO.println s!"ok    {name}: prints what it must"
+      else IO.eprintln s!"FAIL  {name}: prints {got.out} {got.err} ({got.code})"; bad := bad + 1
+    | .error e => IO.eprintln s!"FAIL  {name}: {e}"; bad := bad + 1
   if bad == 0 then
     IO.println "all self-tests passed"
     return 0
   else
     return 3
-
-/-- The initial state: the names given on the command line are the first in the
-table, so they print first, and each is set to the value of its expression. -/
-def initialState (names : List String) (sets : List (String × String)) :
-    Except String (List String × St) := do
-  let mut names := names
-  let mut s := init
-  for (w, src) in sets do
-    let (x, ns) := intern w names
-    let (e, ns) ← (parseExpression ns src).mapError fun m => s!"the value of {w}: {m}"
-    names := ns
-    s := Function.update s x (e.eval s)
-  return (names, s)
-
-/-- Collect equal states of a distribution, comparing them on the variables
-the program has. -/
-def collect (n : ℕ) (d : List (St × ℚ)) : List (St × ℚ) :=
-  d.foldl (fun acc (s, w) =>
-    let key := (List.range n).map s
-    match acc.findIdx? fun (t, _) => (List.range n).map t == key with
-    | some i => acc.modify i fun (t, v) => (t, v + w)
-    | none => acc ++ [(s, w)]) []
-
-/-- Run a program and print what it reaches. -/
-def runProgram (o : Options) (names : List String) (st : St) (prog : Program) : IO UInt32 := do
-  let shown (s : St) : String := renderState names s
-  if o.dist then
-    if o.timed || o.all then
-      IO.eprintln "interp: --dist cannot be combined with --timed or --all"
-      return 1
-    let d := collect names.length (prog.runDist o.fuel st)
-    for (s, w) in d do
-      IO.println s!"{w}: {shown s}"
-    let lost := 1 - mass d
-    if lost != 0 then
-      IO.println s!"{lost}: no final state (no termination within the fuel, or a failed ensure)"
-    return (if d.isEmpty then 2 else 0)
-  if o.timed && o.all then
-    let results := prog.runAllT o.fuel ⟨st, 0⟩
-    if results.isEmpty then
-      IO.eprintln "interp: no poststate — the program has none, or the fuel ran out"
-      return 2
-    for r in results do
-      IO.println s!"{shown r.mem}, time = {renderTime r.t}"
-    return 0
-  -- The deterministic runs use the array interpreters, which compute what `run`
-  -- and `runT` compute (`Program.runFast_eq`, `Program.runTFast_eq`).
-  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
-  if o.timed then
-    match prog.runTFast o.fuel (arr, 0) with
-    | some (r, t) =>
-      IO.println s!"{shown (toFun r)}, time = {renderTime t}"
-      return 0
-    | none =>
-      IO.eprintln
-        "interp: no poststate — the program has none (a failed `ensure`), the fuel \
-         ran out, or the branch the deterministic interpreter chose failed (try --all)"
-      return 2
-  if o.all then
-    let results := prog.runAll o.fuel st
-    if results.isEmpty then
-      IO.eprintln "interp: no poststate — the program has none, or the fuel ran out"
-      return 2
-    for r in results do
-      IO.println (shown r)
-    return 0
-  else
-    match prog.runFast o.fuel arr with
-    | some r =>
-      IO.println (shown (toFun r))
-      return 0
-    | none =>
-      IO.eprintln
-        "interp: no poststate — the program has none, the fuel ran out, or the \
-         branch the deterministic interpreter chose failed (try --all)"
-      return 2
-
-/-- The item of an array that two processes of a `||` both assign, if a run finds
-one. The program is run in the same mode as `runProgram` runs it, but it goes on
-after the clash, so that the final state can say what it was. -/
-def findClash (o : Options) (setNames : List String) (ts : Toks) : Option String := do
-  let prog ← (parseSharing true setNames ts).toOption
-  if !prog.names.contains "#clash" then none
-  let (names, st) ← (initialState prog.names o.sets).toOption
-  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
-  let finals : List St :=
-    if o.dist then (prog.runDist o.fuel st).map (·.1)
-    else if o.timed && o.all then (prog.runAllT o.fuel ⟨st, 0⟩).map (·.mem)
-    else if o.all then prog.runAll o.fuel st
-    else if o.timed then ((prog.runTFast o.fuel (arr, 0)).map fun r => toFun r.1).toList
-    else ((prog.runFast o.fuel arr).map toFun).toList
-  finals.findSome? (clashIn prog.names)
 
 /-- Run a network and print what it does. -/
 def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
@@ -708,9 +758,5 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"interp: {e}"
       return 1
     | .ok (prog, names, st) =>
-      if prog.names.contains "#clash" then
-        let ts := (src.bind fun text => tokenize (text.length + 1) text.toList).toOption.getD []
-        if let some item := findClash o setNames ts then
-          IO.eprintln s!"interp: both processes of a || assign {item}"
-          return 2
-      runProgram o names st prog
+      let ts := (src.bind fun text => tokenize (text.length + 1) text.toList).toOption.getD []
+      runProgram o names st prog (findClash o setNames ts)

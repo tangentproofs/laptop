@@ -1253,6 +1253,7 @@ def assigned (procW : ℕ → List ℕ) : P → List ℕ
   | .seq p q => assigned procW p ++ assigned procW q
   | .cond _ p q => assigned procW p ++ assigned procW q
   | .or p q => assigned procW p ++ assigned procW q
+  | .prob _ p q => assigned procW p ++ assigned procW q
   | .par _ p q => assigned procW p ++ assigned procW q
   | .whileDo _ p => assigned procW p
   | .newLocal x _ p => (assigned procW p).filter (· != x)
@@ -1343,6 +1344,7 @@ def resolvePar (sh : Sharing) (procW : ℕ → List ℕ) (names : List String) :
   | .seq p q => do .ok (.seq (← resolvePar sh procW names p) (← resolvePar sh procW names q))
   | .cond c p q => do .ok (.cond c (← resolvePar sh procW names p) (← resolvePar sh procW names q))
   | .or p q => do .ok (.or (← resolvePar sh procW names p) (← resolvePar sh procW names q))
+  | .prob r p q => do .ok (.prob r (← resolvePar sh procW names p) (← resolvePar sh procW names q))
   | .whileDo c p => do .ok (.whileDo c (← resolvePar sh procW names p))
   | .newLocal x e p => do .ok (.newLocal x e (← resolvePar sh procW names p))
   | p => .ok p
@@ -1351,7 +1353,7 @@ def resolvePar (sh : Sharing) (procW : ℕ → List ℕ) (names : List String) :
 def overlaps (procW : ℕ → List ℕ) : P → List ℕ
   | .par _ p q => (assigned procW p).filter (assigned procW q).contains ++
       overlaps procW p ++ overlaps procW q
-  | .seq p q | .cond _ p q | .or p q => overlaps procW p ++ overlaps procW q
+  | .seq p q | .cond _ p q | .or p q | .prob _ p q => overlaps procW p ++ overlaps procW q
   | .whileDo _ p | .newLocal _ _ p => overlaps procW p
   | _ => []
 
@@ -1448,7 +1450,10 @@ def parseSharing (explain : Bool) (names : List String) (ts : Toks) : Except Str
   | xs =>
     let (names, sh) := shareNames explain xs st.names
     let (main, st) ← parseToksRaw false names ts (sh.arrays.map fun x => (x.array, x.items))
-    resolveProgram (← fileProgram main st) sh
+    let prog ← resolveProgram (← fileProgram main st) sh
+    -- The hidden variables end as they began, so that equal results are equal states.
+    let hidden := sh.arrays.map (·.items) ++ if explain then [] else [sh.clash]
+    .ok { prog with main := hidden.foldr (fun x p => .newLocal x (fun _ => .list []) p) prog.main }
 
 /-- Parse a whole token list, starting from a table of variable names already in
 use, as a network of processes if `net`. In a network each process has its own
@@ -1505,6 +1510,7 @@ theorem resolvePar_toProg (w : ℕ → List ℕ) (names : List String) :
   | loop c p ih => simp [Stmt.toProg, Lang.loop, resolvePar, ih, bind, Except.bind, pure, Except.pure]
   | scope x e p ih => simp [Stmt.toProg, declare, resolvePar, ih, bind, Except.bind, pure, Except.pure]
   | choice p q ihp ihq => simp [Stmt.toProg, resolvePar, ihp, ihq, bind, Except.bind, pure, Except.pure]
+  | prob a b p q ihp ihq => simp [Stmt.toProg, probIf, resolvePar, ihp, ihq, bind, Except.bind]
   | _ => rfl
 
 theorem mapM_forall₂ {α β : Type} {f : α → Except String β} :
@@ -2025,6 +2031,20 @@ theorem seqPar_run :
       prog.run 10 (initWith [(0, .int 5)])).map (fun s => (s 0, s 1)) =
       some (.int 5, .int 5) := by decide +kernel
 
+/-- A process that is a probabilistic `if` owns what its branches assign, and a `||`
+inside a branch is settled too. -/
+theorem prob_par :
+    ((parseToks [.word "if", .num 1, .sym "/", .num 2, .word "then", .word "x", .sym ":=", .num 1,
+        .word "else", .sym "(", .word "x", .sym ":=", .num 2, .sym "||", .word "z", .sym ":=", .num 4,
+        .sym ")", .word "fi", .sym "||", .word "y", .sym ":=", .num 3]).toOption.map fun prog =>
+      (prog.runDist 20 init).map fun (s, w) => (s 0, s 1, s 2, w)) =
+      some [(.int 1, .int 0, .int 3, 1 / 2), (.int 2, .int 4, .int 3, 1 / 2)] := by decide +kernel
+
+/-- Two processes may not assign one variable, also when one is a probabilistic `if`. -/
+theorem prob_same_variable :
+    parseToks [.word "if", .num 1, .sym "/", .num 2, .word "then", .word "x", .sym ":=", .num 1,
+        .word "fi", .sym "||", .word "x", .sym ":=", .num 3] matches .error _ := by decide +kernel
+
 /-- With a clock, the composition finishes when both processes have: the one that
 ticks twice decides the time. -/
 def parTimeSrc : String := "(tick. tick. a:= 1) || (tick. b:= 2)"
@@ -2068,6 +2088,13 @@ theorem three_run :
     [2, 1, 0].map (fun k => ((parseToksWith ["A"] (threeToks k)).toOption.bind fun prog =>
       prog.run 60 (initWith [(0, .list [.int 0, .int 0, .int 0])])).map fun s => s 0) =
       [some (.list [.int 1, .int 1, .int 1]), none, none] := by decide +kernel
+
+/-- The branch of a choice that clashes has no poststate, and the other one has its own. -/
+theorem choice_clash :
+    ((parseToksWith ["A"] [.sym "(", .word "A", .num 0, .sym ":=", .num 1, .word "or", .word "A",
+        .num 1, .sym ":=", .num 1, .sym ")", .sym "||", .word "A", .num 0, .sym ":=", .num 2]).toOption.map
+      fun prog => (prog.runAll 60 (initWith [(0, .list [.int 0, .int 0])])).map fun s => s 0) =
+      some [.list [.int 2, .int 1]] := by decide +kernel
 
 /-- What the clash was: the item that both processes assigned. -/
 theorem three_clash :
