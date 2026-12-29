@@ -1,0 +1,1524 @@
+{
+ "format": "minavo-lean-steps/1",
+ "title": "Fast exponentiation, step by step (Hehner, FMSD lecture 12)",
+ "lean_toolchain": "leanprover/lean4:v4.35.0-rc1",
+ "steps": [
+  {
+   "id": "s01",
+   "title": "The problem",
+   "narration": "The problem: given rational x and z, and natural y, make z prime equal x to the power y, fast, and without using exponentiation. Lean shows one open item. The specification has no refinement yet.",
+   "dur": 15,
+   "slides": [
+    1,
+    2
+   ],
+   "refinement": {
+    "lhs": "z' = x^y",
+    "rhs": "?"
+   },
+   "file": "Aptop/Examples/FastExp/Step01.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step01\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z := by sorry\n\nend Aptop.Examples.FastExp.Step01\n",
+   "holes": [
+    {
+     "id": "refineZ",
+     "line": 6,
+     "col": 33,
+     "kind": "sorry",
+     "spec": "z' = x^y",
+     "text": "⊢ Refinement Z"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "z' = x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": [
+     "refineZ"
+    ]
+   }
+  },
+  {
+   "id": "s02",
+   "title": "Start the accumulator at 1",
+   "narration": "We accumulate a product, so z starts at one. What remains is a more general problem, which we call P. Now Lean wants two things: a proof of this refinement, and a refinement of P.",
+   "dur": 15,
+   "slides": [
+    3,
+    4
+   ],
+   "refinement": {
+    "lhs": "z' = x^y",
+    "rhs": "z:= 1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step02.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step02\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := by sorry\n\ndef refineP : Refinement P := by sorry\n\nend Aptop.Examples.FastExp.Step02\n",
+   "holes": [
+    {
+     "id": "refineP",
+     "line": 10,
+     "col": 33,
+     "kind": "sorry",
+     "spec": "z' = z*x^y",
+     "text": "⊢ Refinement P"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineZ.proof",
+     "line": 8,
+     "col": 14,
+     "hyps": [],
+     "target": "Z ⇐ (assignZ fun x => 1) ;; P",
+     "text": "⊢ Z ⇐ (assignZ fun x => 1) ;; P"
+    }
+   ],
+   "remaining": [
+    "z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineZ.proof"
+    ],
+    "holes_closed": [
+     "refineZ"
+    ],
+    "holes_opened": [
+     "refineP"
+    ]
+   }
+  },
+  {
+   "id": "s03",
+   "title": "Proof: the substitution law",
+   "narration": "Here is the proof. The substitution law replaces z with one. You can see that one, right there in the hypothesis.",
+   "dur": 10,
+   "slides": [
+    5,
+    6
+   ],
+   "refinement": {
+    "lhs": "z' = x^y",
+    "rhs": "z:= 1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step03.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step03\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := by\n    intro s s' h\n    rw [assignZ_seq] at h\n    simp only [Z, P] at h ⊢\n    sorry\n\ndef refineP : Refinement P := by sorry\n\nend Aptop.Examples.FastExp.Step03\n",
+   "holes": [
+    {
+     "id": "refineP",
+     "line": 14,
+     "col": 33,
+     "kind": "sorry",
+     "spec": "z' = z*x^y",
+     "text": "⊢ Refinement P"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineZ.proof",
+     "line": 12,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : s'.z = 1 * s.x ^ s.y"
+     ],
+     "target": "s'.z = s.x ^ s.y",
+     "text": "s s' : ES\nh : s'.z = 1 * s.x ^ s.y\n⊢ s'.z = s.x ^ s.y"
+    }
+   ],
+   "remaining": [
+    "z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s04",
+   "title": "One is the identity for times",
+   "narration": "One is the identity for multiplication. That is why we start at one. The proof goal closes, and P remains.",
+   "dur": 9,
+   "slides": [
+    7,
+    8
+   ],
+   "refinement": {
+    "lhs": "z' = x^y",
+    "rhs": "z:= 1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step04.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step04\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := by\n    intro s s' h\n    rw [assignZ_seq] at h\n    simp only [Z, P] at h ⊢\n    rw [h, one_mul]\n\ndef refineP : Refinement P := by sorry\n\nend Aptop.Examples.FastExp.Step04\n",
+   "holes": [
+    {
+     "id": "refineP",
+     "line": 14,
+     "col": 33,
+     "kind": "sorry",
+     "spec": "z' = z*x^y",
+     "text": "⊢ Refinement P"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [
+     "refineZ.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s05",
+   "title": "Refine P: test for zero",
+   "narration": "To refine P, test whether y is zero. If it is, do nothing. If not, make a note that y is positive. That opens one proof goal for each case, and one new problem.",
+   "dur": 15,
+   "slides": [
+    9,
+    12
+   ],
+   "refinement": {
+    "lhs": "z' = z*x^y",
+    "rhs": "if y=0 then ok else y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step05.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step05\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := by\n    rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩)\n    · sorry -- zero\n    · beta_reduce at hy\n      sorry -- positive\n\ndef refinePosP : Refinement PosP := by sorry\n\nend Aptop.Examples.FastExp.Step05\n",
+   "holes": [
+    {
+     "id": "refinePosP",
+     "line": 18,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "y>0 => z' = z*x^y",
+     "text": "⊢ Refinement PosP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineP.proof.zero",
+     "case": "zero",
+     "line": 14,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : s.y = 0",
+      "h : ok s s'"
+     ],
+     "target": "P s s'",
+     "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\n⊢ P s s'"
+    },
+    {
+     "id": "refineP.proof.positive",
+     "case": "positive",
+     "line": 16,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : ¬s.y = 0",
+      "h : PosP s s'"
+     ],
+     "target": "P s s'",
+     "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
+    }
+   ],
+   "remaining": [
+    "y>0 => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineP.proof.zero",
+     "refineP.proof.positive"
+    ],
+    "holes_closed": [
+     "refineP"
+    ],
+    "holes_opened": [
+     "refinePosP"
+    ]
+   }
+  },
+  {
+   "id": "s06",
+   "title": "Proof of the zero case",
+   "narration": "In the first case, ok means z does not change. Use the context, y equals zero, and the goal says: z equals z times x to the zero.",
+   "dur": 13,
+   "slides": [
+    13,
+    16
+   ],
+   "refinement": {
+    "lhs": "z' = z*x^y",
+    "rhs": "if y=0 then ok else y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step06.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step06\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := by\n    rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩)\n    · have hz : s'.z = s.z := congrArg ES.z h\n      simp only [P]\n      rw [hz, hy]\n      sorry -- zero\n    · beta_reduce at hy\n      sorry -- positive\n\ndef refinePosP : Refinement PosP := by sorry\n\nend Aptop.Examples.FastExp.Step06\n",
+   "holes": [
+    {
+     "id": "refinePosP",
+     "line": 21,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "y>0 => z' = z*x^y",
+     "text": "⊢ Refinement PosP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineP.proof.zero",
+     "case": "zero",
+     "line": 17,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : s.y = 0",
+      "h : ok s s'",
+      "hz : s'.z = s.z"
+     ],
+     "target": "s.z = s.z * s.x ^ 0",
+     "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhz : s'.z = s.z\n⊢ s.z = s.z * s.x ^ 0"
+    },
+    {
+     "id": "refineP.proof.positive",
+     "case": "positive",
+     "line": 19,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : ¬s.y = 0",
+      "h : PosP s s'"
+     ],
+     "target": "P s s'",
+     "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
+    }
+   ],
+   "remaining": [
+    "y>0 => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s07",
+   "title": "Both cases close",
+   "narration": "That is true. Hehner calls the else part so direct that he will not write it. Lean needs one fact for it: a natural number that is not zero is positive.",
+   "dur": 14,
+   "slides": [
+    17,
+    18
+   ],
+   "refinement": {
+    "lhs": "z' = z*x^y",
+    "rhs": "if y=0 then ok else y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step07.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step07\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := by\n    rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩)\n    · have hz : s'.z = s.z := congrArg ES.z h\n      simp only [P]\n      rw [hz, hy]\n      rw [pow_zero, mul_one]\n    · beta_reduce at hy\n      exact h (Nat.pos_of_ne_zero hy)\n\ndef refinePosP : Refinement PosP := by sorry\n\nend Aptop.Examples.FastExp.Step07\n",
+   "holes": [
+    {
+     "id": "refinePosP",
+     "line": 21,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "y>0 => z' = z*x^y",
+     "text": "⊢ Refinement PosP"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "y>0 => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [
+     "refineP.proof.zero",
+     "refineP.proof.positive"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s08",
+   "title": "Multiply in one factor",
+   "narration": "When y is positive, multiply in one more factor of x, decrease y by one, and finish the job with P. P already has a refinement, so no new problem appears. Only the proof is open.",
+   "dur": 16,
+   "slides": [
+    19,
+    22
+   ],
+   "refinement": {
+    "lhs": "y>0 => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step08.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step08\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP : Refinement PosP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by sorry\n\nend Aptop.Examples.FastExp.Step08\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refinePosP.proof",
+     "line": 16,
+     "col": 14,
+     "hyps": [],
+     "target": "PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P",
+     "text": "⊢ PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refinePosP.proof"
+    ],
+    "holes_closed": [
+     "refinePosP"
+    ],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s09",
+   "title": "Proof: substitute twice",
+   "narration": "Portation moves y greater than zero into the hypotheses. Then the substitution law, twice. Now we have z, times x, times x to the y minus one.",
+   "dur": 12,
+   "slides": [
+    23,
+    25
+   ],
+   "refinement": {
+    "lhs": "y>0 => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step09.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step09\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP : Refinement PosP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h hy\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    sorry\n\nend Aptop.Examples.FastExp.Step09\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refinePosP.proof",
+     "line": 20,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
+      "hy : 0 < s.y"
+     ],
+     "target": "s'.z = s.z * s.x ^ s.y",
+     "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s10",
+   "title": "Correct, but slow",
+   "narration": "The law of exponents finishes it. That law needs y positive, because natural subtraction stops at zero. Nothing is open. We have a correct program, but it counts y down one at a time.",
+   "dur": 15,
+   "slides": [
+    26,
+    28
+   ],
+   "refinement": {
+    "lhs": "y>0 => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step10.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step10\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP : Refinement PosP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h hy\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_assoc, mul_pow_sub_one hy.ne']\n\nend Aptop.Examples.FastExp.Step10\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refinePosP.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s11",
+   "title": "Split into even and odd",
+   "narration": "When y is even we can cut it in half. So we replace the last refinement with a split into even and odd. The specification stays the same. Two proofs open, and two new problems.",
+   "dur": 15,
+   "slides": [
+    29,
+    29
+   ],
+   "refinement": {
+    "lhs": "y>0 => z' = z*x^y",
+    "rhs": "if even y then even y and y>0 => z' = z*x^y else odd y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step11.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step11\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := by\n    rintro s s' (⟨he, h⟩ | ⟨he, h⟩) hy\n    · sorry -- even\n    · beta_reduce at he\n      sorry -- odd\n\ndef refineEvenPosP : Refinement EvenPosP := by sorry\n\ndef refineOddP : Refinement OddP := by sorry\n\nend Aptop.Examples.FastExp.Step11\n",
+   "holes": [
+    {
+     "id": "refineEvenPosP",
+     "line": 22,
+     "col": 47,
+     "kind": "sorry",
+     "spec": "even y and y>0 => z' = z*x^y",
+     "text": "⊢ Refinement EvenPosP"
+    },
+    {
+     "id": "refineOddP",
+     "line": 24,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "odd y => z' = z*x^y",
+     "text": "⊢ Refinement OddP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refinePosP'.proof.even",
+     "case": "even",
+     "line": 18,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : Even s.y",
+      "h : EvenPosP s s'",
+      "hy : 0 < s.y"
+     ],
+     "target": "P s s'",
+     "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenPosP s s'\nhy : 0 < s.y\n⊢ P s s'"
+    },
+    {
+     "id": "refinePosP'.proof.odd",
+     "case": "odd",
+     "line": 20,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : ¬Even s.y",
+      "h : OddP s s'",
+      "hy : 0 < s.y"
+     ],
+     "target": "P s s'",
+     "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\nhy : 0 < s.y\n⊢ P s s'"
+    }
+   ],
+   "remaining": [
+    "even y and y>0 => z' = z*x^y",
+    "odd y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refinePosP'.proof.even",
+     "refinePosP'.proof.odd"
+    ],
+    "holes_closed": [],
+    "holes_opened": [
+     "refineEvenPosP",
+     "refineOddP"
+    ]
+   }
+  },
+  {
+   "id": "s12",
+   "title": "The split is correct",
+   "narration": "Both proofs are short. In the odd case, Lean must be told that not even means odd. The two new problems remain.",
+   "dur": 10,
+   "slides": [
+    29,
+    29
+   ],
+   "refinement": {
+    "lhs": "y>0 => z' = z*x^y",
+    "rhs": "if even y then even y and y>0 => z' = z*x^y else odd y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step12.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step12\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := by\n    rintro s s' (⟨he, h⟩ | ⟨he, h⟩) hy\n    · exact h ⟨he, hy⟩\n    · beta_reduce at he\n      exact h (Nat.not_even_iff_odd.mp he)\n\ndef refineEvenPosP : Refinement EvenPosP := by sorry\n\ndef refineOddP : Refinement OddP := by sorry\n\nend Aptop.Examples.FastExp.Step12\n",
+   "holes": [
+    {
+     "id": "refineEvenPosP",
+     "line": 22,
+     "col": 47,
+     "kind": "sorry",
+     "spec": "even y and y>0 => z' = z*x^y",
+     "text": "⊢ Refinement EvenPosP"
+    },
+    {
+     "id": "refineOddP",
+     "line": 24,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "odd y => z' = z*x^y",
+     "text": "⊢ Refinement OddP"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "even y and y>0 => z' = z*x^y",
+    "odd y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [
+     "refinePosP'.proof.even",
+     "refinePosP'.proof.odd"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s13",
+   "title": "Even: square x, halve y",
+   "narration": "First the even case. Multiply x by itself, divide y by two, and finish the job.",
+   "dur": 10,
+   "slides": [
+    30,
+    30
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step13.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step13\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; P\n  proof := by sorry\n\ndef refineOddP : Refinement OddP := by sorry\n\nend Aptop.Examples.FastExp.Step13\n",
+   "holes": [
+    {
+     "id": "refineOddP",
+     "line": 22,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "odd y => z' = z*x^y",
+     "text": "⊢ Refinement OddP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineEvenPosP.proof",
+     "line": 20,
+     "col": 14,
+     "hyps": [],
+     "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P",
+     "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P"
+    }
+   ],
+   "remaining": [
+    "odd y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineEvenPosP.proof"
+    ],
+    "holes_closed": [
+     "refineEvenPosP"
+    ],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s14",
+   "title": "Proof: substitute twice",
+   "narration": "Substitute twice, and z prime is z times x squared, to the power y over two. Notice the hypothesis that y is even. The next step depends on it.",
+   "dur": 13,
+   "slides": [
+    31,
+    33
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step14.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step14\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; P\n  proof := by\n    intro s s' h ⟨he, hy⟩\n    rw [assignX_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    sorry\n\ndef refineOddP : Refinement OddP := by sorry\n\nend Aptop.Examples.FastExp.Step14\n",
+   "holes": [
+    {
+     "id": "refineOddP",
+     "line": 26,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "odd y => z' = z*x^y",
+     "text": "⊢ Refinement OddP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineEvenPosP.proof",
+     "line": 24,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)",
+      "he : Even s.y",
+      "hy : 0 < s.y"
+     ],
+     "target": "s'.z = s.z * s.x ^ s.y",
+     "text": "s s' : ES\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\nhe : Even s.y\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+    }
+   ],
+   "remaining": [
+    "odd y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s15",
+   "title": "The even case closes",
+   "narration": "Because y is even, that simplifies to x to the y. The answer z did not change at all, but y became much smaller. The odd case is still a problem.",
+   "dur": 14,
+   "slides": [
+    34,
+    35
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step15.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step15\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; P\n  proof := by\n    intro s s' h ⟨he, hy⟩\n    rw [assignX_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_self_pow_div_two s.x he]\n\ndef refineOddP : Refinement OddP := by sorry\n\nend Aptop.Examples.FastExp.Step15\n",
+   "holes": [
+    {
+     "id": "refineOddP",
+     "line": 26,
+     "col": 39,
+     "kind": "sorry",
+     "spec": "odd y => z' = z*x^y",
+     "text": "⊢ Refinement OddP"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "odd y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [
+     "refineEvenPosP.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s16",
+   "title": "Odd: the same as before",
+   "narration": "For the odd case, do what we did before: multiply in one x, and subtract one from y.",
+   "dur": 9,
+   "slides": [
+    36,
+    37
+   ],
+   "refinement": {
+    "lhs": "odd y => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step16.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step16\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; P\n  proof := fun s s' h ⟨he, _⟩ => by\n    rw [assignX_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_self_pow_div_two s.x he]\n\ndef refineOddP : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    sorry\n\nend Aptop.Examples.FastExp.Step16\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refineOddP.proof",
+     "line": 31,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
+      "ho : Odd s.y"
+     ],
+     "target": "s'.z = s.z * s.x ^ s.y",
+     "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nho : Odd s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineOddP.proof"
+    ],
+    "holes_closed": [
+     "refineOddP"
+    ],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s17",
+   "title": "Correct again, and faster",
+   "narration": "It has the same proof, except that y is positive because it is odd. Nothing is open again. But we can still do better.",
+   "dur": 11,
+   "slides": [
+    37,
+    37
+   ],
+   "refinement": {
+    "lhs": "odd y => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step17.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step17\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; P\n  proof := fun s s' h ⟨he, _⟩ => by\n    rw [assignX_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_self_pow_div_two s.x he]\n\ndef refineOddP : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_assoc, mul_pow_sub_one ho.pos.ne']\n\nend Aptop.Examples.FastExp.Step17\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refineOddP.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s18",
+   "title": "Keep what we know: y is positive",
+   "narration": "Look at the even case. If y is even and positive, it is at least two, so half of it is at least one. Let us not throw that away. Now we call the positive case, and Lean asks for the proof that y over two is positive.",
+   "dur": 21,
+   "slides": [
+    38,
+    39
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step18.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step18\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := by\n    intro s s' h ⟨he, hy⟩\n    rw [assignX_seq, assignY_seq] at h\n    dsimp only at h\n    have hhalf : 0 < s.y / 2 := by\n      sorry -- half\n    replace h := h hhalf\n    simp only [P] at h ⊢\n    sorry -- product\n\ndef refineOddP : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_assoc, mul_pow_sub_one ho.pos.ne']\n\nend Aptop.Examples.FastExp.Step18\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refineEvenPosP'.proof.half",
+     "case": "half",
+     "line": 25,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'",
+      "he : Even s.y",
+      "hy : 0 < s.y"
+     ],
+     "target": "0 < s.y / 2",
+     "text": "s s' : ES\nh : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'\nhe : Even s.y\nhy : 0 < s.y\n⊢ 0 < s.y / 2"
+    },
+    {
+     "id": "refineEvenPosP'.proof.product",
+     "case": "product",
+     "line": 28,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : Even s.y",
+      "hy : 0 < s.y",
+      "hhalf : 0 < s.y / 2",
+      "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)"
+     ],
+     "target": "s'.z = s.z * s.x ^ s.y",
+     "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nhhalf : 0 < s.y / 2\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\n⊢ s'.z = s.z * s.x ^ s.y"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineEvenPosP'.proof.half",
+     "refineEvenPosP'.proof.product"
+    ],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s19",
+   "title": "Half of an even positive number",
+   "narration": "Write y as k plus k, and arithmetic does the rest. The problem that we call is already solved, so nothing new opens.",
+   "dur": 11,
+   "slides": [
+    39,
+    39
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step19.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step19\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := by\n    intro s s' h ⟨he, hy⟩\n    rw [assignX_seq, assignY_seq] at h\n    dsimp only at h\n    have hhalf : 0 < s.y / 2 := by\n      obtain ⟨k, hk⟩ := he\n      omega\n    replace h := h hhalf\n    simp only [P] at h ⊢\n    rw [h, mul_self_pow_div_two s.x he]\n\ndef refineOddP : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; P\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    simp only [P] at h ⊢\n    rw [h, mul_assoc, mul_pow_sub_one ho.pos.ne']\n\nend Aptop.Examples.FastExp.Step19\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refineEvenPosP'.proof.half",
+     "refineEvenPosP'.proof.product"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s20",
+   "title": "Keep what we know: y becomes even",
+   "narration": "Now the odd case. Subtract one from an odd number, and it is even. Let us keep that too. Lean asks for the proof, and it shows a new problem: the even case, where y can be zero.",
+   "dur": 17,
+   "slides": [
+    40,
+    40
+   ],
+   "refinement": {
+    "lhs": "odd y => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. even y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step20.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step20\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    dsimp only at h\n    have heven : Even (s.y - 1) := by\n      sorry -- parity\n    replace h := h heven\n    simp only [P] at h ⊢\n    sorry -- product\n\ndef refineEvenP : Refinement EvenP := by sorry\n\nend Aptop.Examples.FastExp.Step20\n",
+   "holes": [
+    {
+     "id": "refineEvenP",
+     "line": 34,
+     "col": 41,
+     "kind": "sorry",
+     "spec": "even y => z' = z*x^y",
+     "text": "⊢ Refinement EvenP"
+    }
+   ],
+   "goals": [
+    {
+     "id": "refineOddP'.proof.parity",
+     "case": "parity",
+     "line": 29,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "h : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'",
+      "ho : Odd s.y"
+     ],
+     "target": "Even (s.y - 1)",
+     "text": "s s' : ES\nh : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'\nho : Odd s.y\n⊢ Even (s.y - 1)"
+    },
+    {
+     "id": "refineOddP'.proof.product",
+     "case": "product",
+     "line": 32,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "ho : Odd s.y",
+      "heven : Even (s.y - 1)",
+      "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)"
+     ],
+     "target": "s'.z = s.z * s.x ^ s.y",
+     "text": "s s' : ES\nho : Odd s.y\nheven : Even (s.y - 1)\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\n⊢ s'.z = s.z * s.x ^ s.y"
+    }
+   ],
+   "remaining": [
+    "even y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineOddP'.proof.parity",
+     "refineOddP'.proof.product"
+    ],
+    "holes_closed": [],
+    "holes_opened": [
+     "refineEvenP"
+    ]
+   }
+  },
+  {
+   "id": "s21",
+   "title": "One problem not solved yet",
+   "narration": "The proofs close. Have we already solved the even case? No, not that one. Lean agrees: it is the one open item.",
+   "dur": 10,
+   "slides": [
+    41,
+    41
+   ],
+   "refinement": {
+    "lhs": "odd y => z' = z*x^y",
+    "rhs": "z:= z*x. y:= y-1. even y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step21.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step21\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := by\n    intro s s' h ho\n    rw [assignZ_seq, assignY_seq] at h\n    dsimp only at h\n    have heven : Even (s.y - 1) := by\n      exact Nat.Odd.sub_odd ho odd_one\n    replace h := h heven\n    simp only [P] at h ⊢\n    rw [h, mul_assoc, mul_pow_sub_one ho.pos.ne']\n\ndef refineEvenP : Refinement EvenP := by sorry\n\nend Aptop.Examples.FastExp.Step21\n",
+   "holes": [
+    {
+     "id": "refineEvenP",
+     "line": 34,
+     "col": 41,
+     "kind": "sorry",
+     "spec": "even y => z' = z*x^y",
+     "text": "⊢ Refinement EvenP"
+    }
+   ],
+   "goals": [],
+   "remaining": [
+    "even y => z' = z*x^y"
+   ],
+   "diff": {
+    "goals_closed": [
+     "refineOddP'.proof.parity",
+     "refineOddP'.proof.product"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s22",
+   "title": "Even: test for zero",
+   "narration": "To refine it, test for zero. If y is zero, that is ok. If it is not, y is even and positive, and we have solved that.",
+   "dur": 12,
+   "slides": [
+    42,
+    43
+   ],
+   "refinement": {
+    "lhs": "even y => z' = z*x^y",
+    "rhs": "if y=0 then ok else even y and y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step22.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step22\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := by\n    rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩) he\n    · sorry -- zero\n    · beta_reduce at hy\n      sorry -- positive\n\nend Aptop.Examples.FastExp.Step22\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refineEvenP.proof.zero",
+     "case": "zero",
+     "line": 30,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : s.y = 0",
+      "h : ok s s'",
+      "he : Even s.y"
+     ],
+     "target": "P s s'",
+     "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhe : Even s.y\n⊢ P s s'"
+    },
+    {
+     "id": "refineEvenP.proof.positive",
+     "case": "positive",
+     "line": 32,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "hy : ¬s.y = 0",
+      "h : EvenPosP s s'",
+      "he : Even s.y"
+     ],
+     "target": "P s s'",
+     "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : EvenPosP s s'\nhe : Even s.y\n⊢ P s s'"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineEvenP.proof.zero",
+     "refineEvenP.proof.positive"
+    ],
+    "holes_closed": [
+     "refineEvenP"
+    ],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s23",
+   "title": "Nothing open",
+   "narration": "Both cases close. The program is complete again, with one improvement left.",
+   "dur": 7,
+   "slides": [
+    43,
+    43
+   ],
+   "refinement": {
+    "lhs": "even y => z' = z*x^y",
+    "rhs": "if y=0 then ok else even y and y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step23.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step23\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP : Refinement P where\n  body := cond (fun s => s.y = 0) ok PosP\n  proof := simple₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := by\n    rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩) he\n    · rw [h, P, hy, pow_zero, mul_one]\n    · beta_reduce at hy\n      exact h ⟨he, Nat.pos_of_ne_zero hy⟩\n\nend Aptop.Examples.FastExp.Step23\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refineEvenP.proof.zero",
+     "refineEvenP.proof.positive"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s24",
+   "title": "A better first test",
+   "narration": "The first test, y equals zero, almost always fails. It is better to split into cases that are equally likely. So test for even instead. Both new parts are already solved.",
+   "dur": 14,
+   "slides": [
+    44,
+    45
+   ],
+   "refinement": {
+    "lhs": "z' = z*x^y",
+    "rhs": "if even y then even y => z' = z*x^y else odd y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step24.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step24\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP' : Refinement P where\n  body := cond (fun s => Even s.y) EvenP OddP\n  proof := by\n    rintro s s' (⟨he, h⟩ | ⟨he, h⟩)\n    · sorry -- even\n    · beta_reduce at he\n      sorry -- odd\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := fast₃\n\nend Aptop.Examples.FastExp.Step24\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refineP'.proof.even",
+     "case": "even",
+     "line": 14,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : Even s.y",
+      "h : EvenP s s'"
+     ],
+     "target": "P s s'",
+     "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenP s s'\n⊢ P s s'"
+    },
+    {
+     "id": "refineP'.proof.odd",
+     "case": "odd",
+     "line": 16,
+     "col": 6,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : ¬Even s.y",
+      "h : OddP s s'"
+     ],
+     "target": "P s s'",
+     "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\n⊢ P s s'"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineP'.proof.even",
+     "refineP'.proof.odd"
+    ],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s25",
+   "title": "The fast program",
+   "narration": "The two proofs close at once. This is Hehner's final program, and nothing is open.",
+   "dur": 8,
+   "slides": [
+    45,
+    45
+   ],
+   "refinement": {
+    "lhs": "z' = z*x^y",
+    "rhs": "if even y then even y => z' = z*x^y else odd y => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step25.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step25\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP' : Refinement P where\n  body := cond (fun s => Even s.y) EvenP OddP\n  proof := by\n    rintro s s' (⟨he, h⟩ | ⟨he, h⟩)\n    · exact h he\n    · beta_reduce at he\n      exact h (Nat.not_even_iff_odd.mp he)\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP\n  proof := fast₅\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := fast₃\n\nend Aptop.Examples.FastExp.Step25\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refineP'.proof.even",
+     "refineP'.proof.odd"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s26",
+   "title": "Loops turned inside out",
+   "narration": "As a flow chart, we put a test in a loop, added an inner loop, turned the loops inside out, and then jumped into the middle. Nobody would dare to do that by hand. With specifications, each change was one small proof. Here are all six refinements, checked together.",
+   "dur": 21,
+   "slides": [
+    46,
+    50
+   ],
+   "refinement": {
+    "lhs": "z' = x^y",
+    "rhs": "the whole program"
+   },
+   "file": "Aptop/Examples/FastExp/Step26.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step26\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\n/-- The whole program: every specification that is called is refined. -/\ntheorem correct :\n    (Z ⇐ assignZ (fun _ => 1) ;; P) ∧\n    (P ⇐ cond (fun s => Even s.y) EvenP OddP) ∧\n    (EvenP ⇐ cond (fun s => s.y = 0) ok EvenPosP) ∧\n    (OddP ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP) ∧\n    (EvenPosP ⇐ assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; PosP) ∧\n    (PosP ⇐ cond (fun s => Even s.y) EvenPosP OddP) :=\n  ⟨simple₁, fast₂, fast₃, fast₄, fast₅, fast₆⟩\n\nend Aptop.Examples.FastExp.Step26\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s27",
+   "title": "Add the time variable",
+   "narration": "Now the timing. Every loop must take time. One increase in the inner loop is enough, because the outer loop goes through it too. The body changed, so its proof opens again.",
+   "dur": 14,
+   "slides": [
+    51,
+    51
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. t:= t+1. y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step27.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step27\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP' : Refinement P where\n  body := cond (fun s => Even s.y) EvenP OddP\n  proof := fast₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP'' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosP\n  proof := by sorry\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := fast₃\n\nend Aptop.Examples.FastExp.Step27\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "refineEvenPosP''.proof",
+     "line": 20,
+     "col": 14,
+     "hyps": [],
+     "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP",
+     "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "refineEvenPosP''.proof"
+    ],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s28",
+   "title": "The result does not depend on time",
+   "narration": "The result does not mention time, so the old proof still works. It closes.",
+   "dur": 8,
+   "slides": [
+    51,
+    51
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => z' = z*x^y",
+    "rhs": "x:= x*x. y:= y/2. t:= t+1. y>0 => z' = z*x^y"
+   },
+   "file": "Aptop/Examples/FastExp/Step28.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step28\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ndef refineZ : Refinement Z where\n  body := assignZ (fun _ => 1) ;; P\n  proof := simple₁\n\ndef refineP' : Refinement P where\n  body := cond (fun s => Even s.y) EvenP OddP\n  proof := fast₂\n\ndef refinePosP' : Refinement PosP where\n  body := cond (fun s => Even s.y) EvenPosP OddP\n  proof := fast₆\n\ndef refineEvenPosP'' : Refinement EvenPosP where\n  body := assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosP\n  proof := by\n    intro s s' h\n    rw [assignX_seq, assignY_seq, tick_seq] at h\n    exact fast₅ s s' (by rw [assignX_seq, assignY_seq]; exact h)\n\ndef refineOddP' : Refinement OddP where\n  body := assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenP\n  proof := fast₄\n\ndef refineEvenP : Refinement EvenP where\n  body := cond (fun s => s.y = 0) ok EvenPosP\n  proof := fast₃\n\nend Aptop.Examples.FastExp.Step28\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "refineEvenPosP''.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s29",
+   "title": "Measure the time",
+   "narration": "How long does it take? Hehner ran it and printed a table. Lean computes the same table, and it matches the floor of the binary log for every y from one up to nine hundred ninety-nine. That is a test, not a proof. Zero is the special case.",
+   "dur": 21,
+   "slides": [
+    52,
+    55
+   ],
+   "refinement": {
+    "lhs": "time",
+    "rhs": "if y=0 then t' = t else t' = t + floor (log y)"
+   },
+   "file": "Aptop/Examples/FastExp/Step29.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step29\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\nmutual\n/-- Time to run `P` from exponent `y`: one tick per halving. -/\ndef tP (y : ℕ) : ℕ := if Even y then tEven y else tOdd y\ntermination_by (y, 3)\ndef tEven (y : ℕ) : ℕ := if h : y = 0 then 0 else tEvenPos y (by omega)\ntermination_by (y, 1)\ndef tOdd (y : ℕ) : ℕ := if h : y = 0 then 0 else tEven (y - 1)\ntermination_by (y, 1)\ndef tEvenPos (y : ℕ) (h : 0 < y) : ℕ := 1 + tPos (y / 2)\ntermination_by (y, 0)\ndef tPos (y : ℕ) : ℕ := if h : 0 < y ∧ Even y then tEvenPos y h.1 else tOdd y\ntermination_by (y, 2)\nend\n\n-- Hehner's table on slide 52, y = 0 .. 18.\n#guard (List.range 19).map tP =\n  [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4]\n\n-- It is the floor of the binary logarithm wherever y > 0.\n#guard (List.range 1000).all fun y => y = 0 || tP y = Nat.log 2 y\n\n/-- Slide 55, the exact time. Stated here, tested above, not proved. -/\ndef TExact : Spec ES := fun s s' =>\n  if s.y = 0 then s'.t = s.t else s'.t = s.t + (Nat.log 2 s.y : ℕ∞)\n\nend Aptop.Examples.FastExp.Step29\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s30",
+   "title": "Bound the time by log y",
+   "narration": "It is easier to prove a bound: the time is at most log y. We use the same six refinements, with the time specification T in place of P. That gives six proof goals. Hehner leaves these to the viewer.",
+   "dur": 17,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "T = if y=0 then t' = t else t' <= t + log y",
+    "rhs": "the same six refinements"
+   },
+   "file": "Aptop/Examples/FastExp/Step30.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step30\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ntheorem timeZ :\n    T ⇐ assignZ (fun _ => 1) ;; T := by sorry\n\ntheorem timeP :\n    T ⇐ cond (fun s => Even s.y) EvenT OddT := by sorry\n\ntheorem timeEven :\n    EvenT ⇐ cond (fun s => s.y = 0) ok EvenPosT := by sorry\n\ntheorem timeOdd :\n    OddT ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenT := by sorry\n\ntheorem timeEvenPos :\n    EvenPosT ⇐ assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosT := by sorry\n\ntheorem timePos :\n    PosT ⇐ cond (fun s => Even s.y) EvenPosT OddT := by sorry\n\nend Aptop.Examples.FastExp.Step30\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "timeZ.proof",
+     "line": 7,
+     "col": 40,
+     "hyps": [],
+     "target": "T ⇐ (assignZ fun x => 1) ;; T",
+     "text": "⊢ T ⇐ (assignZ fun x => 1) ;; T"
+    },
+    {
+     "id": "timeP.proof",
+     "line": 10,
+     "col": 50,
+     "hyps": [],
+     "target": "T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT",
+     "text": "⊢ T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT"
+    },
+    {
+     "id": "timeEven.proof",
+     "line": 13,
+     "col": 54,
+     "hyps": [],
+     "target": "EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT",
+     "text": "⊢ EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT"
+    },
+    {
+     "id": "timeOdd.proof",
+     "line": 16,
+     "col": 85,
+     "hyps": [],
+     "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
+     "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
+    },
+    {
+     "id": "timeEvenPos.proof",
+     "line": 19,
+     "col": 96,
+     "hyps": [],
+     "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
+     "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
+    },
+    {
+     "id": "timePos.proof",
+     "line": 22,
+     "col": 56,
+     "hyps": [],
+     "target": "PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT",
+     "text": "⊢ PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [
+     "timeZ.proof",
+     "timeP.proof",
+     "timeEven.proof",
+     "timeOdd.proof",
+     "timeEvenPos.proof",
+     "timePos.proof"
+    ],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s31",
+   "title": "Four are easy",
+   "narration": "Four of them close with the same case analysis as before. The two that change y are left.",
+   "dur": 9,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "T = if y=0 then t' = t else t' <= t + log y",
+    "rhs": "the same six refinements"
+   },
+   "file": "Aptop/Examples/FastExp/Step31.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step31\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ntheorem timeZ :\n    T ⇐ assignZ (fun _ => 1) ;; T := time₁\n\ntheorem timeP :\n    T ⇐ cond (fun s => Even s.y) EvenT OddT := time₂\n\ntheorem timeEven :\n    EvenT ⇐ cond (fun s => s.y = 0) ok EvenPosT := time₃\n\ntheorem timeOdd :\n    OddT ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenT := by sorry\n\ntheorem timeEvenPos :\n    EvenPosT ⇐ assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosT := by sorry\n\ntheorem timePos :\n    PosT ⇐ cond (fun s => Even s.y) EvenPosT OddT := time₆\n\nend Aptop.Examples.FastExp.Step31\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "timeOdd.proof",
+     "line": 16,
+     "col": 85,
+     "hyps": [],
+     "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
+     "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
+    },
+    {
+     "id": "timeEvenPos.proof",
+     "line": 19,
+     "col": 96,
+     "hyps": [],
+     "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
+     "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "timeZ.proof",
+     "timeP.proof",
+     "timeEven.proof",
+     "timePos.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s32",
+   "title": "What the timing depends on",
+   "narration": "In the odd case, the log of y minus one must be at most the log of y. In the even case, one tick plus the log of half of y must be at most the log of y. That is the whole reason that it is fast.",
+   "dur": 21,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => T",
+    "rhs": "x:= x*x. y:= y/2. t:= t+1. y>0 => T"
+   },
+   "file": "Aptop/Examples/FastExp/Step32.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step32\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ntheorem timeZ :\n    T ⇐ assignZ (fun _ => 1) ;; T := time₁\n\ntheorem timeP :\n    T ⇐ cond (fun s => Even s.y) EvenT OddT := time₂\n\ntheorem timeEven :\n    EvenT ⇐ cond (fun s => s.y = 0) ok EvenPosT := time₃\n\ntheorem timeOdd :\n    OddT ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenT := by\n  intro s s' h ho\n  rw [assignZ_seq, assignY_seq] at h\n  replace h := h (Nat.Odd.sub_odd ho odd_one)\n  simp only [T] at h ⊢\n  rw [ite_eq_right ho.pos.ne']\n  split_ifs at h with h1\n  · rw [h]; exact le_self_add\n  · sorry\n\ntheorem timeEvenPos :\n    EvenPosT ⇐ assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosT := by\n  intro s s' h ⟨he, hy⟩\n  rw [assignX_seq, assignY_seq, tick_seq] at h\n  have h2 : 2 ≤ s.y := by obtain ⟨k, hk⟩ := he; omega\n  have hhalf : 0 < s.y / 2 := by omega\n  replace h := h hhalf\n  simp only [T] at h ⊢\n  rw [ite_eq_right hhalf.ne'] at h\n  rw [ite_eq_right hy.ne']\n  sorry\n\ntheorem timePos :\n    PosT ⇐ cond (fun s => Even s.y) EvenPosT OddT := time₆\n\nend Aptop.Examples.FastExp.Step32\n",
+   "holes": [],
+   "goals": [
+    {
+     "id": "timeOdd.proof",
+     "line": 24,
+     "col": 4,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "ho : Odd s.y",
+      "h1 : ¬s.y - 1 = 0",
+      "h : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))"
+     ],
+     "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
+     "text": "case neg\ns s' : ES\nho : Odd s.y\nh1 : ¬s.y - 1 = 0\nh : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
+    },
+    {
+     "id": "timeEvenPos.proof",
+     "line": 36,
+     "col": 2,
+     "hyps": [
+      "s : ES",
+      "s' : ES",
+      "he : Even s.y",
+      "hy : 0 < s.y",
+      "h2 : 2 ≤ s.y",
+      "hhalf : 0 < s.y / 2",
+      "h : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))"
+     ],
+     "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
+     "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nh2 : 2 ≤ s.y\nhhalf : 0 < s.y / 2\nh : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
+    }
+   ],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s33",
+   "title": "The time bound is proved",
+   "narration": "The log never decreases, and halving y takes exactly one from its log. The time goals close.",
+   "dur": 11,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "even y and y>0 => T",
+    "rhs": "x:= x*x. y:= y/2. t:= t+1. y>0 => T"
+   },
+   "file": "Aptop/Examples/FastExp/Step33.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step33\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\ntheorem timeZ :\n    T ⇐ assignZ (fun _ => 1) ;; T := time₁\n\ntheorem timeP :\n    T ⇐ cond (fun s => Even s.y) EvenT OddT := time₂\n\ntheorem timeEven :\n    EvenT ⇐ cond (fun s => s.y = 0) ok EvenPosT := time₃\n\ntheorem timeOdd :\n    OddT ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenT := by\n  intro s s' h ho\n  rw [assignZ_seq, assignY_seq] at h\n  replace h := h (Nat.Odd.sub_odd ho odd_one)\n  simp only [T] at h ⊢\n  rw [ite_eq_right ho.pos.ne']\n  split_ifs at h with h1\n  · rw [h]; exact le_self_add\n  · exact h.trans (by gcongr; exact Nat.sub_le _ _)\n\ntheorem timeEvenPos :\n    EvenPosT ⇐ assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosT := by\n  intro s s' h ⟨he, hy⟩\n  rw [assignX_seq, assignY_seq, tick_seq] at h\n  have h2 : 2 ≤ s.y := by obtain ⟨k, hk⟩ := he; omega\n  have hhalf : 0 < s.y / 2 := by omega\n  replace h := h hhalf\n  simp only [T] at h ⊢\n  rw [ite_eq_right hhalf.ne'] at h\n  rw [ite_eq_right hy.ne']\n  have hlog : 1 + Nat.log 2 (s.y / 2) = Nat.log 2 s.y := by\n    rw [Nat.log_div_base]\n    have := Nat.log_pos one_lt_two h2\n    omega\n  rw [← hlog, Nat.cast_add, Nat.cast_one, ← add_assoc]\n  exact h\n\ntheorem timePos :\n    PosT ⇐ cond (fun s => Even s.y) EvenPosT OddT := time₆\n\nend Aptop.Examples.FastExp.Step33\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [
+     "timeOdd.proof",
+     "timeEvenPos.proof"
+    ],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s34",
+   "title": "Result and time together",
+   "narration": "The result and the time use the same refinements, so we can join them. This file has no gaps. The answer is x to the y, and the time is at most log y. Hehner did it on paper, and the machine agrees.",
+   "dur": 19,
+   "slides": [
+    56,
+    56
+   ],
+   "refinement": {
+    "lhs": "z' = x^y and T",
+    "rhs": "the whole program with t:= t+1"
+   },
+   "file": "Aptop/Examples/FastExp/Step34.lean",
+   "code": "import Aptop.Examples.FastExp.Setup\n\nnamespace Aptop.Examples.FastExp.Step34\nopen Aptop.ProgramTheory Spec Aptop.ProgramTheory.FastExp\n\n/-- Result and time together. -/\nabbrev PT : Spec ES := Spec.and P T\n/-- `y>0 ⇒ P ∧ T`. -/\nabbrev PosPT : Spec ES := guard (fun s => 0 < s.y) PT\n/-- `even y ⇒ P ∧ T`. -/\nabbrev EvenPT : Spec ES := guard (fun s => Even s.y) PT\n/-- `odd y ⇒ P ∧ T`. -/\nabbrev OddPT : Spec ES := guard (fun s => Odd s.y) PT\n/-- `even y ∧ y>0 ⇒ P ∧ T`. -/\nabbrev EvenPosPT : Spec ES := guard (fun s => Even s.y ∧ 0 < s.y) PT\n\ntheorem refineZ : Spec.and Z T ⇐ assignZ (fun _ => 1) ;; PT := by\n  intro s s' h\n  rw [assignZ_seq] at h\n  exact ⟨simple₁ s s' (by rw [assignZ_seq]; exact h.1), time₁ s s' (by rw [assignZ_seq]; exact h.2)⟩\n\ntheorem refineP : PT ⇐ cond (fun s => Even s.y) EvenPT OddPT := by\n  rintro s s' (⟨he, h⟩ | ⟨he, h⟩)\n  · exact h he\n  · exact h (Nat.not_even_iff_odd.mp he)\n\ntheorem refineEven : EvenPT ⇐ cond (fun s => s.y = 0) ok EvenPosPT := by\n  rintro s s' (⟨hy, h⟩ | ⟨hy, h⟩) he\n  · exact ⟨fast₃ s s' (.inl ⟨hy, h⟩) he, time₃ s s' (.inl ⟨hy, h⟩) he⟩\n  · exact h ⟨he, Nat.pos_of_ne_zero hy⟩\n\ntheorem refineOdd :\n    OddPT ⇐ assignZ (fun s => s.z * s.x) ;; assignY (fun s => s.y - 1) ;; EvenPT := by\n  intro s s' h ho\n  rw [assignZ_seq, assignY_seq] at h\n  exact ⟨fast₄ s s' (by rw [assignZ_seq, assignY_seq]; exact fun c => (h c).1) ho,\n    time₄ s s' (by rw [assignZ_seq, assignY_seq]; exact fun c => (h c).2) ho⟩\n\ntheorem refineEvenPos :\n    EvenPosPT ⇐\n      assignX (fun s => s.x * s.x) ;; assignY (fun s => s.y / 2) ;; tick ;; PosPT := by\n  intro s s' h he\n  rw [assignX_seq, assignY_seq, tick_seq] at h\n  exact ⟨fast₅ s s' (by rw [assignX_seq, assignY_seq]; exact fun c => (h c).1) he,\n    time₅ s s' (by rw [assignX_seq, assignY_seq, tick_seq]; exact fun c => (h c).2) he⟩\n\ntheorem refinePos : PosPT ⇐ cond (fun s => Even s.y) EvenPosPT OddPT := by\n  rintro s s' (⟨he, h⟩ | ⟨he, h⟩) hy\n  · exact h ⟨he, hy⟩\n  · exact h (Nat.not_even_iff_odd.mp he)\n\nend Aptop.Examples.FastExp.Step34\n",
+   "holes": [],
+   "goals": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  }
+ ]
+}
