@@ -28,17 +28,20 @@
      "kind": "to refine",
      "spec": "z′ = x^y",
      "text": "z′ = x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step01.refineZ",
-      "line": 6,
-      "col": 33,
-      "hyps": [],
-      "target": "Refinement Z",
-      "text": "⊢ Refinement Z"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step01.refineZ",
+       "line": 6,
+       "col": 33,
+       "hyps": [],
+       "target": "Refinement Z",
+       "text": "⊢ Refinement Z"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [],
    "remaining": [
     "z′ = x^y"
    ],
@@ -76,14 +79,16 @@
      "kind": "to refine",
      "spec": "z′ = z×x^y",
      "text": "z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step02.refineP",
-      "line": 10,
-      "col": 33,
-      "hyps": [],
-      "target": "Refinement P",
-      "text": "⊢ Refinement P"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step02.refineP",
+       "line": 10,
+       "col": 33,
+       "hyps": [],
+       "target": "Refinement P",
+       "text": "⊢ Refinement P"
+      }
+     ]
     }
    ],
    "goals": [
@@ -91,19 +96,27 @@
      "id": "refineZ.proof",
      "line": 2,
      "col": 0,
-     "hyps": [],
-     "target": "z′ = x^y\n⇐ z:= 1. z′ = z×x^y",
-     "text": "z′ = x^y\n⇐ z:= 1. z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step02.refineZ",
-      "line": 8,
-      "col": 14,
-      "hyps": [],
-      "target": "Z ⇐ (assignZ fun x => 1) ;; P",
-      "text": "⊢ Z ⇐ (assignZ fun x => 1) ;; P"
-     }
+     "statement": "Z ⟸ z:= 1. P",
+     "refinement": "Z ⇐ z:= 1. P",
+     "calculation": "Z refinement 1",
+     "lines": [
+      1,
+      6
+     ],
+     "text": "    Z ⟸ z:= 1. P",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step02.refineZ",
+       "line": 8,
+       "col": 14,
+       "hyps": [],
+       "target": "Z ⇐ (assignZ fun x => 1) ;; P",
+       "text": "⊢ Z ⇐ (assignZ fun x => 1) ;; P"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "z′ = z×x^y"
    ],
@@ -123,8 +136,8 @@
   {
    "id": "s03",
    "title": "Proof: the substitution law",
-   "narration": "Here is the proof. The substitution law replaces z with one. You can see that one, right there in the obligation.",
-   "dur": 10,
+   "narration": "Here is the proof, as a calculation. Ampheck, our proof tool, checks each line of it. The substitution law replaces z with one. You can see that one, right there in the last line.",
+   "dur": 13,
    "slides": [
     5,
     6
@@ -145,14 +158,16 @@
      "kind": "to refine",
      "spec": "z′ = z×x^y",
      "text": "z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step03.refineP",
-      "line": 14,
-      "col": 33,
-      "hyps": [],
-      "target": "Refinement P",
-      "text": "⊢ Refinement P"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step03.refineP",
+       "line": 14,
+       "col": 33,
+       "hyps": [],
+       "target": "Refinement P",
+       "text": "⊢ Refinement P"
+      }
+     ]
     }
    ],
    "goals": [
@@ -160,25 +175,31 @@
      "id": "refineZ.proof",
      "line": 2,
      "col": 0,
-     "hyps": [
-      "z′ = 1×x^y"
+     "statement": "Z ⟸ z:= 1. P",
+     "refinement": "Z ⇐ z:= 1. P",
+     "calculation": "Z refinement 1",
+     "lines": [
+      3,
+      6
      ],
-     "target": "z′ = x^y",
-     "text": "  z′ = 1×x^y\n⇒ z′ = x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step03.refineZ",
-      "line": 12,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : s'.z = 1 * s.x ^ s.y"
-      ],
-      "target": "s'.z = s.x ^ s.y",
-      "text": "s s' : ES\nh : s'.z = 1 * s.x ^ s.y\n⊢ s'.z = s.x ^ s.y"
-     }
+     "text": "    Z ⟸ z:= 1. P                                    definition of P\n=   Z ⟸ z:= 1. z′ = z×x^y                           substitution law\n=   Z ⇐ z′ = 1×x^y",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step03.refineZ",
+       "line": 12,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : s'.z = 1 * s.x ^ s.y"
+       ],
+       "target": "s'.z = s.x ^ s.y",
+       "text": "s s' : ES\nh : s'.z = 1 * s.x ^ s.y\n⊢ s'.z = s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "z′ = z×x^y"
    ],
@@ -214,17 +235,28 @@
      "kind": "to refine",
      "spec": "z′ = z×x^y",
      "text": "z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step04.refineP",
-      "line": 14,
-      "col": 33,
-      "hyps": [],
-      "target": "Refinement P",
-      "text": "⊢ Refinement P"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step04.refineP",
+       "line": 14,
+       "col": 33,
+       "hyps": [],
+       "target": "Refinement P",
+       "text": "⊢ Refinement P"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "Z refinement 1",
+     "statement": "Z ⟸ z:= 1. P",
+     "text": "    Z ⟸ z:= 1. P                                    definition of P\n=   Z ⟸ z:= 1. z′ = z×x^y                           substitution law\n=   Z ⇐ z′ = 1×x^y                                  arithmetic\n=   Z ⇐ z′ = x^y                                    definition of Z\n=   Z ⇐ Z                                           reflexive\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    }
+   ],
    "remaining": [
     "z′ = z×x^y"
    ],
@@ -262,14 +294,16 @@
      "kind": "to refine",
      "spec": "y>0 ⇒ z′ = z×x^y",
      "text": "y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step05.refinePosP",
-      "line": 18,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement PosP",
-      "text": "⊢ Refinement PosP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step05.refinePosP",
+       "line": 18,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement PosP",
+       "text": "⊢ Refinement PosP"
+      }
+     ]
     }
    ],
    "goals": [
@@ -278,52 +312,61 @@
      "line": 5,
      "col": 0,
      "case": "zero",
-     "hyps": [
-      "y=0",
-      "ok"
+     "statement": "P ⇐ y = 0 ∧ ok",
+     "refinement": "P ⇐ if y=0 then ok else PosP fi",
+     "calculation": "P zero",
+     "lines": [
+      1,
+      7
      ],
-     "target": "z′ = z×x^y",
-     "text": "  y=0\n∧ ok\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step05.refineP",
-      "line": 14,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : s.y = 0",
-       "h : ok s s'"
-      ],
-      "target": "P s s'",
-      "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\n⊢ P s s'"
-     }
+     "text": "    P ⇐ y = 0 ∧ ok",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step05.refineP",
+       "line": 14,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : s.y = 0",
+        "h : ok s s'"
+       ],
+       "target": "P s s'",
+       "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\n⊢ P s s'"
+      }
+     ]
     },
     {
      "id": "refineP.proof.positive",
      "line": 5,
      "col": 0,
      "case": "positive",
-     "hyps": [
-      "y⧧0",
-      "y>0 ⇒ z′ = z×x^y"
+     "statement": "P ⇐ ¬y = 0 ∧ PosP",
+     "refinement": "P ⇐ if y=0 then ok else PosP fi",
+     "calculation": "P positive",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  y⧧0\n∧ (y>0 ⇒ z′ = z×x^y)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step05.refineP",
-      "line": 16,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : ¬s.y = 0",
-       "h : PosP s s'"
-      ],
-      "target": "P s s'",
-      "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
-     }
+     "text": "    P ⇐ ¬y = 0 ∧ PosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step05.refineP",
+       "line": 16,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : ¬s.y = 0",
+        "h : PosP s s'"
+       ],
+       "target": "P s s'",
+       "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "y>0 ⇒ z′ = z×x^y"
    ],
@@ -366,14 +409,16 @@
      "kind": "to refine",
      "spec": "y>0 ⇒ z′ = z×x^y",
      "text": "y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step06.refinePosP",
-      "line": 21,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement PosP",
-      "text": "⊢ Refinement PosP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step06.refinePosP",
+       "line": 21,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement PosP",
+       "text": "⊢ Refinement PosP"
+      }
+     ]
     }
    ],
    "goals": [
@@ -382,54 +427,62 @@
      "line": 5,
      "col": 0,
      "case": "zero",
-     "hyps": [
-      "y=0",
-      "ok",
-      "z′ = z"
+     "statement": "P ⇐ y = 0 ∧ ok",
+     "refinement": "P ⇐ if y=0 then ok else PosP fi",
+     "calculation": "P zero",
+     "lines": [
+      4,
+      7
      ],
-     "target": "z = z×x^0",
-     "text": "  y=0\n∧ ok\n∧ z′ = z\n⇒ z = z×x^0",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step06.refineP",
-      "line": 17,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : s.y = 0",
-       "h : ok s s'",
-       "hz : s'.z = s.z"
-      ],
-      "target": "s.z = s.z * s.x ^ 0",
-      "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhz : s'.z = s.z\n⊢ s.z = s.z * s.x ^ 0"
-     }
+     "text": "    P ⇐ y = 0 ∧ ok                                                      definition of P, ok\n=   z′ = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)            context\n=   z = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             context\n=   z = z×x^0 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step06.refineP",
+       "line": 17,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : s.y = 0",
+        "h : ok s s'",
+        "hz : s'.z = s.z"
+       ],
+       "target": "s.z = s.z * s.x ^ 0",
+       "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhz : s'.z = s.z\n⊢ s.z = s.z * s.x ^ 0"
+      }
+     ]
     },
     {
      "id": "refineP.proof.positive",
      "line": 5,
      "col": 0,
      "case": "positive",
-     "hyps": [
-      "y⧧0",
-      "y>0 ⇒ z′ = z×x^y"
+     "statement": "P ⇐ ¬y = 0 ∧ PosP",
+     "refinement": "P ⇐ if y=0 then ok else PosP fi",
+     "calculation": "P positive",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  y⧧0\n∧ (y>0 ⇒ z′ = z×x^y)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step06.refineP",
-      "line": 19,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : ¬s.y = 0",
-       "h : PosP s s'"
-      ],
-      "target": "P s s'",
-      "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
-     }
+     "text": "    P ⇐ ¬y = 0 ∧ PosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step06.refineP",
+       "line": 19,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : ¬s.y = 0",
+        "h : PosP s s'"
+       ],
+       "target": "P s s'",
+       "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : PosP s s'\n⊢ P s s'"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "y>0 ⇒ z′ = z×x^y"
    ],
@@ -465,17 +518,42 @@
      "kind": "to refine",
      "spec": "y>0 ⇒ z′ = z×x^y",
      "text": "y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step07.refinePosP",
-      "line": 21,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement PosP",
-      "text": "⊢ Refinement PosP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step07.refinePosP",
+       "line": 21,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement PosP",
+       "text": "⊢ Refinement PosP"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "P zero",
+     "statement": "P ⇐ y = 0 ∧ ok",
+     "text": "    P ⇐ y = 0 ∧ ok                                                      definition of P, ok\n=   z′ = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)            context\n=   z = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             context\n=   z = z×x^0 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             power zero\n=   z = z×1 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)               arithmetic\n=   ⊤ ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)                     base\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "6 steps, 6 checked by law"
+    },
+    {
+     "calculation": "P positive",
+     "statement": "P ⇐ ¬y = 0 ∧ PosP",
+     "text": "    P ⇐ ¬y = 0 ∧ PosP                               positive\n=   P ⇐ y > 0 ∧ PosP                                definition of PosP\n=   P ⇐ y > 0 ∧ (y > 0 ⇒ z′ = z×x^y)                discharge\n=   P ⇐ y > 0 ∧ z′ = z×x^y                          definition of P\n=   P ⇐ y > 0 ∧ P                                   specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "P 1",
+     "statement": "P ⇐ if y = 0 then ok else PosP fi",
+     "text": "    P ⇐ if y = 0 then ok else PosP fi               refinement by cases\n=   (P ⇐ y = 0 ∧ ok) ∧ (P ⇐ ¬y = 0 ∧ PosP)          P zero\n=   ⊤ ∧ (P ⇐ ¬y = 0 ∧ PosP)                         P positive\n=   ⊤ ∧ ⊤                                           identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [
     "y>0 ⇒ z′ = z×x^y"
    ],
@@ -512,19 +590,27 @@
      "id": "refinePosP.proof",
      "line": 8,
      "col": 0,
-     "hyps": [],
-     "target": "y>0 ⇒ z′ = z×x^y\n⇐ z:= z×x. y:= y-1. z′ = z×x^y",
-     "text": "y>0 ⇒ z′ = z×x^y\n⇐ z:= z×x. y:= y-1. z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step08.refinePosP",
-      "line": 16,
-      "col": 14,
-      "hyps": [],
-      "target": "PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P",
-      "text": "⊢ PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P"
-     }
+     "statement": "PosP ⟸ z:= z×x. y:= y–1. P",
+     "refinement": "PosP ⇐ z:= z×x. y:= y-1. P",
+     "calculation": "PosP 1",
+     "lines": [
+      1,
+      8
+     ],
+     "text": "    PosP ⟸ z:= z×x. y:= y–1. P",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step08.refinePosP",
+       "line": 16,
+       "col": 14,
+       "hyps": [],
+       "target": "PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P",
+       "text": "⊢ PosP ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; P"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -540,8 +626,8 @@
   {
    "id": "s09",
    "title": "Proof: substitute twice",
-   "narration": "Portation moves y greater than zero to the left of the implication. Then the substitution law, twice. Now we have z, times x, times x to the y minus one.",
-   "dur": 12,
+   "narration": "The substitution law, twice. Now we have z, times x, times x to the y minus one. There is also a note: y minus one must be a natural number. Then portation moves y greater than zero to the side where we can use it.",
+   "dur": 15,
    "slides": [
     23,
     25
@@ -560,27 +646,32 @@
      "id": "refinePosP.proof",
      "line": 8,
      "col": 0,
-     "hyps": [
-      "z′ = z×x×x^(y-1)",
-      "y>0"
+     "statement": "PosP ⟸ z:= z×x. y:= y–1. P",
+     "refinement": "PosP ⇐ z:= z×x. y:= y-1. P",
+     "calculation": "PosP 1",
+     "lines": [
+      6,
+      8
      ],
-     "target": "z′ = z×x^y",
-     "text": "  z′ = z×x×x^(y-1)\n∧ y>0\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step09.refinePosP",
-      "line": 20,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
-       "hy : 0 < s.y"
-      ],
-      "target": "s'.z = s.z * s.x ^ s.y",
-      "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
-     }
+     "text": "    PosP ⟸ z:= z×x. y:= y–1. P                                          definition of P\n=   PosP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law\n=   PosP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law\n=   PosP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of PosP\n=   (y > 0 ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation\n=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step09.refinePosP",
+       "line": 20,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
+        "hy : 0 < s.y"
+       ],
+       "target": "s'.z = s.z * s.x ^ s.y",
+       "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -608,6 +699,15 @@
    "run": "$ interp --x=2 --y=10 s10.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s10.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s10.aptop\nx = 1.500000, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s10.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "PosP 1",
+     "statement": "PosP ⟸ z:= z×x. y:= y–1. P",
+     "text": "    PosP ⟸ z:= z×x. y:= y–1. P                                          definition of P\n=   PosP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law\n=   PosP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law\n=   PosP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of PosP\n=   (y > 0 ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation\n=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  power\n=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                        specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "7 steps, 7 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -643,14 +743,16 @@
      "kind": "to refine",
      "spec": "even y ∧ y>0 ⇒ z′ = z×x^y",
      "text": "even y ∧ y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step11.refineEvenPosP",
-      "line": 22,
-      "col": 47,
-      "hyps": [],
-      "target": "Refinement EvenPosP",
-      "text": "⊢ Refinement EvenPosP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step11.refineEvenPosP",
+       "line": 22,
+       "col": 47,
+       "hyps": [],
+       "target": "Refinement EvenPosP",
+       "text": "⊢ Refinement EvenPosP"
+      }
+     ]
     },
     {
      "id": "refineOddP",
@@ -659,14 +761,16 @@
      "kind": "to refine",
      "spec": "odd y ⇒ z′ = z×x^y",
      "text": "odd y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step11.refineOddP",
-      "line": 24,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement OddP",
-      "text": "⊢ Refinement OddP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step11.refineOddP",
+       "line": 24,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement OddP",
+       "text": "⊢ Refinement OddP"
+      }
+     ]
     }
    ],
    "goals": [
@@ -675,56 +779,63 @@
      "line": 8,
      "col": 0,
      "case": "even",
-     "hyps": [
-      "even y",
-      "even y ∧ y>0 ⇒ z′ = z×x^y",
-      "y>0"
+     "statement": "PosP ⇐ even y ∧ EvenPosP",
+     "refinement": "PosP ⇐ if even y then EvenPosP else OddP fi",
+     "calculation": "PosP even",
+     "lines": [
+      1,
+      5
      ],
-     "target": "z′ = z×x^y",
-     "text": "  even y\n∧ (even y ∧ y>0 ⇒ z′ = z×x^y)\n∧ y>0\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step11.refinePosP'",
-      "line": 18,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : Even s.y",
-       "h : EvenPosP s s'",
-       "hy : 0 < s.y"
-      ],
-      "target": "P s s'",
-      "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenPosP s s'\nhy : 0 < s.y\n⊢ P s s'"
-     }
+     "text": "    PosP ⇐ even y ∧ EvenPosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step11.refinePosP'",
+       "line": 18,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : Even s.y",
+        "h : EvenPosP s s'",
+        "hy : 0 < s.y"
+       ],
+       "target": "P s s'",
+       "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenPosP s s'\nhy : 0 < s.y\n⊢ P s s'"
+      }
+     ]
     },
     {
      "id": "refinePosP'.proof.odd",
      "line": 8,
      "col": 0,
      "case": "odd",
-     "hyps": [
-      "¬even y",
-      "odd y ⇒ z′ = z×x^y",
-      "y>0"
+     "statement": "PosP ⇐ ¬even y ∧ OddP",
+     "refinement": "PosP ⇐ if even y then EvenPosP else OddP fi",
+     "calculation": "PosP odd",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  ¬even y\n∧ (odd y ⇒ z′ = z×x^y)\n∧ y>0\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step11.refinePosP'",
-      "line": 20,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : ¬Even s.y",
-       "h : OddP s s'",
-       "hy : 0 < s.y"
-      ],
-      "target": "P s s'",
-      "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\nhy : 0 < s.y\n⊢ P s s'"
-     }
+     "text": "    PosP ⇐ ¬even y ∧ OddP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step11.refinePosP'",
+       "line": 20,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : ¬Even s.y",
+        "h : OddP s s'",
+        "hy : 0 < s.y"
+       ],
+       "target": "P s s'",
+       "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\nhy : 0 < s.y\n⊢ P s s'"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "even y ∧ y>0 ⇒ z′ = z×x^y",
     "odd y ⇒ z′ = z×x^y"
@@ -767,14 +878,16 @@
      "kind": "to refine",
      "spec": "even y ∧ y>0 ⇒ z′ = z×x^y",
      "text": "even y ∧ y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step12.refineEvenPosP",
-      "line": 22,
-      "col": 47,
-      "hyps": [],
-      "target": "Refinement EvenPosP",
-      "text": "⊢ Refinement EvenPosP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step12.refineEvenPosP",
+       "line": 22,
+       "col": 47,
+       "hyps": [],
+       "target": "Refinement EvenPosP",
+       "text": "⊢ Refinement EvenPosP"
+      }
+     ]
     },
     {
      "id": "refineOddP",
@@ -783,17 +896,42 @@
      "kind": "to refine",
      "spec": "odd y ⇒ z′ = z×x^y",
      "text": "odd y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step12.refineOddP",
-      "line": 24,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement OddP",
-      "text": "⊢ Refinement OddP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step12.refineOddP",
+       "line": 24,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement OddP",
+       "text": "⊢ Refinement OddP"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "PosP even",
+     "statement": "PosP ⇐ even y ∧ EvenPosP",
+     "text": "    PosP ⇐ even y ∧ EvenPosP                                            definition of PosP, definition of EvenPosP\n=   (y > 0 ⇒ z′ = z×x^y) ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation\n=   z′ = z×x^y ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ y > 0         discharge\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "PosP odd",
+     "statement": "PosP ⇐ ¬even y ∧ OddP",
+     "text": "    PosP ⇐ ¬even y ∧ OddP                                               not even\n=   PosP ⇐ odd y ∧ OddP                                                 definition of PosP, definition of OddP\n=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                 discharge\n=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ z′ = z×x^y                           portation\n=   z′ = z×x^y ⇐ y > 0 ∧ (odd y ∧ z′ = z×x^y)                           specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "PosP refinement 1",
+     "statement": "PosP ⇐ if even y then EvenPosP else OddP fi",
+     "text": "    PosP ⇐ if even y then EvenPosP else OddP fi                         refinement by cases\n=   (PosP ⇐ even y ∧ EvenPosP) ∧ (PosP ⇐ ¬even y ∧ OddP)                PosP even\n=   ⊤ ∧ (PosP ⇐ ¬even y ∧ OddP)                                         PosP odd\n=   ⊤ ∧ ⊤                                                               identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [
     "even y ∧ y>0 ⇒ z′ = z×x^y",
     "odd y ⇒ z′ = z×x^y"
@@ -833,14 +971,16 @@
      "kind": "to refine",
      "spec": "odd y ⇒ z′ = z×x^y",
      "text": "odd y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step13.refineOddP",
-      "line": 22,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement OddP",
-      "text": "⊢ Refinement OddP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step13.refineOddP",
+       "line": 22,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement OddP",
+       "text": "⊢ Refinement OddP"
+      }
+     ]
     }
    ],
    "goals": [
@@ -848,19 +988,27 @@
      "id": "refineEvenPosP.proof",
      "line": 11,
      "col": 0,
-     "hyps": [],
-     "target": "even y ∧ y>0 ⇒ z′ = z×x^y\n⇐ x:= x×x. y:= y/2. z′ = z×x^y",
-     "text": "even y ∧ y>0 ⇒ z′ = z×x^y\n⇐ x:= x×x. y:= y/2. z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step13.refineEvenPosP",
-      "line": 20,
-      "col": 14,
-      "hyps": [],
-      "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P",
-      "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P"
-     }
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. P",
+     "refinement": "EvenPosP ⇐ x:= x×x. y:= y div 2. P",
+     "calculation": "EvenPosP 1",
+     "lines": [
+      1,
+      8
+     ],
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. P",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step13.refineEvenPosP",
+       "line": 20,
+       "col": 14,
+       "hyps": [],
+       "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P",
+       "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; P"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "odd y ⇒ z′ = z×x^y"
    ],
@@ -878,7 +1026,7 @@
   {
    "id": "s14",
    "title": "Proof: substitute twice",
-   "narration": "Substitute twice, and z prime is z times x squared, to the power y over two. Notice the fact that y is even. The next step depends on it.",
+   "narration": "Substitute twice, and z prime is z times x squared, to the power y over two. Then portation gives us the fact that y is even. The next step depends on it.",
    "dur": 13,
    "slides": [
     31,
@@ -900,14 +1048,16 @@
      "kind": "to refine",
      "spec": "odd y ⇒ z′ = z×x^y",
      "text": "odd y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step14.refineOddP",
-      "line": 26,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement OddP",
-      "text": "⊢ Refinement OddP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step14.refineOddP",
+       "line": 26,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement OddP",
+       "text": "⊢ Refinement OddP"
+      }
+     ]
     }
    ],
    "goals": [
@@ -915,29 +1065,33 @@
      "id": "refineEvenPosP.proof",
      "line": 11,
      "col": 0,
-     "hyps": [
-      "z′ = z×(x×x)^(y/2)",
-      "even y",
-      "y>0"
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. P",
+     "refinement": "EvenPosP ⇐ x:= x×x. y:= y div 2. P",
+     "calculation": "EvenPosP 1",
+     "lines": [
+      6,
+      8
      ],
-     "target": "z′ = z×x^y",
-     "text": "  z′ = z×(x×x)^(y/2)\n∧ even y\n∧ y>0\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step14.refineEvenPosP",
-      "line": 24,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)",
-       "he : Even s.y",
-       "hy : 0 < s.y"
-      ],
-      "target": "s'.z = s.z * s.x ^ s.y",
-      "text": "s s' : ES\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\nhe : Even s.y\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
-     }
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. P                                  definition of P\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. z′ = z×x^y                         substitution law\n=   EvenPosP ⟸ x:= x×x. z′ = z×x^(y div 2)                              substitution law\n=   EvenPosP ⇐ z′ = z×(x×x)^(y div 2)                                   definition of EvenPosP\n=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ z′ = z×(x×x)^(y div 2)              portation\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step14.refineEvenPosP",
+       "line": 24,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)",
+        "he : Even s.y",
+        "hy : 0 < s.y"
+       ],
+       "target": "s'.z = s.z * s.x ^ s.y",
+       "text": "s s' : ES\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\nhe : Even s.y\nhy : 0 < s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "odd y ⇒ z′ = z×x^y"
    ],
@@ -973,17 +1127,28 @@
      "kind": "to refine",
      "spec": "odd y ⇒ z′ = z×x^y",
      "text": "odd y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step15.refineOddP",
-      "line": 26,
-      "col": 39,
-      "hyps": [],
-      "target": "Refinement OddP",
-      "text": "⊢ Refinement OddP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step15.refineOddP",
+       "line": 26,
+       "col": 39,
+       "hyps": [],
+       "target": "Refinement OddP",
+       "text": "⊢ Refinement OddP"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "EvenPosP 1",
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. P",
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. P                                  definition of P\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. z′ = z×x^y                         substitution law\n=   EvenPosP ⟸ x:= x×x. z′ = z×x^(y div 2)                              substitution law\n=   EvenPosP ⇐ z′ = z×(x×x)^(y div 2)                                   definition of EvenPosP\n=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ z′ = z×(x×x)^(y div 2)              portation\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "7 steps, 7 checked by law"
+    }
+   ],
    "remaining": [
     "odd y ⇒ z′ = z×x^y"
    ],
@@ -1019,27 +1184,32 @@
      "id": "refineOddP.proof",
      "line": 14,
      "col": 0,
-     "hyps": [
-      "z′ = z×x×x^(y-1)",
-      "odd y"
+     "statement": "OddP ⟸ z:= z×x. y:= y–1. P",
+     "refinement": "OddP ⇐ z:= z×x. y:= y-1. P",
+     "calculation": "OddP 1",
+     "lines": [
+      1,
+      9
      ],
-     "target": "z′ = z×x^y",
-     "text": "  z′ = z×x×x^(y-1)\n∧ odd y\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step16.refineOddP",
-      "line": 31,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
-       "ho : Odd s.y"
-      ],
-      "target": "s'.z = s.z * s.x ^ s.y",
-      "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nho : Odd s.y\n⊢ s'.z = s.z * s.x ^ s.y"
-     }
+     "text": "    OddP ⟸ z:= z×x. y:= y–1. P",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step16.refineOddP",
+       "line": 31,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)",
+        "ho : Odd s.y"
+       ],
+       "target": "s'.z = s.z * s.x ^ s.y",
+       "text": "s s' : ES\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\nho : Odd s.y\n⊢ s'.z = s.z * s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1071,6 +1241,15 @@
    "run": "$ interp --x=2 --y=10 s17.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s17.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s17.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s17.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "OddP 1",
+     "statement": "OddP ⟸ z:= z×x. y:= y–1. P",
+     "text": "    OddP ⟸ z:= z×x. y:= y–1. P                                          definition of P\n=   OddP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law\n=   OddP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law\n=   OddP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of OddP\n=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation\n=   z′ = z×x^y ⇐ odd y ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  odd positive\n=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))          power\n=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "8 steps, 8 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -1101,68 +1280,56 @@
    "holes": [],
    "goals": [
     {
-     "id": "refineEvenPosP'.proof.half",
+     "id": "refineEvenPosP'.proof",
      "line": 11,
      "col": 0,
-     "case": "half",
-     "hyps": [
-      "y/2>0 ⇒ z′ = z×(x×x)^(y/2)",
-      "even y",
-      "y>0"
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. PosP",
+     "refinement": "EvenPosP ⇐ x:= x×x. y:= y div 2. PosP",
+     "calculation": "EvenPosP 2",
+     "lines": [
+      1,
+      10
      ],
-     "target": "y/2>0",
-     "text": "  (y/2>0 ⇒ z′ = z×(x×x)^(y/2))\n∧ even y\n∧ y>0\n⇒ y/2>0",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step18.refineEvenPosP'",
-      "line": 25,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'",
-       "he : Even s.y",
-       "hy : 0 < s.y"
-      ],
-      "target": "0 < s.y / 2",
-      "text": "s s' : ES\nh : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'\nhe : Even s.y\nhy : 0 < s.y\n⊢ 0 < s.y / 2"
-     }
-    },
-    {
-     "id": "refineEvenPosP'.proof.product",
-     "line": 11,
-     "col": 0,
-     "case": "product",
-     "hyps": [
-      "even y",
-      "y>0",
-      "y/2>0",
-      "z′ = z×(x×x)^(y/2)"
-     ],
-     "target": "z′ = z×x^y",
-     "text": "  even y\n∧ y>0\n∧ y/2>0\n∧ z′ = z×(x×x)^(y/2)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step18.refineEvenPosP'",
-      "line": 28,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : Even s.y",
-       "hy : 0 < s.y",
-       "hhalf : 0 < s.y / 2",
-       "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)"
-      ],
-      "target": "s'.z = s.z * s.x ^ s.y",
-      "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nhhalf : 0 < s.y / 2\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\n⊢ s'.z = s.z * s.x ^ s.y"
-     }
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. PosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step18.refineEvenPosP'",
+       "line": 25,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'",
+        "he : Even s.y",
+        "hy : 0 < s.y"
+       ],
+       "target": "0 < s.y / 2",
+       "text": "s s' : ES\nh : PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'\nhe : Even s.y\nhy : 0 < s.y\n⊢ 0 < s.y / 2"
+      },
+      {
+       "decl": "Aptop.Examples.FastExp.Step18.refineEvenPosP'",
+       "line": 28,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : Even s.y",
+        "hy : 0 < s.y",
+        "hhalf : 0 < s.y / 2",
+        "h : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)"
+       ],
+       "target": "s'.z = s.z * s.x ^ s.y",
+       "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nhhalf : 0 < s.y / 2\nh : s'.z = s.z * (s.x * s.x) ^ (s.y / 2)\n⊢ s'.z = s.z * s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
     "goals_opened": [
-     "refineEvenPosP'.proof.half",
-     "refineEvenPosP'.proof.product"
+     "refineEvenPosP'.proof"
     ],
     "holes_closed": [],
     "holes_opened": []
@@ -1171,8 +1338,8 @@
   {
    "id": "s19",
    "title": "Half of an even positive number",
-   "narration": "Write y as k plus k, and arithmetic does the rest. The problem that we call is already solved, so nothing new opens.",
-   "dur": 11,
+   "narration": "Half of an even number is positive exactly when the number is positive. That is one law in this calculation, and we had to say it. The problem that we call is already solved, so nothing new opens.",
+   "dur": 13,
    "slides": [
     39,
     39
@@ -1187,11 +1354,19 @@
    "run": "$ interp --x=2 --y=10 s19.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s19.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s19.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s19.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "EvenPosP 2",
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. PosP",
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               definition of PosP\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 substitution law\n=   EvenPosP ⟸ x:= x×x. y div 2 > 0 ⇒ z′ = z×x^(y div 2)                substitution law\n=   EvenPosP ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))                   definition of EvenPosP\n=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))    portation\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))      half\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ z′ = z×(x×x)^(y div 2))      discharge\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "9 steps, 9 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
-     "refineEvenPosP'.proof.half",
-     "refineEvenPosP'.proof.product"
+     "refineEvenPosP'.proof"
     ],
     "goals_opened": [],
     "holes_closed": [],
@@ -1223,78 +1398,70 @@
      "kind": "to refine",
      "spec": "even y ⇒ z′ = z×x^y",
      "text": "even y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step20.refineEvenP",
-      "line": 34,
-      "col": 41,
-      "hyps": [],
-      "target": "Refinement EvenP",
-      "text": "⊢ Refinement EvenP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step20.refineEvenP",
+       "line": 34,
+       "col": 41,
+       "hyps": [],
+       "target": "Refinement EvenP",
+       "text": "⊢ Refinement EvenP"
+      }
+     ]
     }
    ],
    "goals": [
     {
-     "id": "refineOddP'.proof.parity",
+     "id": "refineOddP'.proof",
      "line": 14,
      "col": 0,
-     "case": "parity",
-     "hyps": [
-      "even (y-1) ⇒ z′ = z×x×x^(y-1)",
-      "odd y"
+     "statement": "OddP ⟸ z:= z×x. y:= y–1. EvenP",
+     "refinement": "OddP ⇐ z:= z×x. y:= y-1. EvenP",
+     "calculation": "OddP refinement 1",
+     "lines": [
+      1,
+      11
      ],
-     "target": "even (y-1)",
-     "text": "  (even (y-1) ⇒ z′ = z×x×x^(y-1))\n∧ odd y\n⇒ even (y-1)",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step20.refineOddP'",
-      "line": 29,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "h : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'",
-       "ho : Odd s.y"
-      ],
-      "target": "Even (s.y - 1)",
-      "text": "s s' : ES\nh : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'\nho : Odd s.y\n⊢ Even (s.y - 1)"
-     }
-    },
-    {
-     "id": "refineOddP'.proof.product",
-     "line": 14,
-     "col": 0,
-     "case": "product",
-     "hyps": [
-      "odd y",
-      "even (y-1)",
-      "z′ = z×x×x^(y-1)"
-     ],
-     "target": "z′ = z×x^y",
-     "text": "  odd y\n∧ even (y-1)\n∧ z′ = z×x×x^(y-1)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step20.refineOddP'",
-      "line": 32,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "ho : Odd s.y",
-       "heven : Even (s.y - 1)",
-       "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)"
-      ],
-      "target": "s'.z = s.z * s.x ^ s.y",
-      "text": "s s' : ES\nho : Odd s.y\nheven : Even (s.y - 1)\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\n⊢ s'.z = s.z * s.x ^ s.y"
-     }
+     "text": "    OddP ⟸ z:= z×x. y:= y–1. EvenP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step20.refineOddP'",
+       "line": 29,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "h : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'",
+        "ho : Odd s.y"
+       ],
+       "target": "Even (s.y - 1)",
+       "text": "s s' : ES\nh : EvenP { x := s.x, z := s.z * s.x, y := s.y - 1, t := s.t } s'\nho : Odd s.y\n⊢ Even (s.y - 1)"
+      },
+      {
+       "decl": "Aptop.Examples.FastExp.Step20.refineOddP'",
+       "line": 32,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "ho : Odd s.y",
+        "heven : Even (s.y - 1)",
+        "h : s'.z = s.z * s.x * s.x ^ (s.y - 1)"
+       ],
+       "target": "s'.z = s.z * s.x ^ s.y",
+       "text": "s s' : ES\nho : Odd s.y\nheven : Even (s.y - 1)\nh : s'.z = s.z * s.x * s.x ^ (s.y - 1)\n⊢ s'.z = s.z * s.x ^ s.y"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [
     "even y ⇒ z′ = z×x^y"
    ],
    "diff": {
     "goals_closed": [],
     "goals_opened": [
-     "refineOddP'.proof.parity",
-     "refineOddP'.proof.product"
+     "refineOddP'.proof"
     ],
     "holes_closed": [],
     "holes_opened": [
@@ -1327,24 +1494,34 @@
      "kind": "to refine",
      "spec": "even y ⇒ z′ = z×x^y",
      "text": "even y ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step21.refineEvenP",
-      "line": 34,
-      "col": 41,
-      "hyps": [],
-      "target": "Refinement EvenP",
-      "text": "⊢ Refinement EvenP"
-     }
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step21.refineEvenP",
+       "line": 34,
+       "col": 41,
+       "hyps": [],
+       "target": "Refinement EvenP",
+       "text": "⊢ Refinement EvenP"
+      }
+     ]
     }
    ],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "OddP refinement 1",
+     "statement": "OddP ⟸ z:= z×x. y:= y–1. EvenP",
+     "text": "    OddP ⟸ z:= z×x. y:= y–1. EvenP                                      definition of EvenP\n=   OddP ⟸ z:= z×x. y:= y–1. even y ⇒ z′ = z×x^y                        substitution law\n=   OddP ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ z′ = z×x^(y–1))            substitution law\n=   OddP ⇐ y–1: nat ∧ (even (y–1) ⇒ z′ = z×x×x^(y–1))                   odd less one\n=   OddP ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))                        definition of OddP\n=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))        portation\n=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1)) ∧ odd y          discharge\n=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ z′ = z×x×x^(y–1))                  odd positive\n=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x×x^(y–1))          power\n=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x^y)                specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "10 steps, 10 checked by law"
+    }
+   ],
    "remaining": [
     "even y ⇒ z′ = z×x^y"
    ],
    "diff": {
     "goals_closed": [
-     "refineOddP'.proof.parity",
-     "refineOddP'.proof.product"
+     "refineOddP'.proof"
     ],
     "goals_opened": [],
     "holes_closed": [],
@@ -1375,56 +1552,63 @@
      "line": 17,
      "col": 0,
      "case": "zero",
-     "hyps": [
-      "y=0",
-      "ok",
-      "even y"
+     "statement": "EvenP ⇐ y = 0 ∧ ok",
+     "refinement": "EvenP ⇐ if y=0 then ok else EvenPosP fi",
+     "calculation": "EvenP zero",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  y=0\n∧ ok\n∧ even y\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step22.refineEvenP",
-      "line": 30,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : s.y = 0",
-       "h : ok s s'",
-       "he : Even s.y"
-      ],
-      "target": "P s s'",
-      "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhe : Even s.y\n⊢ P s s'"
-     }
+     "text": "    EvenP ⇐ y = 0 ∧ ok",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step22.refineEvenP",
+       "line": 30,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : s.y = 0",
+        "h : ok s s'",
+        "he : Even s.y"
+       ],
+       "target": "P s s'",
+       "text": "case inl\ns s' : ES\nhy : s.y = 0\nh : ok s s'\nhe : Even s.y\n⊢ P s s'"
+      }
+     ]
     },
     {
      "id": "refineEvenP.proof.positive",
      "line": 17,
      "col": 0,
      "case": "positive",
-     "hyps": [
-      "y⧧0",
-      "even y ∧ y>0 ⇒ z′ = z×x^y",
-      "even y"
+     "statement": "EvenP ⇐ ¬y = 0 ∧ EvenPosP",
+     "refinement": "EvenP ⇐ if y=0 then ok else EvenPosP fi",
+     "calculation": "EvenP positive",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  y⧧0\n∧ (even y ∧ y>0 ⇒ z′ = z×x^y)\n∧ even y\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step22.refineEvenP",
-      "line": 32,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "hy : ¬s.y = 0",
-       "h : EvenPosP s s'",
-       "he : Even s.y"
-      ],
-      "target": "P s s'",
-      "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : EvenPosP s s'\nhe : Even s.y\n⊢ P s s'"
-     }
+     "text": "    EvenP ⇐ ¬y = 0 ∧ EvenPosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step22.refineEvenP",
+       "line": 32,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "hy : ¬s.y = 0",
+        "h : EvenPosP s s'",
+        "he : Even s.y"
+       ],
+       "target": "P s s'",
+       "text": "case inr\ns s' : ES\nhy : ¬s.y = 0\nh : EvenPosP s s'\nhe : Even s.y\n⊢ P s s'"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1457,6 +1641,29 @@
    "run": "$ interp --x=2 --y=10 s23.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s23.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s23.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s23.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "EvenP zero",
+     "statement": "EvenP ⇐ y = 0 ∧ ok",
+     "text": "    EvenP ⇐ y = 0 ∧ ok                              definition of EvenP\n=   (even y ⇒ z′ = z×x^y) ⇐ y = 0 ∧ ok              definition of P\n=   (even y ⇒ P) ⇐ y = 0 ∧ ok                       portation\n=   P ⇐ even y ∧ (y = 0 ∧ ok)                       specialization\n⇐   P ⇐ y = 0 ∧ ok                                  P zero\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "EvenP positive",
+     "statement": "EvenP ⇐ ¬y = 0 ∧ EvenPosP",
+     "text": "    EvenP ⇐ ¬y = 0 ∧ EvenPosP                                           positive\n=   EvenP ⇐ y > 0 ∧ EvenPosP                                            definition of EvenP, definition of EvenPosP\n=   (even y ⇒ z′ = z×x^y) ⇐ y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation\n=   z′ = z×x^y ⇐ even y ∧ (y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y))       discharge\n=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "EvenP refinement 1",
+     "statement": "EvenP ⇐ if y = 0 then ok else EvenPosP fi",
+     "text": "    EvenP ⇐ if y = 0 then ok else EvenPosP fi                           refinement by cases\n=   (EvenP ⇐ y = 0 ∧ ok) ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                  EvenP zero\n=   ⊤ ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                                     EvenP positive\n=   ⊤ ∧ ⊤                                                               identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -1492,52 +1699,61 @@
      "line": 5,
      "col": 0,
      "case": "even",
-     "hyps": [
-      "even y",
-      "even y ⇒ z′ = z×x^y"
+     "statement": "P ⇐ even y ∧ EvenP",
+     "refinement": "P ⇐ if even y then EvenP else OddP fi",
+     "calculation": "P even",
+     "lines": [
+      1,
+      5
      ],
-     "target": "z′ = z×x^y",
-     "text": "  even y\n∧ (even y ⇒ z′ = z×x^y)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step24.refineP'",
-      "line": 14,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : Even s.y",
-       "h : EvenP s s'"
-      ],
-      "target": "P s s'",
-      "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenP s s'\n⊢ P s s'"
-     }
+     "text": "    P ⇐ even y ∧ EvenP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step24.refineP'",
+       "line": 14,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : Even s.y",
+        "h : EvenP s s'"
+       ],
+       "target": "P s s'",
+       "text": "case inl\ns s' : ES\nhe : Even s.y\nh : EvenP s s'\n⊢ P s s'"
+      }
+     ]
     },
     {
      "id": "refineP'.proof.odd",
      "line": 5,
      "col": 0,
      "case": "odd",
-     "hyps": [
-      "¬even y",
-      "odd y ⇒ z′ = z×x^y"
+     "statement": "P ⇐ ¬even y ∧ OddP",
+     "refinement": "P ⇐ if even y then EvenP else OddP fi",
+     "calculation": "P odd",
+     "lines": [
+      1,
+      6
      ],
-     "target": "z′ = z×x^y",
-     "text": "  ¬even y\n∧ (odd y ⇒ z′ = z×x^y)\n⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step24.refineP'",
-      "line": 16,
-      "col": 6,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : ¬Even s.y",
-       "h : OddP s s'"
-      ],
-      "target": "P s s'",
-      "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\n⊢ P s s'"
-     }
+     "text": "    P ⇐ ¬even y ∧ OddP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step24.refineP'",
+       "line": 16,
+       "col": 6,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : ¬Even s.y",
+        "h : OddP s s'"
+       ],
+       "target": "P s s'",
+       "text": "case inr\ns s' : ES\nhe : ¬Even s.y\nh : OddP s s'\n⊢ P s s'"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1568,6 +1784,29 @@
    "run": "$ interp --x=2 --y=10 s25.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s25.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s25.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s25.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "P even",
+     "statement": "P ⇐ even y ∧ EvenP",
+     "text": "    P ⇐ even y ∧ EvenP                              definition of EvenP\n=   P ⇐ even y ∧ (even y ⇒ z′ = z×x^y)              discharge\n=   P ⇐ even y ∧ z′ = z×x^y                         definition of P\n=   P ⇐ even y ∧ P                                  specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "P odd",
+     "statement": "P ⇐ ¬even y ∧ OddP",
+     "text": "    P ⇐ ¬even y ∧ OddP                              not even\n=   P ⇐ odd y ∧ OddP                                definition of OddP\n=   P ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                discharge\n=   P ⇐ odd y ∧ z′ = z×x^y                          definition of P\n=   P ⇐ odd y ∧ P                                   specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "P refinement 1",
+     "statement": "P ⇐ if even y then EvenP else OddP fi",
+     "text": "    P ⇐ if even y then EvenP else OddP fi           refinement by cases\n=   (P ⇐ even y ∧ EvenP) ∧ (P ⇐ ¬even y ∧ OddP)     P even\n=   ⊤ ∧ (P ⇐ ¬even y ∧ OddP)                        P odd\n=   ⊤ ∧ ⊤                                           identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -1598,6 +1837,7 @@
    "run": "$ interp --x=2 --y=10 s26.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s26.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s26.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s26.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1629,19 +1869,27 @@
      "id": "refineEvenPosP''.proof",
      "line": 11,
      "col": 0,
-     "hyps": [],
-     "target": "even y ∧ y>0 ⇒ z′ = z×x^y\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ z′ = z×x^y",
-     "text": "even y ∧ y>0 ⇒ z′ = z×x^y\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ z′ = z×x^y",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step27.refineEvenPosP''",
-      "line": 20,
-      "col": 14,
-      "hyps": [],
-      "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP",
-      "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP"
-     }
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP",
+     "refinement": "EvenPosP ⇐ x:= x×x. y:= y div 2. t:= t+1. PosP",
+     "calculation": "EvenPosP refinement 1",
+     "lines": [
+      1,
+      5
+     ],
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step27.refineEvenPosP''",
+       "line": 20,
+       "col": 14,
+       "hyps": [],
+       "target": "EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP",
+       "text": "⊢ EvenPosP ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosP"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1671,6 +1919,15 @@
    "run": "$ interp --x=2 --y=10 s28.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s28.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s28.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s28.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "EvenPosP refinement 1",
+     "statement": "EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP",
+     "text": "    EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP                      definition of PosP\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ z′ = z×x^y        substitution law\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 definition of PosP\n=   EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               EvenPosP 2\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -1700,6 +1957,7 @@
    "run": "$ interp --m=1000 --fuel=5000 s29.aptop\nm = 1000, z = 1, y = 0, x = 1, t = 9, times = [0; 0; 1; 1; 2; 2; 2; 2; 3; 3; 3; 3; 3; 3; 3; 3; 4; 4; 4], agrees = ⊤, n = 0\n",
    "holes": [],
    "goals": [],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1711,19 +1969,19 @@
   {
    "id": "s30",
    "title": "Bound the time by log y",
-   "narration": "It is easier to prove a bound: the time is at most log y. We use the same six refinements, with the time specification T in place of P. That gives six obligations. Hehner leaves these to the viewer.",
-   "dur": 17,
+   "narration": "It is easier to prove a bound: the time is at most log y. The log is rounded down, because the time is a whole number. We use the same six refinements, with the specification Time in place of P. That gives six proofs to do. Hehner leaves these to the viewer.",
+   "dur": 20,
    "slides": [
     56,
     56
    ],
    "refinement": {
-    "lhs": "T = if y=0 then t′ = t else t′ ≤ t + log y",
+    "lhs": "Time = if y=0 then t′ = t else t′ ≤ t+log y",
     "rhs": "the same six refinements"
    },
    "file": "docs/fastexp-video/aptop/s30.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step30.lean",
-   "code": "-- Start is  T\nStart ⇐ z:= 1. T\n\n-- T is  if y=0 then t′ = t else t′ ≤ t+floor (log y) fi\nT ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ T\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ T\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ T\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ T\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
+   "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
    "run": "$ interp --x=2 --y=10 s30.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s30.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s30.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s30.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
@@ -1731,99 +1989,142 @@
      "id": "timeZ.proof",
      "line": 2,
      "col": 0,
-     "hyps": [],
-     "target": "T\n⇐ z:= 1. T",
-     "text": "T\n⇐ z:= 1. T",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timeZ",
-      "line": 7,
-      "col": 40,
-      "hyps": [],
-      "target": "T ⇐ (assignZ fun x => 1) ;; T",
-      "text": "⊢ T ⇐ (assignZ fun x => 1) ;; T"
-     }
+     "statement": "Start ⟸ z:= 1. Time",
+     "refinement": "Start ⇐ z:= 1. Time",
+     "calculation": "Start refinement 1",
+     "lines": [
+      1,
+      5
+     ],
+     "text": "    Start ⟸ z:= 1. Time",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timeZ",
+       "line": 7,
+       "col": 40,
+       "hyps": [],
+       "target": "T ⇐ (assignZ fun x => 1) ;; T",
+       "text": "⊢ T ⇐ (assignZ fun x => 1) ;; T"
+      }
+     ]
     },
     {
      "id": "timeP.proof",
      "line": 5,
      "col": 0,
-     "hyps": [],
-     "target": "T\n⇐ if even y then even y ⇒ T else odd y ⇒ T fi",
-     "text": "T\n⇐ if even y then even y ⇒ T else odd y ⇒ T fi",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timeP",
-      "line": 10,
-      "col": 50,
-      "hyps": [],
-      "target": "T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT",
-      "text": "⊢ T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT"
-     }
+     "statement": "Time ⇐ if even y then EvenT else OddT fi",
+     "refinement": "Time ⇐ if even y then EvenT else OddT fi",
+     "calculation": "Time refinement 1",
+     "lines": [
+      1,
+      5
+     ],
+     "text": "    Time ⇐ if even y then EvenT else OddT fi",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timeP",
+       "line": 10,
+       "col": 50,
+       "hyps": [],
+       "target": "T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT",
+       "text": "⊢ T ⇐ Spec.cond (fun s => Even s.y) EvenT OddT"
+      }
+     ]
     },
     {
      "id": "timeEven.proof",
      "line": 8,
      "col": 0,
-     "hyps": [],
-     "target": "even y ⇒ T\n⇐ if y=0 then ok else even y ∧ y>0 ⇒ T fi",
-     "text": "even y ⇒ T\n⇐ if y=0 then ok else even y ∧ y>0 ⇒ T fi",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timeEven",
-      "line": 13,
-      "col": 54,
-      "hyps": [],
-      "target": "EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT",
-      "text": "⊢ EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT"
-     }
+     "statement": "EvenT ⇐ if y = 0 then ok else EvenPosT fi",
+     "refinement": "EvenT ⇐ if y=0 then ok else EvenPosT fi",
+     "calculation": "EvenT refinement 1",
+     "lines": [
+      1,
+      5
+     ],
+     "text": "    EvenT ⇐ if y = 0 then ok else EvenPosT fi",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timeEven",
+       "line": 13,
+       "col": 54,
+       "hyps": [],
+       "target": "EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT",
+       "text": "⊢ EvenT ⇐ Spec.cond (fun s => s.y = 0) ok EvenPosT"
+      }
+     ]
     },
     {
      "id": "timeOdd.proof",
      "line": 11,
      "col": 0,
-     "hyps": [],
-     "target": "odd y ⇒ T\n⇐ z:= z×x. y:= y-1. even y ⇒ T",
-     "text": "odd y ⇒ T\n⇐ z:= z×x. y:= y-1. even y ⇒ T",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timeOdd",
-      "line": 16,
-      "col": 85,
-      "hyps": [],
-      "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
-      "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
-     }
+     "statement": "OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "refinement": "OddT ⇐ z:= z×x. y:= y-1. EvenT",
+     "calculation": "OddT refinement 1",
+     "lines": [
+      1,
+      13
+     ],
+     "text": "    OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timeOdd",
+       "line": 16,
+       "col": 85,
+       "hyps": [],
+       "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
+       "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
+      }
+     ]
     },
     {
      "id": "timeEvenPos.proof",
      "line": 14,
      "col": 0,
-     "hyps": [],
-     "target": "even y ∧ y>0 ⇒ T\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T",
-     "text": "even y ∧ y>0 ⇒ T\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timeEvenPos",
-      "line": 19,
-      "col": 96,
-      "hyps": [],
-      "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
-      "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
-     }
+     "statement": "EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "refinement": "EvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "calculation": "EvenPosT refinement 1",
+     "lines": [
+      1,
+      13
+     ],
+     "text": "    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timeEvenPos",
+       "line": 19,
+       "col": 96,
+       "hyps": [],
+       "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
+       "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
+      }
+     ]
     },
     {
      "id": "timePos.proof",
      "line": 17,
      "col": 0,
-     "hyps": [],
-     "target": "y>0 ⇒ T\n⇐ if even y then even y ∧ y>0 ⇒ T else odd y ⇒ T fi",
-     "text": "y>0 ⇒ T\n⇐ if even y then even y ∧ y>0 ⇒ T else odd y ⇒ T fi",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step30.timePos",
-      "line": 22,
-      "col": 56,
-      "hyps": [],
-      "target": "PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT",
-      "text": "⊢ PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT"
-     }
+     "statement": "PosT ⇐ if even y then EvenPosT else OddT fi",
+     "refinement": "PosT ⇐ if even y then EvenPosT else OddT fi",
+     "calculation": "PosT refinement 1",
+     "lines": [
+      1,
+      5
+     ],
+     "text": "    PosT ⇐ if even y then EvenPosT else OddT fi",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step30.timePos",
+       "line": 22,
+       "col": 56,
+       "hyps": [],
+       "target": "PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT",
+       "text": "⊢ PosT ⇐ Spec.cond (fun s => Even s.y) EvenPosT OddT"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1849,12 +2150,12 @@
     56
    ],
    "refinement": {
-    "lhs": "T = if y=0 then t′ = t else t′ ≤ t + log y",
+    "lhs": "Time = if y=0 then t′ = t else t′ ≤ t+log y",
     "rhs": "the same six refinements"
    },
    "file": "docs/fastexp-video/aptop/s31.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step31.lean",
-   "code": "-- Start is  T\nStart ⇐ z:= 1. T\n\n-- T is  if y=0 then t′ = t else t′ ≤ t+floor (log y) fi\nT ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ T\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ T\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ T\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ T\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
+   "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
    "run": "$ interp --x=2 --y=10 s31.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s31.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s31.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s31.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
@@ -1862,33 +2163,119 @@
      "id": "timeOdd.proof",
      "line": 11,
      "col": 0,
-     "hyps": [],
-     "target": "odd y ⇒ T\n⇐ z:= z×x. y:= y-1. even y ⇒ T",
-     "text": "odd y ⇒ T\n⇐ z:= z×x. y:= y-1. even y ⇒ T",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step31.timeOdd",
-      "line": 16,
-      "col": 85,
-      "hyps": [],
-      "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
-      "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
-     }
+     "statement": "OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "refinement": "OddT ⇐ z:= z×x. y:= y-1. EvenT",
+     "calculation": "OddT refinement 1",
+     "lines": [
+      1,
+      13
+     ],
+     "text": "    OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step31.timeOdd",
+       "line": 16,
+       "col": 85,
+       "hyps": [],
+       "target": "OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT",
+       "text": "⊢ OddT ⇐ (assignZ fun s => s.z * s.x) ;; (assignY fun s => s.y - 1) ;; EvenT"
+      }
+     ]
     },
     {
      "id": "timeEvenPos.proof",
      "line": 14,
      "col": 0,
-     "hyps": [],
-     "target": "even y ∧ y>0 ⇒ T\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T",
-     "text": "even y ∧ y>0 ⇒ T\n⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step31.timeEvenPos",
-      "line": 19,
-      "col": 96,
-      "hyps": [],
-      "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
-      "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
-     }
+     "statement": "EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "refinement": "EvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "calculation": "EvenPosT refinement 1",
+     "lines": [
+      1,
+      13
+     ],
+     "text": "    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step31.timeEvenPos",
+       "line": 19,
+       "col": 96,
+       "hyps": [],
+       "target": "EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT",
+       "text": "⊢ EvenPosT ⇐ (assignX fun s => s.x * s.x) ;; (assignY fun s => s.y / 2) ;; tick ;; PosT"
+      }
+     ]
+    }
+   ],
+   "proofs": [
+    {
+     "calculation": "Start refinement 1",
+     "statement": "Start ⟸ z:= 1. Time",
+     "text": "    Start ⟸ z:= 1. Time                                                definition of Time\n=   Start ⟸ z:= 1. if y = 0 then t′ = t else t′ ≤ t + log y fi          substitution law\n=   Start ⟸ if y = 0 then t′ = t else t′ ≤ t + log y fi                 definition of Time, definition of Start\n=   Start ⟸ Start                                                      reflexive\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "Time even",
+     "statement": "Time ⇐ even y ∧ EvenT",
+     "text": "    Time ⇐ even y ∧ EvenT                           definition of EvenT\n=   Time ⇐ even y ∧ (even y ⇒ Time)                 discharge\n=   Time ⇐ even y ∧ Time                            specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "3 steps, 3 checked by law"
+    },
+    {
+     "calculation": "Time odd",
+     "statement": "Time ⇐ ¬even y ∧ OddT",
+     "text": "    Time ⇐ ¬even y ∧ OddT                           not even\n=   Time ⇐ odd y ∧ OddT                             definition of OddT\n=   Time ⇐ odd y ∧ (odd y ⇒ Time)                   discharge\n=   Time ⇐ odd y ∧ Time                             specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "Time refinement 1",
+     "statement": "Time ⇐ if even y then EvenT else OddT fi",
+     "text": "    Time ⇐ if even y then EvenT else OddT fi        refinement by cases\n=   (Time ⇐ even y ∧ EvenT) ∧ (Time ⇐ ¬even y ∧ OddT)    Time even\n=   ⊤ ∧ (Time ⇐ ¬even y ∧ OddT)                     Time odd\n=   ⊤ ∧ ⊤                                           identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "EvenT zero",
+     "statement": "EvenT ⇐ y = 0 ∧ ok",
+     "text": "    EvenT ⇐ y = 0 ∧ ok                                                                     definition of EvenT\n=   (even y ⇒ Time) ⇐ y = 0 ∧ ok                                                           portation\n=   Time ⇐ even y ∧ (y = 0 ∧ ok)                                                           specialization\n⇐   Time ⇐ y = 0 ∧ ok                                                                      definition of Time, ok\n=   if y = 0 then t′ = t else t′ ≤ t + log y fi ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)    context\n=   if ⊤ then t′ = t else t′ ≤ t + log y fi ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)        case base\n=   t′ = t ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)                                   specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "7 steps, 7 checked by law"
+    },
+    {
+     "calculation": "EvenT positive",
+     "statement": "EvenT ⇐ ¬y = 0 ∧ EvenPosT",
+     "text": "    EvenT ⇐ ¬y = 0 ∧ EvenPosT                                       positive\n=   EvenT ⇐ y > 0 ∧ EvenPosT                                        definition of EvenT, definition of EvenPosT\n=   (even y ⇒ Time) ⇐ y > 0 ∧ (even y ∧ y > 0 ⇒ Time)               portation\n=   Time ⇐ even y ∧ (y > 0 ∧ (even y ∧ y > 0 ⇒ Time))               discharge\n=   Time ⇐ even y ∧ y > 0 ∧ Time                                    specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "EvenT refinement 1",
+     "statement": "EvenT ⇐ if y = 0 then ok else EvenPosT fi",
+     "text": "    EvenT ⇐ if y = 0 then ok else EvenPosT fi                       refinement by cases\n=   (EvenT ⇐ y = 0 ∧ ok) ∧ (EvenT ⇐ ¬y = 0 ∧ EvenPosT)              EvenT zero\n=   ⊤ ∧ (EvenT ⇐ ¬y = 0 ∧ EvenPosT)                                 EvenT positive\n=   ⊤ ∧ ⊤                                                           identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "PosT even",
+     "statement": "PosT ⇐ even y ∧ EvenPosT",
+     "text": "    PosT ⇐ even y ∧ EvenPosT                                        definition of PosT, definition of EvenPosT\n=   (y > 0 ⇒ Time) ⇐ even y ∧ (even y ∧ y > 0 ⇒ Time)               portation\n=   Time ⇐ even y ∧ (even y ∧ y > 0 ⇒ Time) ∧ y > 0                 discharge\n=   Time ⇐ even y ∧ y > 0 ∧ Time                                    specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "PosT odd",
+     "statement": "PosT ⇐ ¬even y ∧ OddT",
+     "text": "    PosT ⇐ ¬even y ∧ OddT                                           not even\n=   PosT ⇐ odd y ∧ OddT                                             definition of PosT, definition of OddT\n=   (y > 0 ⇒ Time) ⇐ odd y ∧ (odd y ⇒ Time)                         discharge\n=   (y > 0 ⇒ Time) ⇐ odd y ∧ Time                                   portation\n=   Time ⇐ y > 0 ∧ (odd y ∧ Time)                                   specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "PosT refinement 1",
+     "statement": "PosT ⇐ if even y then EvenPosT else OddT fi",
+     "text": "    PosT ⇐ if even y then EvenPosT else OddT fi                     refinement by cases\n=   (PosT ⇐ even y ∧ EvenPosT) ∧ (PosT ⇐ ¬even y ∧ OddT)            PosT even\n=   ⊤ ∧ (PosT ⇐ ¬even y ∧ OddT)                                     PosT odd\n=   ⊤ ∧ ⊤                                                           identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "4 steps, 4 checked by law"
     }
    ],
    "remaining": [],
@@ -1914,12 +2301,12 @@
     56
    ],
    "refinement": {
-    "lhs": "even y ∧ y>0 ⇒ T",
-    "rhs": "x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T"
+    "lhs": "even y ∧ y>0 ⇒ Time",
+    "rhs": "x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ Time"
    },
    "file": "docs/fastexp-video/aptop/s32.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step32.lean",
-   "code": "-- Start is  T\nStart ⇐ z:= 1. T\n\n-- T is  if y=0 then t′ = t else t′ ≤ t+floor (log y) fi\nT ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ T\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ T\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ T\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ T\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
+   "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
    "run": "$ interp --x=2 --y=10 s32.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s32.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s32.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s32.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
@@ -1927,59 +2314,64 @@
      "id": "timeOdd.proof",
      "line": 11,
      "col": 0,
-     "hyps": [
-      "odd y",
-      "y-1⧧0",
-      "t′ ≤ t+floor (log (y-1))"
+     "statement": "OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "refinement": "OddT ⇐ z:= z×x. y:= y-1. EvenT",
+     "calculation": "OddT refinement 1",
+     "lines": [
+      6,
+      13
      ],
-     "target": "t′ ≤ t+floor (log y)",
-     "text": "  odd y\n∧ y-1⧧0\n∧ t′ ≤ t+floor (log (y-1))\n⇒ t′ ≤ t+floor (log y)",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step32.timeOdd",
-      "line": 24,
-      "col": 4,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "ho : Odd s.y",
-       "h1 : ¬s.y - 1 = 0",
-       "h : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))"
-      ],
-      "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
-      "text": "case neg\ns s' : ES\nho : Odd s.y\nh1 : ¬s.y - 1 = 0\nh : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
-     }
+     "text": "    OddT ⟸ z:= z×x. y:= y–1. EvenT                                                  definition of EvenT, definition of Time\n=   OddT ⟸ z:= z×x. y:= y–1. even y ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law\n=   OddT ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    substitution law\n=   OddT ⟸ y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    odd less one\n=   OddT ⟸ y–1: nat ∧ (odd y ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    log bound\n⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log (y–1))",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step32.timeOdd",
+       "line": 24,
+       "col": 4,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "ho : Odd s.y",
+        "h1 : ¬s.y - 1 = 0",
+        "h : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))"
+       ],
+       "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
+       "text": "case neg\ns s' : ES\nho : Odd s.y\nh1 : ¬s.y - 1 = 0\nh : s'.t ≤ s.t + ↑(Nat.log 2 (s.y - 1))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
+      }
+     ]
     },
     {
      "id": "timeEvenPos.proof",
      "line": 14,
      "col": 0,
-     "hyps": [
-      "even y",
-      "y>0",
-      "y≥2",
-      "y/2>0",
-      "t′ ≤ t+1+floor (log (y/2))"
+     "statement": "EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "refinement": "EvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "calculation": "EvenPosT refinement 1",
+     "lines": [
+      10,
+      13
      ],
-     "target": "t′ ≤ t+floor (log y)",
-     "text": "  even y\n∧ y>0\n∧ y≥2\n∧ y/2>0\n∧ t′ ≤ t+1+floor (log (y/2))\n⇒ t′ ≤ t+floor (log y)",
-     "lean": {
-      "decl": "Aptop.Examples.FastExp.Step32.timeEvenPos",
-      "line": 36,
-      "col": 2,
-      "hyps": [
-       "s : ES",
-       "s' : ES",
-       "he : Even s.y",
-       "hy : 0 < s.y",
-       "h2 : 2 ≤ s.y",
-       "hhalf : 0 < s.y / 2",
-       "h : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))"
-      ],
-      "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
-      "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nh2 : 2 ≤ s.y\nhhalf : 0 < s.y / 2\nh : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
-     }
+     "text": "    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT                                  definition of PosT, definition of Time\n=   EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law\n=   EvenPosT ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ if y = 0 then t′ = t+1 else t′ ≤ t+1 + log y fi    substitution law\n=   EvenPosT ⟸ x:= x×x. y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi    substitution law\n=   EvenPosT ⟸ (y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi)    log bound\n⇐   EvenPosT ⟸ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                             definition of EvenPosT\n=   (even y ∧ y > 0 ⇒ Time) ⇐ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))              portation\n=   Time ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                half\n=   Time ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ t′ ≤ t+1 + log (y div 2))                      discharge\n=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t+1 + log (y div 2)",
+     "lean": [
+      {
+       "decl": "Aptop.Examples.FastExp.Step32.timeEvenPos",
+       "line": 36,
+       "col": 2,
+       "hyps": [
+        "s : ES",
+        "s' : ES",
+        "he : Even s.y",
+        "hy : 0 < s.y",
+        "h2 : 2 ≤ s.y",
+        "hhalf : 0 < s.y / 2",
+        "h : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))"
+       ],
+       "target": "s'.t ≤ s.t + ↑(Nat.log 2 s.y)",
+       "text": "s s' : ES\nhe : Even s.y\nhy : 0 < s.y\nh2 : 2 ≤ s.y\nhhalf : 0 < s.y / 2\nh : s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))\n⊢ s'.t ≤ s.t + ↑(Nat.log 2 s.y)"
+      }
+     ]
     }
    ],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -1998,15 +2390,38 @@
     56
    ],
    "refinement": {
-    "lhs": "even y ∧ y>0 ⇒ T",
-    "rhs": "x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T"
+    "lhs": "even y ∧ y>0 ⇒ Time",
+    "rhs": "x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ Time"
    },
    "file": "docs/fastexp-video/aptop/s33.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step33.lean",
-   "code": "-- Start is  T\nStart ⇐ z:= 1. T\n\n-- T is  if y=0 then t′ = t else t′ ≤ t+floor (log y) fi\nT ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ T\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ T\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ T\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ T\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
+   "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
    "run": "$ interp --x=2 --y=10 s33.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s33.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s33.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s33.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
+   "proofs": [
+    {
+     "calculation": "Time positive",
+     "statement": "y > 0 ⇒ (Time = (t′ ≤ t + log y))",
+     "text": "    y > 0 ⇒ (Time = (t′ ≤ t + log y))                                                definition of Time\n=   y > 0 ⇒ (if y = 0 then t′ = t else t′ ≤ t + log y fi = (t′ ≤ t + log y))         not zero\n=   y > 0 ⇒ (if ⊥ then t′ = t else t′ ≤ t + log y fi = (t′ ≤ t + log y))             case base\n=   y > 0 ⇒ ((t′ ≤ t + log y) = (t′ ≤ t + log y))                                    reflexive\n=   y > 0 ⇒ ⊤                                                                        base\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "OddT refinement 1",
+     "statement": "OddT ⟸ z:= z×x. y:= y–1. EvenT",
+     "text": "    OddT ⟸ z:= z×x. y:= y–1. EvenT                                                  definition of EvenT, definition of Time\n=   OddT ⟸ z:= z×x. y:= y–1. even y ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law\n=   OddT ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    substitution law\n=   OddT ⟸ y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    odd less one\n=   OddT ⟸ y–1: nat ∧ (odd y ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    log bound\n⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log (y–1))                                  log monotonic\n⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y)                                      definition of OddT\n=   (odd y ⇒ Time) ⇐ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y)                            portation\n=   Time ⇐ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y) ∧ odd y                              discharge\n=   Time ⇐ y–1: nat ∧ (odd y ∧ t′ ≤ t + log y)                                      odd positive\n=   Time ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ t′ ≤ t + log y)                              Time positive\n=   t′ ≤ t + log y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ t′ ≤ t + log y)                    specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "12 steps, 12 checked by law"
+    },
+    {
+     "calculation": "EvenPosT refinement 1",
+     "statement": "EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT",
+     "text": "    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT                                  definition of PosT, definition of Time\n=   EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law\n=   EvenPosT ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ if y = 0 then t′ = t+1 else t′ ≤ t+1 + log y fi    substitution law\n=   EvenPosT ⟸ x:= x×x. y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi    substitution law\n=   EvenPosT ⟸ (y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi)    log bound\n⇐   EvenPosT ⟸ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                             definition of EvenPosT\n=   (even y ∧ y > 0 ⇒ Time) ⇐ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))              portation\n=   Time ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                half\n=   Time ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ t′ ≤ t+1 + log (y div 2))                      discharge\n=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t+1 + log (y div 2)                                log half\n=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t + log y                                          Time positive\n=   t′ ≤ t + log y ⇐ even y ∧ y > 0 ∧ t′ ≤ t + log y                                specialization\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-time.calc",
+     "checked": "12 steps, 12 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [
@@ -2021,22 +2436,79 @@
   {
    "id": "s34",
    "title": "Result and time together",
-   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. Hehner did it on paper, a machine checked each refinement, and the program runs.",
-   "dur": 19,
+   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. The calculations that you saw are about whole numbers. A second checker proved every refinement again for rational x and z, and it proved this last join.",
+   "dur": 22,
    "slides": [
     56,
     56
    ],
    "refinement": {
-    "lhs": "z′ = x^y ∧ T",
+    "lhs": "z′ = x^y ∧ Time",
     "rhs": "the whole program with t:= t+1"
    },
    "file": "docs/fastexp-video/aptop/s34.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step34.lean",
-   "code": "-- Start is  z′ = x^y ∧ T\nStart ⇐ z:= 1. PT\n\n-- PT is  z′ = z×x^y ∧ T\nPT ⇐ if even y then EvenPT else OddPT fi\n\n-- EvenPT is  even y ⇒ z′ = z×x^y ∧ T\nEvenPT ⇐ if y=0 then ok else EvenPosPT fi\n\n-- OddPT is  odd y ⇒ z′ = z×x^y ∧ T\nOddPT ⇐ z:= z×x. y:= y-1. EvenPT\n\n-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ T\nEvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT\n\n-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ T\nPosPT ⇐ if even y then EvenPosPT else OddPT fi\n",
+   "code": "-- Start is  z′ = x^y ∧ Time\nStart ⇐ z:= 1. PT\n\n-- PT is  z′ = z×x^y ∧ Time\nPT ⇐ if even y then EvenPT else OddPT fi\n\n-- EvenPT is  even y ⇒ z′ = z×x^y ∧ Time\nEvenPT ⇐ if y=0 then ok else EvenPosPT fi\n\n-- OddPT is  odd y ⇒ z′ = z×x^y ∧ Time\nOddPT ⇐ z:= z×x. y:= y-1. EvenPT\n\n-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ Time\nEvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT\n\n-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ Time\nPosPT ⇐ if even y then EvenPosPT else OddPT fi\n",
    "run": "$ interp --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s34.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
+   "proofs": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s35",
+   "title": "Here it is in b4",
+   "narration": "Hehner ends his lecture with: here it is in C. We go one level lower. Here it is in b4, the code of a small stack machine. Nobody wrote this by hand. Our compiler made it from the six refinements: one block for each name, and two hundred forty-two bytes in all.",
+   "dur": 22,
+   "slides": [
+    87,
+    87
+   ],
+   "refinement": {
+    "lhs": "z′ = x^y ∧ Time",
+    "rhs": "the same program, compiled"
+   },
+   "file": "docs/fastexp-video/aptop/s34.b4",
+   "lean_file": null,
+   "code": ":0100\n:_Start\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _Start\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
+   "run": "$ interp --b4-code --x=2 --y=10 s34.aptop\n# 242 bytes\n",
+   "holes": [],
+   "goals": [],
+   "proofs": [],
+   "remaining": [],
+   "diff": {
+    "goals_closed": [],
+    "goals_opened": [],
+    "holes_closed": [],
+    "holes_opened": []
+   }
+  },
+  {
+   "id": "s36",
+   "title": "Run it on the b4 machine",
+   "narration": "Now run it on the b4 machine. Two to the ten is one thousand twenty-four, and y was halved three times. Two to the thirty takes four. The compiler is proved correct, as long as the values fit in thirty-two bits. So we have gone from a specification to machine code, one small proof at a time.",
+   "dur": 20,
+   "slides": [
+    87,
+    87
+   ],
+   "refinement": {
+    "lhs": "z′ = x^y ∧ Time",
+    "rhs": "the same program, compiled"
+   },
+   "file": "docs/fastexp-video/aptop/s34.b4",
+   "lean_file": null,
+   "code": ":0100\n:_Start\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _Start\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
+   "run": "$ interp --b4 --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3, time = 0\n$ interp --b4 --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2, time = 0\n$ interp --b4 --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0, time = 0\n$ interp --b4 --x=2 --y=30 s34.aptop\nx = 65536, y = 0, z = 1073741824, t = 4, time = 0\n",
+   "holes": [],
+   "goals": [],
+   "proofs": [],
    "remaining": [],
    "diff": {
     "goals_closed": [],

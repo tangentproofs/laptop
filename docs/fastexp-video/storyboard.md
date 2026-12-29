@@ -1,17 +1,19 @@
 # Storyboard: fast exponentiation, step by step
 
-Source: Hehner, FMSD lecture 12, slides 1-56. Data: `hehner-fast-exp.steps.json`.
+Source: Hehner, FMSD lecture 12, slides 1-56, and slide 87 for the end. Data: `hehner-fast-exp.steps.json`.
 
-Length: 480 seconds (8.0 minutes), 34 beats in 7 scenes. The narration for each beat is in the JSON.
+Length: 536 seconds (8.9 minutes), 36 beats in 8 scenes. The narration for each beat is in the JSON.
 
-The video is about the program and Hehner's method. It shows no Lean. Lean is the checker underneath.
+The video is about the program and Hehner's method. It shows no Lean. The aPToP interpreter runs each program, Ampheck proves each refinement, and the last program is compiled to b4.
 
 ## Layout
 
 - **Left:** the program (`code`), as the aPToP interpreter reads it. The new line is bright. Each `--` line says which specification a name stands for.
-- **Right, top:** "To refine" (`holes`) and "To prove" (`goals`), in Hehner's notation (`text`).
+- **Right, top:** "To refine" (`holes`) and "To prove" (`goals`). An item to prove is the start of an Ampheck calculation (`text`), as far as the step has come. `lines` says how many lines of how many.
 - **Right, bottom:** the interpreter run (`run`), like a terminal.
 - An item keeps its id until it closes. So it can fade in, change in place, and fade out (`diff`).
+- When a proof closes, the rest of its calculation appears line by line (`proofs`). Each line has the reason for the next step on its right. The mark "checked by law" is Ampheck's own answer.
+- Some lines of the time proofs are long (s32, s33: about 110 characters). Let the calculation use the whole width there, and zoom to the last lines.
 - When both lists are empty, show "Nothing open". This occurs first at s10.
 - A line with `NOT REFINED YET` is not part of the solution. The power operator stands in for a specification that has no refinement yet, so that the step can run. Give it another colour.
 
@@ -19,7 +21,7 @@ The blocks below are copied from the JSON, with the first run of each step. `scr
 
 ## Scene 1: The problem
 
-Beats s01-s04, slides 1-8, 0:00 to 0:59.
+Beats s01-s04, slides 1-8, 0:00 to 1:02.
 
 Introduce the panels. Left: the program. Right: the open obligations, then the run. The first program already gives 1024, but only because `^` stands in for the missing part. Show that line in another colour: it is not a solution.
 
@@ -62,8 +64,7 @@ z′ = z×x^y
 - To prove (`refineZ.proof`):
 
 ```
-z′ = x^y
-⇐ z:= 1. z′ = z×x^y
+    Z ⟸ z:= 1. P
 ```
 
 Run:
@@ -73,7 +74,7 @@ $ interp --x=2 --y=10 s02.aptop
 x = 2, y = 10, z = 1024
 ```
 
-### s03: Proof: the substitution law (slides 5-6, 10 s)
+### s03: Proof: the substitution law (slides 5-6, 13 s)
 
 The program does not change.
 
@@ -86,8 +87,9 @@ z′ = z×x^y
 - To prove (`refineZ.proof`):
 
 ```
-  z′ = 1×x^y
-⇒ z′ = x^y
+    Z ⟸ z:= 1. P                                    definition of P
+=   Z ⟸ z:= 1. z′ = z×x^y                           substitution law
+=   Z ⇐ z′ = 1×x^y
 ```
 
 Run:
@@ -107,6 +109,17 @@ The program does not change.
 z′ = z×x^y
 ```
 
+- Proved (`Z refinement 1`, 5 steps, 5 checked by law):
+
+```
+    Z ⟸ z:= 1. P                                    definition of P
+=   Z ⟸ z:= 1. z′ = z×x^y                           substitution law
+=   Z ⇐ z′ = 1×x^y                                  arithmetic
+=   Z ⇐ z′ = x^y                                    definition of Z
+=   Z ⇐ Z                                           reflexive
+=   ⊤
+```
+
 Run:
 
 ```
@@ -116,9 +129,9 @@ x = 2, y = 10, z = 1024
 
 ## Scene 2: The simple program
 
-Beats s05-s10, slides 9-28, 0:59 to 2:29.
+Beats s05-s10, slides 9-28, 1:02 to 2:35.
 
-On the slides, the proof lines appear and then disappear. Here they are obligations that open, change and close. At s08 the last stand-in goes away: from then on `y` ends at 0, because the program does the work. End with nothing open: correct, but slow.
+On the slides, the proof lines appear and then disappear. Here they are calculations that open, grow and close. At s08 the last stand-in goes away: from then on `y` ends at 0, because the program does the work. End with nothing open: correct, but slow.
 
 ### s05: Refine P: test for zero (slides 9-12, 15 s)
 
@@ -138,17 +151,13 @@ y>0 ⇒ z′ = z×x^y
 - To prove (`refineP.proof.zero`):
 
 ```
-  y=0
-∧ ok
-⇒ z′ = z×x^y
+    P ⇐ y = 0 ∧ ok
 ```
 
 - To prove (`refineP.proof.positive`):
 
 ```
-  y⧧0
-∧ (y>0 ⇒ z′ = z×x^y)
-⇒ z′ = z×x^y
+    P ⇐ ¬y = 0 ∧ PosP
 ```
 
 Run:
@@ -171,18 +180,16 @@ y>0 ⇒ z′ = z×x^y
 - To prove (`refineP.proof.zero`):
 
 ```
-  y=0
-∧ ok
-∧ z′ = z
-⇒ z = z×x^0
+    P ⇐ y = 0 ∧ ok                                                      definition of P, ok
+=   z′ = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)            context
+=   z = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             context
+=   z = z×x^0 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)
 ```
 
 - To prove (`refineP.proof.positive`):
 
 ```
-  y⧧0
-∧ (y>0 ⇒ z′ = z×x^y)
-⇒ z′ = z×x^y
+    P ⇐ ¬y = 0 ∧ PosP
 ```
 
 Run:
@@ -200,6 +207,39 @@ The program does not change.
 
 ```
 y>0 ⇒ z′ = z×x^y
+```
+
+- Proved (`P zero`, 6 steps, 6 checked by law):
+
+```
+    P ⇐ y = 0 ∧ ok                                                      definition of P, ok
+=   z′ = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)            context
+=   z = z×x^y ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             context
+=   z = z×x^0 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)             power zero
+=   z = z×1 ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)               arithmetic
+=   ⊤ ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)                     base
+=   ⊤
+```
+
+- Proved (`P positive`, 5 steps, 5 checked by law):
+
+```
+    P ⇐ ¬y = 0 ∧ PosP                               positive
+=   P ⇐ y > 0 ∧ PosP                                definition of PosP
+=   P ⇐ y > 0 ∧ (y > 0 ⇒ z′ = z×x^y)                discharge
+=   P ⇐ y > 0 ∧ z′ = z×x^y                          definition of P
+=   P ⇐ y > 0 ∧ P                                   specialization
+=   ⊤
+```
+
+- Proved (`P 1`, 4 steps, 4 checked by law):
+
+```
+    P ⇐ if y = 0 then ok else PosP fi               refinement by cases
+=   (P ⇐ y = 0 ∧ ok) ∧ (P ⇐ ¬y = 0 ∧ PosP)          P zero
+=   ⊤ ∧ (P ⇐ ¬y = 0 ∧ PosP)                         P positive
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
 ```
 
 Run:
@@ -220,8 +260,7 @@ PosP ⇐ z:= z×x. y:= y-1. P
 - To prove (`refinePosP.proof`):
 
 ```
-y>0 ⇒ z′ = z×x^y
-⇐ z:= z×x. y:= y-1. z′ = z×x^y
+    PosP ⟸ z:= z×x. y:= y–1. P
 ```
 
 Run:
@@ -231,16 +270,19 @@ $ interp --x=2 --y=10 s08.aptop
 x = 2, y = 0, z = 1024
 ```
 
-### s09: Proof: substitute twice (slides 23-25, 12 s)
+### s09: Proof: substitute twice (slides 23-25, 15 s)
 
 The program does not change.
 
 - To prove (`refinePosP.proof`):
 
 ```
-  z′ = z×x×x^(y-1)
-∧ y>0
-⇒ z′ = z×x^y
+    PosP ⟸ z:= z×x. y:= y–1. P                                          definition of P
+=   PosP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law
+=   PosP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law
+=   PosP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of PosP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation
+=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))
 ```
 
 Run:
@@ -254,6 +296,19 @@ x = 2, y = 0, z = 1024
 
 The program does not change.
 
+- Proved (`PosP 1`, 7 steps, 7 checked by law):
+
+```
+    PosP ⟸ z:= z×x. y:= y–1. P                                          definition of P
+=   PosP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law
+=   PosP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law
+=   PosP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of PosP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation
+=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  power
+=   z′ = z×x^y ⇐ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                        specialization
+=   ⊤
+```
+
 Nothing open.
 
 Run:
@@ -263,11 +318,11 @@ $ interp --x=2 --y=10 s10.aptop
 x = 2, y = 0, z = 1024
 ```
 
-**The checker catches:** (1) Hehner says that the else part is "so direct I won't write it". The checker needs the fact that a natural number that is not zero is positive. (2) "Law of Exponents" on slide 26 needs `y>0`, because `y-1` must be natural.
+**Ampheck catches:** (1) Hehner says that the else part is "so direct I won't write it". Ampheck needs the law `positive`: a natural number that is not zero is positive. (2) "Law of Exponents" on slide 26 needs `y>0`, because `y-1` must be natural.
 
 ## Scene 3: Cut y in half
 
-Beats s11-s17, slides 29-37, 2:29 to 3:52.
+Beats s11-s17, slides 29-37, 2:35 to 3:58.
 
 Strike out the old refinement of the positive case and write the split below it. The specification does not move. Nothing was open, and this one change opens four items. The stand-ins come back, and go away again at s16.
 
@@ -296,19 +351,13 @@ odd y ⇒ z′ = z×x^y
 - To prove (`refinePosP'.proof.even`):
 
 ```
-  even y
-∧ (even y ∧ y>0 ⇒ z′ = z×x^y)
-∧ y>0
-⇒ z′ = z×x^y
+    PosP ⇐ even y ∧ EvenPosP
 ```
 
 - To prove (`refinePosP'.proof.odd`):
 
 ```
-  ¬even y
-∧ (odd y ⇒ z′ = z×x^y)
-∧ y>0
-⇒ z′ = z×x^y
+    PosP ⇐ ¬even y ∧ OddP
 ```
 
 Run:
@@ -332,6 +381,37 @@ even y ∧ y>0 ⇒ z′ = z×x^y
 
 ```
 odd y ⇒ z′ = z×x^y
+```
+
+- Proved (`PosP even`, 4 steps, 4 checked by law):
+
+```
+    PosP ⇐ even y ∧ EvenPosP                                            definition of PosP, definition of EvenPosP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation
+=   z′ = z×x^y ⇐ even y ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ y > 0         discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+```
+
+- Proved (`PosP odd`, 5 steps, 5 checked by law):
+
+```
+    PosP ⇐ ¬even y ∧ OddP                                               not even
+=   PosP ⇐ odd y ∧ OddP                                                 definition of PosP, definition of OddP
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                 discharge
+=   (y > 0 ⇒ z′ = z×x^y) ⇐ odd y ∧ z′ = z×x^y                           portation
+=   z′ = z×x^y ⇐ y > 0 ∧ (odd y ∧ z′ = z×x^y)                           specialization
+=   ⊤
+```
+
+- Proved (`PosP refinement 1`, 4 steps, 4 checked by law):
+
+```
+    PosP ⇐ if even y then EvenPosP else OddP fi                         refinement by cases
+=   (PosP ⇐ even y ∧ EvenPosP) ∧ (PosP ⇐ ¬even y ∧ OddP)                PosP even
+=   ⊤ ∧ (PosP ⇐ ¬even y ∧ OddP)                                         PosP odd
+=   ⊤ ∧ ⊤                                                               identity
+=   ⊤
 ```
 
 Run:
@@ -358,8 +438,7 @@ odd y ⇒ z′ = z×x^y
 - To prove (`refineEvenPosP.proof`):
 
 ```
-even y ∧ y>0 ⇒ z′ = z×x^y
-⇐ x:= x×x. y:= y/2. z′ = z×x^y
+    EvenPosP ⟸ x:= x×x. y:= y div 2. P
 ```
 
 Run:
@@ -382,10 +461,12 @@ odd y ⇒ z′ = z×x^y
 - To prove (`refineEvenPosP.proof`):
 
 ```
-  z′ = z×(x×x)^(y/2)
-∧ even y
-∧ y>0
-⇒ z′ = z×x^y
+    EvenPosP ⟸ x:= x×x. y:= y div 2. P                                  definition of P
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. z′ = z×x^y                         substitution law
+=   EvenPosP ⟸ x:= x×x. z′ = z×x^(y div 2)                              substitution law
+=   EvenPosP ⇐ z′ = z×(x×x)^(y div 2)                                   definition of EvenPosP
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ z′ = z×(x×x)^(y div 2)              portation
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)
 ```
 
 Run:
@@ -403,6 +484,19 @@ The program does not change.
 
 ```
 odd y ⇒ z′ = z×x^y
+```
+
+- Proved (`EvenPosP 1`, 7 steps, 7 checked by law):
+
+```
+    EvenPosP ⟸ x:= x×x. y:= y div 2. P                                  definition of P
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. z′ = z×x^y                         substitution law
+=   EvenPosP ⟸ x:= x×x. z′ = z×x^(y div 2)                              substitution law
+=   EvenPosP ⇐ z′ = z×(x×x)^(y div 2)                                   definition of EvenPosP
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ z′ = z×(x×x)^(y div 2)              portation
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
 ```
 
 Run:
@@ -423,9 +517,7 @@ OddP ⇐ z:= z×x. y:= y-1. P
 - To prove (`refineOddP.proof`):
 
 ```
-  z′ = z×x×x^(y-1)
-∧ odd y
-⇒ z′ = z×x^y
+    OddP ⟸ z:= z×x. y:= y–1. P
 ```
 
 Run:
@@ -439,6 +531,20 @@ x = 256, y = 0, z = 1024
 
 The program does not change.
 
+- Proved (`OddP 1`, 8 steps, 8 checked by law):
+
+```
+    OddP ⟸ z:= z×x. y:= y–1. P                                          definition of P
+=   OddP ⟸ z:= z×x. y:= y–1. z′ = z×x^y                                 substitution law
+=   OddP ⟸ z:= z×x. y–1: nat ∧ z′ = z×x^(y–1)                           substitution law
+=   OddP ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                                  definition of OddP
+=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ z′ = z×x×x^(y–1)                  portation
+=   z′ = z×x^y ⇐ odd y ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))                  odd positive
+=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x×x^(y–1))          power
+=   z′ = z×x^y ⇐ odd y ∧ y > 0 ∧ (y–1: nat ∧ z′ = z×x^y)                specialization
+=   ⊤
+```
+
 Nothing open.
 
 Run:
@@ -448,11 +554,11 @@ $ interp --x=2 --y=10 s17.aptop
 x = 256, y = 0, z = 1024
 ```
 
-**The checker catches:** slide 34 gives "Law of Exponents" as the reason for `(x×x)^(y/2) = x^y`. This needs `even y`: for `y=3` the checker's natural-number halving makes the left side `x^2`. Highlight `even y` in s14.
+**Ampheck catches:** slide 34 gives "Law of Exponents" as the reason for `(x×x)^(y/2) = x^y`. This needs `even y`: for `y=3`, `y div 2` is 1 and the left side is `x^2`. The law `square` has the condition `even y`, and Ampheck finds it in the context. Highlight `even y` in s14.
 
 ## Scene 4: Do not throw information away
 
-Beats s18-s23, slides 38-43, 3:52 to 5:10.
+Beats s18-s23, slides 38-43, 3:58 to 5:18.
 
 Two times, Hehner makes the called specification stronger in words. Each time an obligation opens for the reason that he says aloud. This is the best scene for the obligations panel, so give it space.
 
@@ -464,23 +570,10 @@ New in the program:
 EvenPosP ⇐ x:= x×x. y:= y div 2. PosP
 ```
 
-- To prove (`refineEvenPosP'.proof.half`):
+- To prove (`refineEvenPosP'.proof`):
 
 ```
-  (y/2>0 ⇒ z′ = z×(x×x)^(y/2))
-∧ even y
-∧ y>0
-⇒ y/2>0
-```
-
-- To prove (`refineEvenPosP'.proof.product`):
-
-```
-  even y
-∧ y>0
-∧ y/2>0
-∧ z′ = z×(x×x)^(y/2)
-⇒ z′ = z×x^y
+    EvenPosP ⟸ x:= x×x. y:= y div 2. PosP
 ```
 
 Run:
@@ -490,9 +583,24 @@ $ interp --x=2 --y=10 s18.aptop
 x = 256, y = 0, z = 1024
 ```
 
-### s19: Half of an even positive number (slides 39-39, 11 s)
+### s19: Half of an even positive number (slides 39-39, 13 s)
 
 The program does not change.
+
+- Proved (`EvenPosP 2`, 9 steps, 9 checked by law):
+
+```
+    EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 substitution law
+=   EvenPosP ⟸ x:= x×x. y div 2 > 0 ⇒ z′ = z×x^(y div 2)                substitution law
+=   EvenPosP ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))                   definition of EvenPosP
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ⇐ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))    portation
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ z′ = z×(x×x)^(y div 2))      half
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ z′ = z×(x×x)^(y div 2))      discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×(x×x)^(y div 2)                square
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+```
 
 Nothing open.
 
@@ -518,21 +626,10 @@ EvenP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in
 even y ⇒ z′ = z×x^y
 ```
 
-- To prove (`refineOddP'.proof.parity`):
+- To prove (`refineOddP'.proof`):
 
 ```
-  (even (y-1) ⇒ z′ = z×x×x^(y-1))
-∧ odd y
-⇒ even (y-1)
-```
-
-- To prove (`refineOddP'.proof.product`):
-
-```
-  odd y
-∧ even (y-1)
-∧ z′ = z×x×x^(y-1)
-⇒ z′ = z×x^y
+    OddP ⟸ z:= z×x. y:= y–1. EvenP
 ```
 
 Run:
@@ -550,6 +647,22 @@ The program does not change.
 
 ```
 even y ⇒ z′ = z×x^y
+```
+
+- Proved (`OddP refinement 1`, 10 steps, 10 checked by law):
+
+```
+    OddP ⟸ z:= z×x. y:= y–1. EvenP                                      definition of EvenP
+=   OddP ⟸ z:= z×x. y:= y–1. even y ⇒ z′ = z×x^y                        substitution law
+=   OddP ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ z′ = z×x^(y–1))            substitution law
+=   OddP ⇐ y–1: nat ∧ (even (y–1) ⇒ z′ = z×x×x^(y–1))                   odd less one
+=   OddP ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))                        definition of OddP
+=   (odd y ⇒ z′ = z×x^y) ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1))        portation
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ⇒ z′ = z×x×x^(y–1)) ∧ odd y          discharge
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ z′ = z×x×x^(y–1))                  odd positive
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x×x^(y–1))          power
+=   z′ = z×x^y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ z′ = z×x^y)                specialization
+=   ⊤
 ```
 
 Run:
@@ -570,19 +683,13 @@ EvenP ⇐ if y=0 then ok else EvenPosP fi
 - To prove (`refineEvenP.proof.zero`):
 
 ```
-  y=0
-∧ ok
-∧ even y
-⇒ z′ = z×x^y
+    EvenP ⇐ y = 0 ∧ ok
 ```
 
 - To prove (`refineEvenP.proof.positive`):
 
 ```
-  y⧧0
-∧ (even y ∧ y>0 ⇒ z′ = z×x^y)
-∧ even y
-⇒ z′ = z×x^y
+    EvenP ⇐ ¬y = 0 ∧ EvenPosP
 ```
 
 Run:
@@ -596,6 +703,38 @@ x = 256, y = 0, z = 1024
 
 The program does not change.
 
+- Proved (`EvenP zero`, 5 steps, 5 checked by law):
+
+```
+    EvenP ⇐ y = 0 ∧ ok                              definition of EvenP
+=   (even y ⇒ z′ = z×x^y) ⇐ y = 0 ∧ ok              definition of P
+=   (even y ⇒ P) ⇐ y = 0 ∧ ok                       portation
+=   P ⇐ even y ∧ (y = 0 ∧ ok)                       specialization
+⇐   P ⇐ y = 0 ∧ ok                                  P zero
+=   ⊤
+```
+
+- Proved (`EvenP positive`, 5 steps, 5 checked by law):
+
+```
+    EvenP ⇐ ¬y = 0 ∧ EvenPosP                                           positive
+=   EvenP ⇐ y > 0 ∧ EvenPosP                                            definition of EvenP, definition of EvenPosP
+=   (even y ⇒ z′ = z×x^y) ⇐ y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y)       portation
+=   z′ = z×x^y ⇐ even y ∧ (y > 0 ∧ (even y ∧ y > 0 ⇒ z′ = z×x^y))       discharge
+=   z′ = z×x^y ⇐ even y ∧ y > 0 ∧ z′ = z×x^y                            specialization
+=   ⊤
+```
+
+- Proved (`EvenP refinement 1`, 4 steps, 4 checked by law):
+
+```
+    EvenP ⇐ if y = 0 then ok else EvenPosP fi                           refinement by cases
+=   (EvenP ⇐ y = 0 ∧ ok) ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                  EvenP zero
+=   ⊤ ∧ (EvenP ⇐ ¬y = 0 ∧ EvenPosP)                                     EvenP positive
+=   ⊤ ∧ ⊤                                                               identity
+=   ⊤
+```
+
 Nothing open.
 
 Run:
@@ -605,11 +744,11 @@ $ interp --x=2 --y=10 s23.aptop
 x = 256, y = 0, z = 1024
 ```
 
-**The checker catches:** the two spoken arguments, "half of it is at least 1" and "subtract 1 and it is even", become the obligations `y/2>0` and `even (y-1)`. Also, when Hehner asks "have we already - no", the panel shows the answer: one specification is still to refine.
+**Ampheck catches:** the two spoken arguments, "half of it is at least 1" and "subtract 1 and it is even", become two steps, by the laws `half` and `odd less one`. Also, when Hehner asks "have we already - no", the panel shows the answer: one specification is still to refine.
 
 ## Scene 5: A better first test, and the flow charts
 
-Beats s24-s26, slides 44-50, 5:10 to 5:54.
+Beats s24-s26, slides 44-50, 5:18 to 6:02.
 
 Replace the first test. Then show the flow charts of slides 46-50 as they change, with nothing open.
 
@@ -624,17 +763,13 @@ P ⇐ if even y then EvenP else OddP fi
 - To prove (`refineP'.proof.even`):
 
 ```
-  even y
-∧ (even y ⇒ z′ = z×x^y)
-⇒ z′ = z×x^y
+    P ⇐ even y ∧ EvenP
 ```
 
 - To prove (`refineP'.proof.odd`):
 
 ```
-  ¬even y
-∧ (odd y ⇒ z′ = z×x^y)
-⇒ z′ = z×x^y
+    P ⇐ ¬even y ∧ OddP
 ```
 
 Run:
@@ -647,6 +782,37 @@ x = 256, y = 0, z = 1024
 ### s25: The fast program (slides 45-45, 8 s)
 
 The program does not change.
+
+- Proved (`P even`, 4 steps, 4 checked by law):
+
+```
+    P ⇐ even y ∧ EvenP                              definition of EvenP
+=   P ⇐ even y ∧ (even y ⇒ z′ = z×x^y)              discharge
+=   P ⇐ even y ∧ z′ = z×x^y                         definition of P
+=   P ⇐ even y ∧ P                                  specialization
+=   ⊤
+```
+
+- Proved (`P odd`, 5 steps, 5 checked by law):
+
+```
+    P ⇐ ¬even y ∧ OddP                              not even
+=   P ⇐ odd y ∧ OddP                                definition of OddP
+=   P ⇐ odd y ∧ (odd y ⇒ z′ = z×x^y)                discharge
+=   P ⇐ odd y ∧ z′ = z×x^y                          definition of P
+=   P ⇐ odd y ∧ P                                   specialization
+=   ⊤
+```
+
+- Proved (`P refinement 1`, 4 steps, 4 checked by law):
+
+```
+    P ⇐ if even y then EvenP else OddP fi           refinement by cases
+=   (P ⇐ even y ∧ EvenP) ∧ (P ⇐ ¬even y ∧ OddP)     P even
+=   ⊤ ∧ (P ⇐ ¬even y ∧ OddP)                        P odd
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
+```
 
 Nothing open.
 
@@ -670,11 +836,11 @@ $ interp --x=2 --y=10 s26.aptop
 x = 256, y = 0, z = 1024
 ```
 
-**The checker does not catch:** why this test is better. That is an argument about probability, and nothing here proves it.
+**Ampheck does not catch:** why this test is better. That is an argument about probability, and nothing here proves it.
 
 ## Scene 6: Add time
 
-Beats s27-s29, slides 51-55, 5:54 to 6:43.
+Beats s27-s29, slides 51-55, 6:02 to 6:51.
 
 Insert `t:= t+1` in the program. The old proof opens again and closes at once, and `t` appears in the run. Then run the program for `y` from 0 to 999 and show the table.
 
@@ -689,8 +855,7 @@ EvenPosP ⇐ x:= x×x. y:= y div 2. t:= t+1. PosP
 - To prove (`refineEvenPosP''.proof`):
 
 ```
-even y ∧ y>0 ⇒ z′ = z×x^y
-⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ z′ = z×x^y
+    EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP
 ```
 
 Run:
@@ -703,6 +868,16 @@ x = 256, y = 0, z = 1024, t = 3
 ### s28: The result does not depend on time (slides 51-51, 8 s)
 
 The program does not change.
+
+- Proved (`EvenPosP refinement 1`, 4 steps, 4 checked by law):
+
+```
+    EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP                      definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ z′ = z×x^y        substitution law
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ z′ = z×x^y                 definition of PosP
+=   EvenPosP ⟸ x:= x×x. y:= y div 2. PosP                               EvenPosP 2
+=   ⊤
+```
 
 Nothing open.
 
@@ -739,17 +914,17 @@ m = 1000, z = 1, y = 0, x = 1, t = 9, times = [0; 0; 1; 1; 2; 2; 2; 2; 3; 3; 3; 
 
 ## Scene 7: Prove the time bound
 
-Beats s30-s34, slides 56-56, 6:43 to 8:00.
+Beats s30-s34, slides 56-56, 6:51 to 8:14.
 
-Hehner leaves these proofs to the viewer. Open six obligations, close four, and stop on the two that matter. Then join the result and the time. End on the whole program, its run, and nothing open.
+Hehner leaves these proofs to the viewer. Open six obligations, close four, and stop on the two that matter. Then join the result and the time, with nothing open.
 
-### s30: Bound the time by log y (slides 56-56, 17 s)
+### s30: Bound the time by log y (slides 56-56, 20 s)
 
 New in the program:
 
 ```
-Start ⇐ z:= 1. T
-T ⇐ if even y then EvenT else OddT fi
+Start ⇐ z:= 1. Time
+Time ⇐ if even y then EvenT else OddT fi
 EvenT ⇐ if y=0 then ok else EvenPosT fi
 OddT ⇐ z:= z×x. y:= y-1. EvenT
 EvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT
@@ -759,43 +934,37 @@ PosT ⇐ if even y then EvenPosT else OddT fi
 - To prove (`timeZ.proof`):
 
 ```
-T
-⇐ z:= 1. T
+    Start ⟸ z:= 1. Time
 ```
 
 - To prove (`timeP.proof`):
 
 ```
-T
-⇐ if even y then even y ⇒ T else odd y ⇒ T fi
+    Time ⇐ if even y then EvenT else OddT fi
 ```
 
 - To prove (`timeEven.proof`):
 
 ```
-even y ⇒ T
-⇐ if y=0 then ok else even y ∧ y>0 ⇒ T fi
+    EvenT ⇐ if y = 0 then ok else EvenPosT fi
 ```
 
 - To prove (`timeOdd.proof`):
 
 ```
-odd y ⇒ T
-⇐ z:= z×x. y:= y-1. even y ⇒ T
+    OddT ⟸ z:= z×x. y:= y–1. EvenT
 ```
 
 - To prove (`timeEvenPos.proof`):
 
 ```
-even y ∧ y>0 ⇒ T
-⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T
+    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT
 ```
 
 - To prove (`timePos.proof`):
 
 ```
-y>0 ⇒ T
-⇐ if even y then even y ∧ y>0 ⇒ T else odd y ⇒ T fi
+    PosT ⇐ if even y then EvenPosT else OddT fi
 ```
 
 Run:
@@ -812,15 +981,117 @@ The program does not change.
 - To prove (`timeOdd.proof`):
 
 ```
-odd y ⇒ T
-⇐ z:= z×x. y:= y-1. even y ⇒ T
+    OddT ⟸ z:= z×x. y:= y–1. EvenT
 ```
 
 - To prove (`timeEvenPos.proof`):
 
 ```
-even y ∧ y>0 ⇒ T
-⇐ x:= x×x. y:= y/2. t:= t+1. y>0 ⇒ T
+    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT
+```
+
+- Proved (`Start refinement 1`, 4 steps, 4 checked by law):
+
+```
+    Start ⟸ z:= 1. Time                                                definition of Time
+=   Start ⟸ z:= 1. if y = 0 then t′ = t else t′ ≤ t + log y fi          substitution law
+=   Start ⟸ if y = 0 then t′ = t else t′ ≤ t + log y fi                 definition of Time, definition of Start
+=   Start ⟸ Start                                                      reflexive
+=   ⊤
+```
+
+- Proved (`Time even`, 3 steps, 3 checked by law):
+
+```
+    Time ⇐ even y ∧ EvenT                           definition of EvenT
+=   Time ⇐ even y ∧ (even y ⇒ Time)                 discharge
+=   Time ⇐ even y ∧ Time                            specialization
+=   ⊤
+```
+
+- Proved (`Time odd`, 4 steps, 4 checked by law):
+
+```
+    Time ⇐ ¬even y ∧ OddT                           not even
+=   Time ⇐ odd y ∧ OddT                             definition of OddT
+=   Time ⇐ odd y ∧ (odd y ⇒ Time)                   discharge
+=   Time ⇐ odd y ∧ Time                             specialization
+=   ⊤
+```
+
+- Proved (`Time refinement 1`, 4 steps, 4 checked by law):
+
+```
+    Time ⇐ if even y then EvenT else OddT fi        refinement by cases
+=   (Time ⇐ even y ∧ EvenT) ∧ (Time ⇐ ¬even y ∧ OddT)    Time even
+=   ⊤ ∧ (Time ⇐ ¬even y ∧ OddT)                     Time odd
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
+```
+
+- Proved (`EvenT zero`, 7 steps, 7 checked by law):
+
+```
+    EvenT ⇐ y = 0 ∧ ok                                                                     definition of EvenT
+=   (even y ⇒ Time) ⇐ y = 0 ∧ ok                                                           portation
+=   Time ⇐ even y ∧ (y = 0 ∧ ok)                                                           specialization
+⇐   Time ⇐ y = 0 ∧ ok                                                                      definition of Time, ok
+=   if y = 0 then t′ = t else t′ ≤ t + log y fi ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)    context
+=   if ⊤ then t′ = t else t′ ≤ t + log y fi ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)        case base
+=   t′ = t ⇐ y = 0 ∧ (x′ = x ∧ y′ = y ∧ z′ = z ∧ t′ = t)                                   specialization
+=   ⊤
+```
+
+- Proved (`EvenT positive`, 5 steps, 5 checked by law):
+
+```
+    EvenT ⇐ ¬y = 0 ∧ EvenPosT                                       positive
+=   EvenT ⇐ y > 0 ∧ EvenPosT                                        definition of EvenT, definition of EvenPosT
+=   (even y ⇒ Time) ⇐ y > 0 ∧ (even y ∧ y > 0 ⇒ Time)               portation
+=   Time ⇐ even y ∧ (y > 0 ∧ (even y ∧ y > 0 ⇒ Time))               discharge
+=   Time ⇐ even y ∧ y > 0 ∧ Time                                    specialization
+=   ⊤
+```
+
+- Proved (`EvenT refinement 1`, 4 steps, 4 checked by law):
+
+```
+    EvenT ⇐ if y = 0 then ok else EvenPosT fi                       refinement by cases
+=   (EvenT ⇐ y = 0 ∧ ok) ∧ (EvenT ⇐ ¬y = 0 ∧ EvenPosT)              EvenT zero
+=   ⊤ ∧ (EvenT ⇐ ¬y = 0 ∧ EvenPosT)                                 EvenT positive
+=   ⊤ ∧ ⊤                                                           identity
+=   ⊤
+```
+
+- Proved (`PosT even`, 4 steps, 4 checked by law):
+
+```
+    PosT ⇐ even y ∧ EvenPosT                                        definition of PosT, definition of EvenPosT
+=   (y > 0 ⇒ Time) ⇐ even y ∧ (even y ∧ y > 0 ⇒ Time)               portation
+=   Time ⇐ even y ∧ (even y ∧ y > 0 ⇒ Time) ∧ y > 0                 discharge
+=   Time ⇐ even y ∧ y > 0 ∧ Time                                    specialization
+=   ⊤
+```
+
+- Proved (`PosT odd`, 5 steps, 5 checked by law):
+
+```
+    PosT ⇐ ¬even y ∧ OddT                                           not even
+=   PosT ⇐ odd y ∧ OddT                                             definition of PosT, definition of OddT
+=   (y > 0 ⇒ Time) ⇐ odd y ∧ (odd y ⇒ Time)                         discharge
+=   (y > 0 ⇒ Time) ⇐ odd y ∧ Time                                   portation
+=   Time ⇐ y > 0 ∧ (odd y ∧ Time)                                   specialization
+=   ⊤
+```
+
+- Proved (`PosT refinement 1`, 4 steps, 4 checked by law):
+
+```
+    PosT ⇐ if even y then EvenPosT else OddT fi                     refinement by cases
+=   (PosT ⇐ even y ∧ EvenPosT) ∧ (PosT ⇐ ¬even y ∧ OddT)            PosT even
+=   ⊤ ∧ (PosT ⇐ ¬even y ∧ OddT)                                     PosT odd
+=   ⊤ ∧ ⊤                                                           identity
+=   ⊤
 ```
 
 Run:
@@ -837,21 +1108,27 @@ The program does not change.
 - To prove (`timeOdd.proof`):
 
 ```
-  odd y
-∧ y-1⧧0
-∧ t′ ≤ t+floor (log (y-1))
-⇒ t′ ≤ t+floor (log y)
+    OddT ⟸ z:= z×x. y:= y–1. EvenT                                                  definition of EvenT, definition of Time
+=   OddT ⟸ z:= z×x. y:= y–1. even y ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law
+=   OddT ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    substitution law
+=   OddT ⟸ y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    odd less one
+=   OddT ⟸ y–1: nat ∧ (odd y ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    log bound
+⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log (y–1))
 ```
 
 - To prove (`timeEvenPos.proof`):
 
 ```
-  even y
-∧ y>0
-∧ y≥2
-∧ y/2>0
-∧ t′ ≤ t+1+floor (log (y/2))
-⇒ t′ ≤ t+floor (log y)
+    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT                                  definition of PosT, definition of Time
+=   EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law
+=   EvenPosT ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ if y = 0 then t′ = t+1 else t′ ≤ t+1 + log y fi    substitution law
+=   EvenPosT ⟸ x:= x×x. y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi    substitution law
+=   EvenPosT ⟸ (y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi)    log bound
+⇐   EvenPosT ⟸ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                             definition of EvenPosT
+=   (even y ∧ y > 0 ⇒ Time) ⇐ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))              portation
+=   Time ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                half
+=   Time ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ t′ ≤ t+1 + log (y div 2))                      discharge
+=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t+1 + log (y div 2)
 ```
 
 Run:
@@ -865,6 +1142,53 @@ x = 256, y = 0, z = 1024, t = 3
 
 The program does not change.
 
+- Proved (`Time positive`, 5 steps, 5 checked by law):
+
+```
+    y > 0 ⇒ (Time = (t′ ≤ t + log y))                                                definition of Time
+=   y > 0 ⇒ (if y = 0 then t′ = t else t′ ≤ t + log y fi = (t′ ≤ t + log y))         not zero
+=   y > 0 ⇒ (if ⊥ then t′ = t else t′ ≤ t + log y fi = (t′ ≤ t + log y))             case base
+=   y > 0 ⇒ ((t′ ≤ t + log y) = (t′ ≤ t + log y))                                    reflexive
+=   y > 0 ⇒ ⊤                                                                        base
+=   ⊤
+```
+
+- Proved (`OddT refinement 1`, 12 steps, 12 checked by law):
+
+```
+    OddT ⟸ z:= z×x. y:= y–1. EvenT                                                  definition of EvenT, definition of Time
+=   OddT ⟸ z:= z×x. y:= y–1. even y ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law
+=   OddT ⟸ z:= z×x. y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    substitution law
+=   OddT ⟸ y–1: nat ∧ (even (y–1) ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    odd less one
+=   OddT ⟸ y–1: nat ∧ (odd y ⇒ if y–1 = 0 then t′ = t else t′ ≤ t + log (y–1) fi)    log bound
+⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log (y–1))                                  log monotonic
+⇐   OddT ⟸ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y)                                      definition of OddT
+=   (odd y ⇒ Time) ⇐ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y)                            portation
+=   Time ⇐ y–1: nat ∧ (odd y ⇒ t′ ≤ t + log y) ∧ odd y                              discharge
+=   Time ⇐ y–1: nat ∧ (odd y ∧ t′ ≤ t + log y)                                      odd positive
+=   Time ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ t′ ≤ t + log y)                              Time positive
+=   t′ ≤ t + log y ⇐ y–1: nat ∧ (odd y ∧ y > 0 ∧ t′ ≤ t + log y)                    specialization
+=   ⊤
+```
+
+- Proved (`EvenPosT refinement 1`, 12 steps, 12 checked by law):
+
+```
+    EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT                                  definition of PosT, definition of Time
+=   EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. y > 0 ⇒ if y = 0 then t′ = t else t′ ≤ t + log y fi    substitution law
+=   EvenPosT ⟸ x:= x×x. y:= y div 2. y > 0 ⇒ if y = 0 then t′ = t+1 else t′ ≤ t+1 + log y fi    substitution law
+=   EvenPosT ⟸ x:= x×x. y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi    substitution law
+=   EvenPosT ⟸ (y div 2 > 0 ⇒ if y div 2 = 0 then t′ = t+1 else t′ ≤ t+1 + log (y div 2) fi)    log bound
+⇐   EvenPosT ⟸ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                             definition of EvenPosT
+=   (even y ∧ y > 0 ⇒ Time) ⇐ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))              portation
+=   Time ⇐ even y ∧ y > 0 ∧ (y div 2 > 0 ⇒ t′ ≤ t+1 + log (y div 2))                half
+=   Time ⇐ even y ∧ y > 0 ∧ (y > 0 ⇒ t′ ≤ t+1 + log (y div 2))                      discharge
+=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t+1 + log (y div 2)                                log half
+=   Time ⇐ even y ∧ y > 0 ∧ t′ ≤ t + log y                                          Time positive
+=   t′ ≤ t + log y ⇐ even y ∧ y > 0 ∧ t′ ≤ t + log y                                specialization
+=   ⊤
+```
+
 Nothing open.
 
 Run:
@@ -874,7 +1198,7 @@ $ interp --x=2 --y=10 s33.aptop
 x = 256, y = 0, z = 1024, t = 3
 ```
 
-### s34: Result and time together (slides 56-56, 19 s)
+### s34: Result and time together (slides 56-56, 22 s)
 
 New in the program:
 
@@ -896,16 +1220,103 @@ $ interp --x=2 --y=10 s34.aptop
 x = 256, y = 0, z = 1024, t = 3
 ```
 
-**The checker catches:** the bound depends on two facts about the log. It never decreases, and halving takes exactly one from it. The second needs `y≥2`, which comes from `even y` and `y>0`.
+**Ampheck catches:** the bound depends on two facts about the log. It never decreases, and halving takes exactly one from it. The second is the law `log half`, and it needs `even y` and `y > 0`.
+
+## Scene 8: Here it is in b4
+
+Beats s35-s36, slides 87-87, 8:14 to 8:56.
+
+Hehner ends with "here it is in C" (slide 87). We compile to b4 instead. Replace the program with the b4 code, then run it. Point at one refinement and its block: `OddPT` is `@z @x ml !z`, then `@y li $1 sb !y`, then a call of `_EvenPT`. `@x` fetches a variable, `!x` stores it, `li` puts a number on the stack, `ml` multiplies, `dv` divides, `md` is the remainder, `rt` returns.
+
+### s35: Here it is in b4 (slides 87-87, 22 s)
+
+The b4 code, in place of the program:
+
+```
+:0100
+:_Start
+      li $1 !z
+      _PT
+      rt
+:_PT
+      @y li $2 md li $0 eq nt h0 07 jm >L1
+      _EvenPT
+      jm >L2
+:L1
+      _OddPT
+:L2
+      rt
+:_EvenPT
+      @y li $0 eq nt h0 07 jm >L3
+      jm >L4
+:L3
+      _EvenPosPT
+:L4
+      rt
+:_OddPT
+      @z @x ml !z
+      @y li $1 sb !y
+      _EvenPT
+      rt
+:_EvenPosPT
+      @x @x ml !x
+      @y li $2 dv !y
+      @t li $1 ad !t
+      _PosPT
+      rt
+:_PosPT
+      @y li $2 md li $0 eq nt h0 07 jm >L5
+      _EvenPosPT
+      jm >L6
+:L5
+      _OddPT
+:L6
+      rt
+:main
+      _Start
+      hl
+:0201 :x
+:0205 :y
+:0209 :z
+:020D :t
+```
+
+Nothing open.
+
+Run:
+
+```
+$ interp --b4-code --x=2 --y=10 s34.aptop
+# 242 bytes
+```
+
+### s36: Run it on the b4 machine (slides 87-87, 20 s)
+
+The b4 code stays.
+
+Nothing open.
+
+Run:
+
+```
+$ interp --b4 --x=2 --y=10 s34.aptop
+x = 256, y = 0, z = 1024, t = 3, time = 0
+```
+
+**Say this honestly:** the compiler is proved correct as long as each value fits in 32 bits and the stacks do not overflow. The reader of the program text, and the printer of the b4 code, are tested, not proved. The printer's text is assembled again by b4's own assembler, and must give the same bytes.
 
 ## Limits to state on screen or in the description
 
-- **Proved** (Lean checks it): each refinement of each step, when its obligations are closed. This includes the bound `t′ ≤ t + log y` in s30-s34. The programs on the screen are translated by a script from the refinements that Lean checks. The script itself is tested, not proved.
+- **Proved by Ampheck, for whole numbers:** each refinement of the result (s02-s28) and of the time (s30-s33). Each step of each calculation is checked by a law. Lean then proves the same calculations again, with no automation.
+- **Whole numbers only:** Hehner's `x` and `z` are rational, but Ampheck has only integers. Lean has a separate proof of each refinement for rational `x` and `z`.
+- **Proved by Lean, not by Ampheck:** the last step, s34, which joins the result and the time. Ampheck has no calculation for it yet.
+- **Tested, not proved:** the script that writes the program from the refinements in Lean, and that finds the calculation for each refinement.
 - **Only run:** every number in a `run`, and the time table and exact time in s29.
-- The specifications are about rational `x` and `z`. The interpreter has integers and single-precision reals. The runs with 1.5 are exact, but in general a real run is rounded.
+- The interpreter has integers and single-precision reals. The runs with 1.5 are exact, but in general a real run is rounded.
 - The slide's `y/2` is `y div 2` in the program, because `/` always gives a real in the interpreter. For even `y` they are equal.
-- The obligations write `floor (log y)`, because that is what Lean checks. Slide 56 writes `log y`. For whole-number times the two bounds are the same, but this repo does not prove that.
+- `log y` is rounded down in the program's comments and in the calculations, with `log 0 = 0`. Slide 56 has the real logarithm. For whole-number times the two bounds are the same, but this repo does not prove that.
 - A correct refinement does not have to be executable or stop. The runs show that this program does, for the inputs shown.
-- Ampheck did not check this example. See `ampheck-note.md`.
+- The b4 code is for whole numbers. With `x = 1.5` the compiler makes other code, with operations for reals.
+- What Ampheck got for this video, and what it still cannot do, is in `ampheck-note.md`.
 - What the interpreter cannot say yet is in `interpreter-gaps.md`.
-- Fibonacci, slides 57-87, is not covered.
+- Fibonacci, slides 57-86, is not covered.

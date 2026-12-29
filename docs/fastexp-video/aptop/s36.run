@@ -1,0 +1,8 @@
+$ interp --b4 --x=2 --y=10 s34.aptop
+x = 256, y = 0, z = 1024, t = 3, time = 0
+$ interp --b4 --x=3 --y=5 s34.aptop
+x = 81, y = 0, z = 243, t = 2, time = 0
+$ interp --b4 --x=7 --y=0 s34.aptop
+x = 7, y = 0, z = 1, t = 0, time = 0
+$ interp --b4 --x=2 --y=30 s34.aptop
+x = 65536, y = 0, z = 1073741824, t = 4, time = 0

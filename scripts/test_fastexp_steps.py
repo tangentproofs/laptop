@@ -8,6 +8,7 @@
 import contextlib, glob, io, json, os, re, tempfile, unittest
 from unittest import mock
 
+import calculations
 import fastexp_steps as fs
 import hehner
 
@@ -18,6 +19,12 @@ JSON = fs.JSON
 def read(path):
     with open(path) as f:
         return f.read()
+
+
+def checked(path):
+    """The answer of Ampheck when each step is checked by a law."""
+    _, calcs = calculations.parse(path, read(path))
+    return "".join(f"{c.name}: S — {c.steps} steps, {c.steps} checked by law\n" for c in calcs)
 
 
 def transcript(run):
@@ -39,7 +46,7 @@ class Committed(unittest.TestCase):
         """Programs, obligations, narration and ids: all follow from the sources in the repo."""
         def extract(path):
             s = next(s for s in self.steps if s["lean_file"] == path)
-            found = [g["lean"] for g in s["holes"] + s["goals"]]
+            found = [x for g in s["holes"] + s["goals"] for x in g["lean"]]
             return sorted(found, key=lambda g: (g["line"], g["col"]))
 
         def run_step(name, text, runs):
@@ -47,18 +54,26 @@ class Committed(unittest.TestCase):
             self.assertEqual(runs, [a for a, _ in transcript(s["run"])], name)
             return s["run"]
 
-        with mock.patch.object(fs, "extract", extract), mock.patch.object(fs, "run_step", run_step), \
-                mock.patch("builtins.print"):
+        def b4_step(name, text):
+            return read(f"{fs.APTOP}/s34.b4"), self.steps[34]["run"]
+
+        def b4_run(name, text):
+            self.assertEqual(self.steps[33]["code"], text)
+            self.assertEqual(fs.B4_RUNS, [a[1:] for a, _ in transcript(self.steps[35]["run"])])
+            return self.steps[35]["run"]
+
+        with mock.patch.multiple(fs, extract=extract, run_step=run_step, ampheck=checked, b4_step=b4_step,
+                                 b4_run=b4_run), mock.patch("builtins.print"):
             out = fs.build()
         for path, text in out.items():
             self.assertEqual(text, read(path), path)
         self.assertEqual(set(glob.glob(f"{fs.APTOP}/s*")), set(out) - {JSON})
 
     def test_every_sorry_has_one_item_at_its_place(self):
-        for s in self.steps:
+        for s in self.steps[:34]:
             want = [(n, m.start()) for n, line in enumerate(read(s["lean_file"]).split("\n"), 1)
                     for m in re.finditer(r"\bsorry\b", line)]
-            got = sorted((g["lean"]["line"], g["lean"]["col"]) for g in s["holes"] + s["goals"])
+            got = sorted((x["line"], x["col"]) for g in s["holes"] + s["goals"] for x in g["lean"])
             self.assertEqual(want, got, s["id"])
 
     def test_items_point_at_their_refinement(self):
@@ -75,7 +90,8 @@ class Committed(unittest.TestCase):
         for s in self.steps:
             shown = [s["narration"], s["code"], s["run"], *s["refinement"].values()]
             for g in s["holes"] + s["goals"]:
-                shown += [g["text"], *g.get("hyps", []), g.get("target", "")]
+                shown.append(g["text"])
+            shown += [p["text"] for p in s["proofs"]]
             for text in shown:
                 self.assertNotRegex(text, r"Lean|sorry|⊢|\bs'?\.|Spec|assign|fun |Even |Odd |Nat|↑|<= |\*", s["id"])
 
@@ -83,9 +99,14 @@ class Committed(unittest.TestCase):
         for s in self.steps:
             runs = transcript(s["run"])
             self.assertTrue(runs, s["id"])
+            if s["id"] == "s35":
+                self.assertEqual("# 242 bytes", runs[0][1])
+                continue
+            runs = [([a for a in args if a != "--b4"], line) for args, line in runs]
             for args, line in runs:
                 fs.check_run(s["id"], args, line)
-            self.assertEqual("t:= t+1" in s["code"], " t = " in s["run"] or "times" in s["run"], s["id"])
+            timed = "t:= t+1" in s["code"] or "@t li $1 ad !t" in s["code"]
+            self.assertEqual(timed, " t = " in s["run"] or "times" in s["run"], s["id"])
 
     def test_the_time_table_of_slide_52(self):
         s = self.steps[28]
@@ -101,13 +122,14 @@ class Committed(unittest.TestCase):
             self.assertEqual(bool(s["holes"]), "^" in programs, s["id"])
 
     def test_last_step_is_complete(self):
-        last = self.steps[-1]
+        last = self.steps[33]
         self.assertNotIn("sorry", read(last["lean_file"]))
         self.assertEqual([], last["holes"] + last["goals"])
 
     def test_slides_in_order(self):
         at = 1
-        for s in self.steps:
+        self.assertEqual([[87, 87]] * 2, [s["slides"] for s in self.steps[34:]])
+        for s in self.steps[:34]:
             a, b = s["slides"]
             self.assertTrue(at <= a <= at + 1 and a <= b, s["id"])
             at = b
@@ -125,13 +147,45 @@ class Committed(unittest.TestCase):
     def test_the_short_refinement_is_one_of_the_step(self):
         """The hand-written `refinement` is a refinement that the step's Lean file states."""
         special = {"s01", "s26", "s29", "s30", "s31", "s34"}
-        for s in self.steps:
+        for s in self.steps[:34]:
             source = read(s["lean_file"])
             defs = hehner.definitions(*map(read, fs.DEFS), source)
             stated = [(hehner.show(a, defs), hehner.show(b, defs).replace(" fi", ""))
                       for _, a, b in hehner.refinements(source, defs) if b]
             pair = (s["refinement"]["lhs"], s["refinement"]["rhs"])
             self.assertEqual(s["id"] not in special, pair in stated, s["id"])
+
+    def test_each_goal_is_the_start_of_the_proof_that_closes_it(self):
+        left = {}
+        for s in self.steps:
+            proved = {p["statement"]: p for p in s["proofs"]}
+            for i in s["diff"]["goals_closed"]:
+                g = left.pop(i)
+                self.assertTrue(proved[g["statement"]]["text"].startswith(g["text"]), i)
+            for g in s["goals"]:
+                old = left.get(g["id"])
+                if old:
+                    self.assertTrue(g["text"].startswith(old["text"]), g["id"])
+                left[g["id"]] = g
+        self.assertEqual({}, left)
+
+    def test_each_refinement_of_the_final_programs_has_a_calculation_in_the_video(self):
+        """All six for the result (s28), all six for the time (s33), and none only used by name."""
+        seen = {calculations.same(p["statement"]) for s in self.steps for p in s["proofs"]}
+        for n in (27, 32):
+            rules = [l for l in self.steps[n]["code"].split("\n") if " ⇐ " in l and not l.startswith("--")]
+            self.assertEqual(6, len(rules))
+            for l in rules:
+                self.assertIn(calculations.same(l), seen)
+        shown = [p["calculation"] for s in self.steps for p in s["proofs"]]
+        self.assertEqual(len(shown), len(set(shown)))
+        self.assertEqual(sorted(shown), sorted(c.name for p in fs.CALCS for c in calculations.parse(p, read(p))[1]))
+
+    def test_the_b4_code_calls_each_refinement_by_its_name(self):
+        code = self.steps[34]["code"]
+        self.assertEqual(code, read(f"{fs.APTOP}/s34.b4"))
+        for name in re.findall(r"^(\w+) ⇐ ", self.steps[33]["code"], re.M):
+            self.assertIn(f"\n:_{name}\n", code)
 
     def test_storyboard_shows_the_same_step(self):
         text = read(f"{fs.DOC}/storyboard.md")
@@ -142,6 +196,9 @@ class Committed(unittest.TestCase):
             for g in items:
                 self.assertIn(g["text"], part, s["id"])
             self.assertEqual(len(items), part.count("\n- To "), s["id"])
+            for p in s["proofs"]:
+                self.assertIn(p["text"], part, s["id"])
+            self.assertEqual(len(s["proofs"]), part.count("\n- Proved"), s["id"])
             self.assertIn(s["run"].strip().split("\n")[1], part, s["id"])
         self.assertIn(f"Length: {sum(s['dur'] for s in self.steps)} seconds", text)
 
@@ -153,28 +210,22 @@ class Translate(unittest.TestCase):
         self.defs = hehner.definitions(*(read(os.path.join(ROOT, p)) for p in fs.DEFS))
 
     def fact(self, text):
-        return hehner.fact(text, self.defs)
+        return hehner.show(hehner.Reader(text, self.defs).all(), self.defs)
 
     def test_facts(self):
         for lean, want in {
             "s'.z = 1 * s.x ^ s.y": "z′ = 1×x^y",
             "0 < s.y / 2": "y/2>0",
             "2 ≤ s.y": "y≥2",
+            "T": "Time",
             "¬s.y - 1 = 0": "y-1⧧0",
             "¬Even s.y": "¬even y",
             "Even (s.y - 1)": "even (y-1)",
             "s'.z = s.z * (s.x * s.x) ^ (s.y / 2)": "z′ = z×(x×x)^(y/2)",
-            "s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))": "t′ ≤ t+1+floor (log (y/2))",
+            "s'.t ≤ s.t + 1 + ↑(Nat.log 2 (s.y / 2))": "t′ ≤ t+1+log (y/2)",
             "ok s s'": "ok",
-            "PosP s s'": "y>0 ⇒ z′ = z×x^y",
-            "T s s'": "if y=0 then t′ = t else t′ ≤ t+floor (log y) fi",
         }.items():
             self.assertEqual(want, self.fact(lean))
-
-    def test_a_changed_state_is_substituted(self):
-        self.assertEqual(
-            "y/2>0 ⇒ z′ = z×(x×x)^(y/2)",
-            self.fact("PosP { x := s.x * s.x, z := s.z, y := s.y / 2, t := s.t } s'"))
 
     def test_parentheses_stay_where_they_matter(self):
         for lean, want in {
@@ -191,14 +242,6 @@ class Translate(unittest.TestCase):
                      "PosP { x := s.x } s'", "ok { x := s.x, z := s.z, y := s.y, t := s.t } s'", ""):
             with self.assertRaises(hehner.Unread, msg=lean):
                 self.fact(lean)
-
-    def test_an_obligation_keeps_every_fact(self):
-        facts, target, text = hehner.obligation(
-            ["s : ES", "s' : ES", "he : Even s.y", "h : EvenP s s'"], "P s s'", self.defs)
-        self.assertEqual(["even y", "even y ⇒ z′ = z×x^y"], facts)
-        self.assertEqual("  even y\n∧ (even y ⇒ z′ = z×x^y)\n⇒ z′ = z×x^y", text)
-        with self.assertRaises(hehner.Unread):
-            hehner.obligation(["n : ℕ"], "P s s'", self.defs)
 
     def test_a_refinement_that_cannot_be_read_is_refused(self):
         for source in ("def a : Refinement P where\n  proof := x\n", "theorem a : 0 < s.y := x\n"):
@@ -241,6 +284,76 @@ class Runs(unittest.TestCase):
                 self.refused(fs.interp, [], "s", "ok")
 
 
+    def test_b4_must_agree_with_the_interpreter(self):
+        with mock.patch.object(fs, "B4_RUNS", [["--x=2", "--y=3"]]):
+            with mock.patch.object(fs, "interp", side_effect=["x = 4, z = 8, time = 0\n", "x = 4, z = 8\n"]):
+                self.assertIn("--b4 --x=2", fs.b4_run("s", ""))
+            with mock.patch.object(fs, "interp", side_effect=["x = 2, z = 8, time = 0\n", "x = 4, z = 8\n"]):
+                self.refused(fs.b4_run, "s", "")
+
+    def test_the_b4_code_must_be_the_same_for_each_run(self):
+        with mock.patch.object(fs, "interp", side_effect=lambda args, *_: f"# 1 bytes\n{args[1]}\n"):
+            self.refused(fs.b4_step, "s", "")
+
+    def test_ampheck_fails_or_is_not_there(self):
+        with mock.patch.object(fs, "AMPHECK", "/no/such/ampheck"):
+            self.refused(fs.ampheck, "f")
+        with mock.patch.object(fs.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="", stderr="")):
+            self.refused(fs.ampheck, "f")
+
+
+class Calculations(unittest.TestCase):
+    """A calculation is shown only when Ampheck checked it, and for the refinement that it proves."""
+
+    TEXT = ("# note\nspec P = y > 0\n\nrefine P ⟸ y:= y–1. P\n    P ⟸ y:= y–1. P    law one, helper\n"
+            "=   P ⇐ P         reflexive\n=   ⊤\n\ntheorem helper: P ⇐ y = 0 ∧ ok\n"
+            "    P ⇐ y = 0 ∧ ok    base\n=   ⊤\n")
+    SAID = "P refinement 1: S — 2 steps, 2 checked by law\nhelper: S — 1 steps, 1 checked by law\n"
+
+    def book(self, text=TEXT, said=SAID):
+        return calculations.Book([("f", text, said)])
+
+    def test_found_by_statement_whatever_the_spaces(self):
+        c = self.book().find("P ⇐ y:= y-1. P")
+        self.assertEqual(("P refinement 1", 2), (c.name, c.steps))
+        self.assertEqual("    P ⟸ y:= y–1. P", c.text(1))
+        self.assertEqual("    P ⟸ y:= y–1. P    law one, helper\n=   P ⇐ P", c.text(2))
+        for n in (0, 3):
+            with self.assertRaises(calculations.Unproved):
+                c.text(n)
+        with self.assertRaises(calculations.Unproved):
+            self.book().find("P ⇐ y:= y-2. P")
+
+    def test_what_a_calculation_uses(self):
+        b = self.book()
+        self.assertEqual(["helper"], [c.name for c in b.uses(b.find("P ⇐ y:= y-1. P"))])
+
+    def test_an_answer_that_is_not_all_by_law_is_refused(self):
+        for said in (self.SAID.replace("2 checked by law", "1 checked by law, 1 left to Lean"), "",
+                     self.SAID.split("\n")[0], self.SAID.replace("2 steps, 2", "1 steps, 1"),
+                     self.SAID + "other: S — 1 steps, 1 checked by law\n"):
+            with self.assertRaises(calculations.Unproved, msg=said):
+                self.book(said=said)
+
+    def test_two_calculations_of_one_statement_are_refused(self):
+        with self.assertRaises(calculations.Unproved):
+            self.book(self.TEXT.replace("P ⇐ y = 0 ∧ ok\n    P", "P ⇐ y:= y–1. P\n    P"))
+
+    def test_a_name_with_another_meaning_is_refused(self):
+        self.book().agree("-- P is  y>0\nP ⇐ ok")
+        for code in ("-- P is  y≥0\n", "-- Q is  y>0\n"):
+            with self.assertRaises(calculations.Unproved):
+                self.book().agree(code)
+
+    def test_the_cases_of_a_refinement(self):
+        line = "P ⇐ if y=0 then ok else Q fi"
+        self.assertEqual("P ⇐ y=0 ∧ ok", calculations.statement(line, "zero"))
+        self.assertEqual("P ⇐ ¬y=0 ∧ Q", calculations.statement(line, "positive"))
+        self.assertEqual(line, calculations.statement(line, None))
+        with self.assertRaises(calculations.Unproved):
+            calculations.statement("P ⇐ ok", "zero")
+
+
 class Script(unittest.TestCase):
     """The script refuses bad input and then keeps the old files."""
 
@@ -259,6 +372,10 @@ class Script(unittest.TestCase):
             os.makedirs(path)
         for path, text in zip(fs.DEFS, defs):
             self.write(path, text)
+        os.makedirs("Ampheck/Proofs")
+        for path in fs.CALCS:
+            self.write(path, "")
+        self.write(fs.CALCS[0], "spec Z = z′ = x^y\nspec P = z′ = z×x^y\n\nrefine Z ⟸ z:= 1. Z\n    Z    a law\n=   ⊤\n")
         self.write("lean-toolchain", "x\n")
         self.write(JSON, "old")
         self.sources(self.OPEN, self.DONE)
@@ -276,6 +393,7 @@ class Script(unittest.TestCase):
     def run_with(self, *found, args=()):
         with mock.patch.object(fs, "extract", side_effect=list(found)), \
                 mock.patch.object(fs, "run_step", return_value="$ interp s\nz = 1\n"), \
+                mock.patch.object(fs, "ampheck", lambda p: checked(p) if read(p) else "\n"), \
                 contextlib.redirect_stdout(io.StringIO()):
             fs.main(list(args))
 
@@ -315,9 +433,23 @@ class Script(unittest.TestCase):
         self.sources(self.DONE + "-- sorry sorry\n", self.DONE)
         self.refused([proof, proof], [])
 
-    def test_a_goal_that_cannot_be_translated(self):
+    def test_a_refinement_without_a_calculation(self):
+        proof = {**self.GOAL, "target": "Z ⇐ Z"}
         self.sources(self.DONE + "-- sorry\n", self.DONE)
-        self.refused([{**self.GOAL, "target": "Prime s.y"}], [])
+        calc = read(fs.CALCS[0])
+        for bad in (calc.replace("⟸ z:= 1. Z", "⟸ z:= 2. Z"), calc.replace("spec Z = z′ = x^y", "spec Z = z′ = x")):
+            self.write(fs.CALCS[0], bad)
+            self.refused([proof], [])
+        self.write(fs.CALCS[0], calc)
+        self.run_with([proof], [])
+        self.assertEqual([["Z refinement 1"]], [[p["calculation"] for p in s["proofs"]]
+                                                for s in json.loads(read(JSON))["steps"][1:]])
+
+    def test_lines_for_a_goal_that_is_not_open(self):
+        m = json.loads(read(f"{fs.DOC}/narration.json"))
+        m[0]["lines"] = {"refineX.proof": 1}
+        self.write(f"{fs.DOC}/narration.json", json.dumps(m))
+        self.refused([self.GOAL], [])
 
     def test_an_open_program_and_the_goals_disagree(self):
         # The text has a hole, but what Lean reports is not a hole.

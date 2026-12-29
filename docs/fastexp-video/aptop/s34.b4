@@ -1,0 +1,46 @@
+:0100
+:_Start
+      li $1 !z
+      _PT
+      rt
+:_PT
+      @y li $2 md li $0 eq nt h0 07 jm >L1
+      _EvenPT
+      jm >L2
+:L1
+      _OddPT
+:L2
+      rt
+:_EvenPT
+      @y li $0 eq nt h0 07 jm >L3
+      jm >L4
+:L3
+      _EvenPosPT
+:L4
+      rt
+:_OddPT
+      @z @x ml !z
+      @y li $1 sb !y
+      _EvenPT
+      rt
+:_EvenPosPT
+      @x @x ml !x
+      @y li $2 dv !y
+      @t li $1 ad !t
+      _PosPT
+      rt
+:_PosPT
+      @y li $2 md li $0 eq nt h0 07 jm >L5
+      _EvenPosPT
+      jm >L6
+:L5
+      _OddPT
+:L6
+      rt
+:main
+      _Start
+      hl
+:0201 :x
+:0205 :y
+:0209 :z
+:020D :t

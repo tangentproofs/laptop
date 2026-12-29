@@ -1,13 +1,12 @@
 """Lean text of the fast exponentiation steps, written in Hehner's notation.
 
-This reads the small part of Lean that `Aptop/Examples/FastExp` and the goals
-printed for it use, and writes it in two ways:
+This reads the small part of Lean that `Aptop/Examples/FastExp` states its
+refinements in, and writes it in two ways:
 
-* `show`: a specification or an obligation, as on Hehner's slides;
+* `show`: a specification, as on Hehner's slides;
 * `code`: a program that the aPToP interpreter runs.
 
-Anything else is a `Unread` error. Nothing is guessed and nothing is left out,
-so an obligation on the screen is always a full reading of what Lean printed.
+Anything else is a `Unread` error. Nothing is guessed and nothing is left out.
 """
 import re
 
@@ -17,7 +16,8 @@ class Unread(Exception):
 
 
 TOKEN = re.compile(r"\s*(s'?\.[xyzt](?![\w'])|[A-Za-z_][\w.'₀-₉]*|\d+|;;|:=|=>|[⇐∧¬=<≤+\-*/^↑(){},:]|ℕ∞)")
-STATE = ("x", "y", "z", "t")
+# `T` is ⊤ in Ampheck, so the time specification has a longer name on the screen.
+SHOWN = {"T": "Time"}
 # How tightly each form binds, loosest first.
 LEVEL = {"⇐": 0, ".": 1, ":=": 2, "⇒": 3, "∧": 4, "=": 5, "<": 5, "≤": 5, ">": 5, "≥": 5,
          "+": 6, "-": 6, "*": 7, "/": 7, "^": 8}
@@ -156,31 +156,17 @@ class Reader:
             return ("call", t.lower(), self.app())
         if t == "Nat.log":
             self.take("2")
-            return ("call", "floor", ("call", "log", self.app()))
+            return ("call", "log", self.app())  # rounded down, as `log` is in Ampheck
         if t == "ok" or t in self.defs:
             return self.applied(t)
         raise Unread(f"unknown name {t!r} in {self.text!r}")
 
     def applied(self, name):
-        """A specification, alone or between two states: `P`, `P s s'`, `P { x := e, ... } s'`."""
+        """A specification, alone or between two states: `P`, `P s s'`."""
         if self.peek() == "s":
             self.take()
-            now = {}
-        elif self.peek() == "{":
-            self.take()
-            now = {}
-            while True:
-                field = self.take()
-                self.take(":=")
-                now[field] = self.refines()
-                if self.take() == "}":
-                    break
-            if sorted(now) != sorted(STATE):
-                raise Unread(f"a state without all its variables in {self.text!r}")
-        else:
-            return ("name", name)
-        self.take("s'")
-        return ("name", "ok") if name == "ok" and not now else subst(unfold(("name", name), self.defs, ()), now)
+            self.take("s'")
+        return ("name", name)
 
 
 def unfold(e, defs, keep=("T",)):
@@ -190,15 +176,6 @@ def unfold(e, defs, keep=("T",)):
             return e
         return unfold(defs[e[1]], defs, keep)
     return tuple(unfold(a, defs, keep) if isinstance(a, tuple) else a for a in e)
-
-
-def subst(e, now):
-    """The Substitution Law: the values `now` in place of the variables."""
-    if e == ("name", "ok"):
-        raise Unread("ok with changed variables")
-    if e[0] == "var":
-        return now.get(e[1], e)
-    return tuple(subst(a, now) if isinstance(a, tuple) else a for a in e)
 
 
 def definitions(*sources):
@@ -242,7 +219,7 @@ def write(e, level=0, code=False):
     if kind in ("num", "var"):
         return e[1]
     if kind == "name":
-        return e[1]
+        return SHOWN.get(e[1], e[1])
     if kind == "not":
         if e[1][:2] == ("bin", "="):
             gap = "" if "num" in (e[1][2][0], e[1][3][0]) else " "
@@ -279,36 +256,8 @@ def write(e, level=0, code=False):
 
 
 def show(e, defs):
-    """A specification or an obligation as on the slides, `T` by its name."""
+    """A specification as on the slides, `T` by its name."""
     return write(unfold(e, defs))
-
-
-def fact(text, defs):
-    """One line of a goal: a hypothesis without its name, or the target."""
-    e = Reader(text, defs).all()
-    if e[:2] == ("bin", "⇐"):
-        return f"{show(e[2], defs)}\n⇐ {show(e[3], defs)}"
-    return show(e, defs)
-
-
-def obligation(hyps, target, defs):
-    """A goal of Lean, whole: (facts, target, the text for the screen)."""
-    facts = []
-    for h in hyps:
-        name, _, said = h.partition(" : ")
-        if said == "ES":  # the prestate and the poststate, which Hehner does not name
-            if name not in ("s", "s'"):
-                raise Unread(f"unknown state {h!r}")
-            continue
-        facts.append(fact(said, defs))
-    target = fact(target, defs)
-    if not facts:
-        return facts, target, target
-    if "⇐" in target:
-        raise Unread("a refinement under hypotheses")
-    # `∧` binds tighter than `⇒`, so an implication among the facts needs parentheses.
-    lines = [f"({f})" if "⇒" in f else f for f in facts]
-    return facts, target, "\n".join(["  " + lines[0]] + ["∧ " + f for f in lines[1:]] + ["⇒ " + target])
 
 
 def stand_in(e, defs):
@@ -336,10 +285,11 @@ def program(refs, defs):
                             and names.count(lhs) > 1):
             name = "Start"
         meaning = defs[name] if name in defs else lhs
-        out.append(f"-- {name} is  {write(unfold(meaning, defs, () if name == 'T' else ('T',)))}")
+        shown = SHOWN.get(name, name)
+        out.append(f"-- {shown} is  {write(unfold(meaning, defs, () if name == 'T' else ('T',)))}")
         line.setdefault(decl, len(out) + 1)
         text = write(body, 0, True) if body else f"{write(stand_in(lhs, defs), 0, True)}   {OPEN}"
-        out += [f"{name} ⇐ {text}", ""]
+        out += [f"{shown} ⇐ {text}", ""]
     heads = [l.split(" ⇐ ")[0] for l in out if " ⇐ " in l and not l.startswith("--")]
     if len(set(heads)) != len(heads):
         raise Unread(f"a name with two refinements: {heads}")
