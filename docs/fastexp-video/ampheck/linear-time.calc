@@ -1,0 +1,27 @@
+# The time of the slow program on slide 28, y counted down to 0 with one tick
+# for each turn: the time is y. This is the timing part only; the result part
+# needs x^y, which Ampheck cannot write.
+
+state y, t: nat
+laws boolean
+
+spec U = t′ = t + y
+
+refine U ⟸ if y = 0 then ok else y:= y–1. t:= t+1. U fi
+    U ⟸ if y = 0 then ok else y:= y–1. t:= t+1. U fi                          definition of U
+=   U ⟸ if y = 0 then ok else y:= y–1. t:= t+1. t′ = t + y fi                substitution law
+=   U ⟸ if y = 0 then ok else y:= y–1. t′ = t + 1 + y fi                     substitution law
+=   U ⟸ if y = 0 then ok else y–1: nat ∧ t′ = t + 1 + (y–1) fi               ok
+=   U ⟸ if y = 0 then y′ = y ∧ t′ = t else y–1: nat ∧ t′ = t + 1 + (y–1) fi    definition of U
+=   (t′ = t + y) ⟸ if y = 0 then y′ = y ∧ t′ = t else y–1: nat ∧ t′ = t + 1 + (y–1) fi    case analysis
+=   (t′ = t + y) ⟸ y = 0 ∧ (y′ = y ∧ t′ = t) ∨ ¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1))    mirror
+=   y = 0 ∧ (y′ = y ∧ t′ = t) ∨ ¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⟹ t′ = t + y    antidistributive
+=   (y = 0 ∧ (y′ = y ∧ t′ = t) ⇒ t′ = t + y) ∧ (¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y)    context
+=   (y = 0 ∧ (y′ = y ∧ t′ = t) ⇒ t = t + y) ∧ (¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y)    context
+=   (y = 0 ∧ (y′ = y ∧ t′ = t) ⇒ t = t + 0) ∧ (¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y)    arithmetic
+=   (y = 0 ∧ (y′ = y ∧ t′ = t) ⇒ ⊤) ∧ (¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y)    base
+=   ⊤ ∧ (¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y)    identity
+=   ¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t′ = t + y    context
+=   ¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ t + 1 + (y–1) = t + y    arithmetic
+=   ¬y = 0 ∧ (y–1: nat ∧ t′ = t + 1 + (y–1)) ⇒ ⊤    base
+=   ⊤
