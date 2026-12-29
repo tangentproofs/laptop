@@ -34,6 +34,7 @@ import Aptop.ProgramTheory.CompileFault
 import Aptop.ProgramTheory.SourceTexts
 import Aptop.ProgramTheory.B4Lang
 import Aptop.ProgramTheory.Alloc
+import Aptop.ProgramTheory.MM.Examples
 import Aptop.ProgramTheory.CompileConverse
 
 open Verso.Genre
@@ -1898,7 +1899,7 @@ the size of its data, and whether it is used — followed by its data.
 The theorems: on a heap whose chain holds the blocks $`bs`, asked for $`n`
 cells, the program runs in 32 bits and leaves a heap holding exactly what the
 list-level model $`\mathit{alloc}\ n\ bs` says — the blocks merged as far as
-the search went, the one taken split when what is left is at least four cells
+the search went, the one taken split when what is left is at least seven cells
 — answering in $`r` where the data of the block taken starts, or $`-1` when no
 block is big enough; $`M\ (r-1):= 0` frees it again, as the model's
 $`\mathit{free}`. Being execution in 32 bits, this is an execution of the
@@ -1910,13 +1911,12 @@ The program's source text, tokenized and read by `interp --b4`'s parser, is
 the statement proved: the kernel checks it (`Lang.allocSrc_reads`).
 
 The model is the b4 repository's one model of the allocator, `B4.Heap.alloc`,
-counted in cells (a header of 3, a split at 4); `B4.MM.alloc`, the model of
-`mm.b4a`, is the same model counted in bytes (a header of 12, a split at 16), and
+counted in cells (a header of 3, a split at 7); `B4.MM.alloc`, the model of
+`mm.b4a`, is the same model counted in bytes (a header of 12, a split at 28), and
 on blocks four times the size it does the same, with offsets four times
 (`alloc_bytes`).
 
-Honest scope. `mm.b4a` itself is related to its model by a random test, not by
-a proof.
+`mm.b4a` itself is proved against its model in {uses "mm_b4a"}[].
 :::
 
 :::proof "interpreter_alloc"
@@ -1931,6 +1931,44 @@ header inside the block's data, before the next block — and one otherwise. The
 search loop is proved by induction on the number of blocks, each round taking
 a used block or a merged free block that is too small into the blocks before.
 Every expression is shown to fit in 32 bits from the heap's bound.
+:::
+
+:::theorem "mm_b4a" (parent := "programming_language_core") (tags := "virtual machine, b4, assembly, memory allocation") (effort := "large") (lean := "Aptop.ProgramTheory.MM.CodeAt, Aptop.ProgramTheory.MM.codeAt_load, Aptop.ProgramTheory.MM.Reaches, Aptop.ProgramTheory.MM.Reaches.trace, Aptop.ProgramTheory.MM.Chain, Aptop.ProgramTheory.MM.HeapAt, Aptop.ProgramTheory.MM.FreeIn, Aptop.ProgramTheory.MM.merge_reaches, Aptop.ProgramTheory.MM.claim_reaches, Aptop.ProgramTheory.MM.search_reaches, Aptop.ProgramTheory.MM.allocWord, Aptop.ProgramTheory.MM.Calls, Aptop.ProgramTheory.MM.Returns, Aptop.ProgramTheory.MM.mm_init, Aptop.ProgramTheory.MM.mm_alloc, Aptop.ProgramTheory.MM.mm_free, Aptop.ProgramTheory.MM.mm_free_zero, Aptop.ProgramTheory.MM.alloc_size, Aptop.ProgramTheory.MM.HeapAt.blocks, Aptop.ProgramTheory.MM.enter_calls, Aptop.ProgramTheory.MM.boot_ready, B4.MM.code, B4.MM.init, B4.MM.alloc, B4.MM.free, B4.MM.round")
+b4's own allocator, `mm.b4a`, proved: the bytes that its assembly source
+assembles to do on the machine what the model does on a list of blocks. The heap
+is in memory from an address $`b` after the code: each block a 12-byte header -
+the next block ($`0` at the last), the size of its data, whether it is used -
+and its data, then the next block.
+
+The theorems: a machine that calls a routine is, after some number of steps,
+back at the return address (or halted, if that is $`0`), its stacks as they
+were but for the arguments and the answer. `mm-init` leaves one free block that
+fills the arena, or an empty heap if there is no room for a header. `mm-alloc`
+leaves the blocks that $`\mathit{alloc}` gives for the size asked for, rounded
+up to whole cells and at least one, and answers the address of the data of the
+block taken; it answers $`0` if no block is big enough, and also, with the
+heap as it was, if the size is negative or too big to round. `mm-free` of the
+data of a block leaves the blocks that $`\mathit{free}` gives, and ignores $`0`.
+
+They also bound what is written: `mm-alloc` changes only its variables and bytes
+that were in free blocks, so the data in use is safe, and `mm-free` changes only
+the mark of the block freed. A block that `mm-alloc` answers may be given to
+`mm-free` (`alloc_size`).
+
+Honest scope. The arena must lie after the code and within the 64 KB of memory,
+and the stacks must have a few items free. `mm-size` and `mm-count` are not
+proved; b4's random test covers them. The machine is run by `runN`, a number of
+steps, since nothing can be proved of the partial `run`.
+:::
+
+:::proof "mm_b4a"
+The code is run symbolically. A trace is a list of the instructions met from an
+address on, with the way each branch goes; that it is in the assembled bytes is
+decided by the kernel, and one theorem (`Reaches.trace`) turns it into a weakest
+precondition to prove about the stacks and the memory. The merging loop is
+proved by induction on the blocks after the one in hand, and the search by
+induction on the number of blocks. Each write is to a variable or in a free
+block, so the headers of the other blocks, and the code, stay as they are.
 :::
 
 :::theorem "interpreter_backtrack" (parent := "programming_language_core") (tags := "programs, compiler, virtual machine, b4, backtracking, hehner-5.4.0") (effort := "large") (lean := "Aptop.ProgramTheory.CompileBT.BCfg, Aptop.ProgramTheory.CompileBT.BStep, Aptop.ProgramTheory.CompileBT.BFails, Aptop.ProgramTheory.CompileBT.RecOk, Aptop.ProgramTheory.CompileBT.BRel, Aptop.ProgramTheory.CompileBT.copy_runs, Aptop.ProgramTheory.CompileBT.save_runs, Aptop.ProgramTheory.CompileBT.pop_runs, Aptop.ProgramTheory.CompileBT.rt_runs, Aptop.ProgramTheory.CompileBT.sim_act, Aptop.ProgramTheory.CompileBT.sim_choice, Aptop.ProgramTheory.CompileBT.sim_ensureT, Aptop.ProgramTheory.CompileBT.sim_ensureF, Aptop.ProgramTheory.CompileBT.sim_fail, Aptop.ProgramTheory.CompileBT.sim_done, Aptop.ProgramTheory.CompileBT.bt_step, Aptop.ProgramTheory.CompileBT.bt_steps, Aptop.ProgramTheory.CompileBT.bt_init, Aptop.ProgramTheory.CompileBT.bt_success, Aptop.ProgramTheory.CompileBT.bt_failure, Aptop.ProgramTheory.CompileBT.BFull, Aptop.ProgramTheory.CompileBT.guard_room, Aptop.ProgramTheory.CompileBT.sim_full, Aptop.ProgramTheory.CompileBT.bt_full, Aptop.ProgramTheory.CompileB4.guardCode, Aptop.ProgramTheory.CompileBT.EvalK, Aptop.ProgramTheory.CompileBT.Sol, Aptop.ProgramTheory.CompileBT.bstep_sol, Aptop.ProgramTheory.CompileBT.bt_sound, Aptop.ProgramTheory.CompileBT.bt_fail_sound, Aptop.ProgramTheory.CompileB4.Layout.rt, Aptop.ProgramTheory.CompileB4.RT.copy, Aptop.ProgramTheory.CompileB4.RT.save, Aptop.ProgramTheory.CompileB4.RT.pop, Aptop.ProgramTheory.CompileB4.failCode, Aptop.ProgramTheory.CompileB4.Keeps")

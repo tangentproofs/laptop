@@ -15,7 +15,7 @@
    "type": "git",
    "subDir": "imp/lean",
    "scope": "",
-   "rev": "cab45f81ced8783ddb096eb9b98fca50dfd65013",
+   "rev": "f6eb4330971619d5187650c27f318a16aacb7c89",
    "name": "b4",
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
