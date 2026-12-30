@@ -1,0 +1,28 @@
+# Laws of powers, halves, parity and the binary logarithm: what a proof about
+# repeated squaring needs, not the whole of aPToP §11.3.2.
+#
+# The numbers are integers. 'y div 2' is the whole-number quotient, and 'log y'
+# is the binary logarithm rounded down to a whole number, with 'log 0 = 0'.
+# Every law here has a Lean twin, 'Ampheck.Twin.power.lK', so each is proved.
+#
+# A law with '⟸' is conditional. Its premise must be in force where it is used:
+# as a fact of the context ('y > 0' beside it in a conjunction), or because an
+# expression is certainly in 'nat'. Such a law names its variables with '∀y·',
+# or else 'nat' would be read as a variable too.
+
+power zero: x^0 = 1
+power: x × x^(y-1) = x^y ⟸ y > 0
+square: (x × x)^(y div 2) = x^y ⟸ even y
+
+not even: ¬even y ≡ odd y
+not odd: ¬odd y ≡ even y
+odd less one: even (y-1) ≡ odd y
+half: y div 2 > 0 ≡ y > 0 ⟸ even y
+
+positive: ∀y· (¬y = 0 ≡ y > 0) ⟸ y: nat
+not zero: (y = 0 ≡ ⊥) ⟸ y > 0
+odd positive: ∀y· (odd y ≡ odd y ∧ y > 0) ⟸ y: nat
+
+log half: log (y div 2) + 1 = log y ⟸ even y ∧ y > 0
+log monotonic: a ≤ b + log (y-1) ⇒ a ≤ b + log y
+log bound: if y = 0 then a = b else a ≤ b + log y fi ⇒ a ≤ b + log y

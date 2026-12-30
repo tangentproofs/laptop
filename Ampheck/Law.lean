@@ -274,6 +274,7 @@ def matchFuel : Nat → Expr → Expr → Subst → List Subst
   | _ + 1, top, top, σ => [σ]
   | _ + 1, bot, bot, σ => [σ]
   | f + 1, neg a, neg b, σ => matchFuel f a b σ
+  | f + 1, app g a, app h b, σ => if g == h then matchFuel f a b σ else []
   -- `if … fi` matches an `if … fi`, condition against condition and branch
   -- against branch. Nothing is rearranged and nothing is distributed: a law that
   -- mentions the form reads a line that writes it, and that is all.
@@ -340,6 +341,7 @@ def instantiateRen (σ : Subst) (ren : List (String × String)) : Expr → Expr
   | mvar n => match σ.lookup n with | some e => e | none => mvar n
   | var n => match ren.lookup n with | some m => var m | none => var n
   | neg a => neg (instantiateRen σ ren a)
+  | app f a => app f (instantiateRen σ ren a)
   | bin o l r => bin o (instantiateRen σ ren l) (instantiateRen σ ren r)
   | cond c x y =>
       cond (instantiateRen σ ren c) (instantiateRen σ ren x) (instantiateRen σ ren y)

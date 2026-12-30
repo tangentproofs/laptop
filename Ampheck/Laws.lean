@@ -39,6 +39,8 @@ private def binOp : BinOp → Lean.Ident
   | .add => Lean.mkCIdent ``BinOp.add
   | .sub => Lean.mkCIdent ``BinOp.sub
   | .mul => Lean.mkCIdent ``BinOp.mul
+  | .pow => Lean.mkCIdent ``BinOp.pow
+  | .div => Lean.mkCIdent ``BinOp.div
   | .mem => Lean.mkCIdent ``BinOp.mem
   | .assign => Lean.mkCIdent ``BinOp.assign
   | .seq => Lean.mkCIdent ``BinOp.seq
@@ -48,6 +50,12 @@ private def quant : Quant → Lean.Ident
   | .all => Lean.mkCIdent ``Quant.all
   | .ex => Lean.mkCIdent ``Quant.ex
 
+/-- Quote a `Fn` as a term. -/
+private def fn : Fn → Lean.Ident
+  | .even => Lean.mkCIdent ``Fn.even
+  | .odd => Lean.mkCIdent ``Fn.odd
+  | .log => Lean.mkCIdent ``Fn.log
+
 /-- Quote an expression as a term. -/
 private def expr : Expr → Lean.Term
   | .var n => Lean.Syntax.mkCApp ``Expr.var #[Lean.quote n]
@@ -56,6 +64,7 @@ private def expr : Expr → Lean.Term
   | .top => Lean.mkCIdent ``Expr.top
   | .bot => Lean.mkCIdent ``Expr.bot
   | .neg a => Lean.Syntax.mkCApp ``Expr.neg #[expr a]
+  | .app f a => Lean.Syntax.mkCApp ``Expr.app #[fn f, expr a]
   | .bin o l r => Lean.Syntax.mkCApp ``Expr.bin #[binOp o, expr l, expr r]
   | .cond c x y => Lean.Syntax.mkCApp ``Expr.cond #[expr c, expr x, expr y]
   | .quant k ids d b =>
@@ -110,6 +119,15 @@ a law (`Law.conditional`) have something to work with at the number level, and s
 that a user has a number law file to copy. -/
 def number : List Law := lawFile% "laws/number.laws" "Ampheck.Twin.number"
 
+/-- The laws of powers, halves, parity and the binary logarithm that a proof
+about repeated squaring needs, `Ampheck/laws/power.laws`. Each has a Lean twin, so
+each is proved. -/
+def power : List Law := lawFile% "laws/power.laws" "Ampheck.Twin.power"
+
+/-- The laws that take a refinement apart, `Ampheck/laws/refinement.laws`: Hehner's
+Refinement by Cases, and portation in the shape a refinement has. -/
+def refinement : List Law := lawFile% "laws/refinement.laws" "Ampheck.Twin.refinement"
+
 end Laws
 
 set_option maxRecDepth 4000 in
@@ -135,6 +153,9 @@ transcribed, and this checks that none of them is wrong in a way that shows up o
 small integers. -/
 theorem number_holdsOnInts :
     Laws.number.all (Law.holdsOnInts [-2, -1, 0, 1, 2]) = true := by decide
+
+/-- The refinement laws are boolean tautologies, as the boolean list is. -/
+theorem refinement_isTautology : Laws.refinement.all Law.isTautology = true := by decide
 
 /-- Not one of the quantifier laws is checked, and this is the line that says so.
 

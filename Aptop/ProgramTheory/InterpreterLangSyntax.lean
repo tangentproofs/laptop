@@ -45,7 +45,7 @@ neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
 sum       := prod (('+' | '-') prod)*
 prod      := unary (('×' | '*' | 'div' | 'mod') unary)*
-unary     := ('-' | '¬' | '#') unary | pow
+unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow
 pow       := app ('^' unary)?
 app       := ('log' | 'floor') app | atom atom*
 atom      := integer | '⊤' | '⊥' | name | '(' exp ')'
@@ -107,7 +107,11 @@ before a digit is `<` then `-`, so `x<-1` is `x < -1` (write `x <- 1` for `x ⇐
 `= ⇒ ⇐` — the same operators at the lowest precedence, below every other — are
 `==` `-->` `<--` (or `≡` `⟹` `⟸`), so `a ∧ b == b ∧ a` is `(a ∧ b) = (b ∧ a)`;
 the glyph `⇐` is kept for refinement. `¬` binds tightest, as in the book, so `¬x = y` is `(¬x) = y`;
-the word `not` binds looser than a comparison, so `not x = y` is `¬(x = y)`. A
+the word `not` binds looser than a comparison, so `not x = y` is `¬(x = y)`.
+`even x` and `odd x` are the book's, and mean `x mod 2 = 0` and `x mod 2 = 1`; they are
+not keywords: if a program uses `even` anywhere as the name of a variable, a channel or a
+specification, or the command line gives it a value, the word is that name in the whole
+program. A
 comment runs from `--` to the end of the line.
 -/
 
@@ -258,6 +262,47 @@ def scanChans : Toks → List String → List String
   | _ :: ts, acc => scanChans ts acc
   | [], acc => acc
 termination_by structural ts => ts
+
+/-- Whether a token can begin an atom, so that juxtaposition continues: not a
+keyword, and not the name of a specification. -/
+def startsAtom (procs : List String) : Tok → Bool
+  | .num _ | .real _ _ => true
+  | .word w => w == "true" || w == "false" || (!isKeyword w && !procs.contains w)
+  | .sym s => s == "(" || s == "[" || s == "√"
+
+/-- Whether tokens that follow a name are the indices of an assignment's target:
+atoms, up to a `:=`. `depth` counts the brackets and `if`s that are open. -/
+def isTarget (procs : List String) : ℕ → Toks → Bool
+  | 0, .sym ":=" :: _ => true
+  | depth, t :: ts =>
+    match t with
+    | .sym "(" | .sym "[" | .word "if" => isTarget procs (depth + 1) ts
+    | .sym ")" | .sym "]" | .word "fi" => depth != 0 && isTarget procs (depth - 1) ts
+    | t => (depth != 0 || startsAtom procs t) && isTarget procs depth ts
+  | _, [] => false
+termination_by structural _ ts => ts
+
+/-- Whether a token can begin what `even` or `odd` is of: an atom, or `log`, `floor`,
+`#` or `if`, none of which can come after a name. (`-` can: `even - 1`.) -/
+def startsOperand (procs : List String) (t : Tok) : Bool :=
+  startsAtom procs t || [Tok.word "log", .word "floor", .word "if", .sym "#"].contains t
+
+/-- Whether the tokens anywhere use the word `w` as a name and not as an operator:
+with no operand after it (`w:= e`, `x, w:= e, f`, `new w := e`, `P(w)`, `w + 1`, `w?`,
+`w ⇐ ...`), or as the target of an element assignment (`w i:= e`). -/
+def usedAsName (procs : List String) (w : String) : Toks → Bool
+  | [] => false
+  | t :: ts =>
+    (t == .word w && (!(ts.head?.map (startsOperand procs)).getD false || isTarget procs 0 ts)) ||
+      usedAsName procs w ts
+termination_by structural ts => ts
+
+/-- Which of `even` and `odd` are operators in a program: those that are not names
+already in use, nor used as names anywhere in it. The whole program decides, so the
+order of its refinements does not matter. -/
+def parityOps (names procs : List String) (ts : Toks) : List String :=
+  ["even", "odd"].filter fun w =>
+    !names.contains w && !procs.contains w && !usedAsName procs w ts
 
 /-- Whether a word can name a variable given a value on the command line. -/
 def validName (w : String) : Bool :=
@@ -432,6 +477,8 @@ structure PS where
   shared : List (ℕ × ℕ) := []
   /-- The variables with an item assigned somewhere, `A i:= e`. -/
   indexed : List ℕ := []
+  /-- Which of `even` and `odd` are operators: those the program does not use as names. -/
+  parity : List String := []
 
 /-- `c! e` in a network: a mark on the channel's (otherwise unused) cursor
 variable, read by `Network`'s translation as output. As a program it does nothing. -/
@@ -588,13 +635,6 @@ def plural (n : ℕ) (thing : String) : String :=
 
 /-! ### Expressions -/
 
-/-- Whether a token can begin an atom, so that juxtaposition continues: not a
-keyword, and not the name of a specification. -/
-def startsAtom (procs : List String) : Tok → Bool
-  | .num _ | .real _ _ => true
-  | .word w => w == "true" || w == "false" || (!isKeyword w && !procs.contains w)
-  | .sym s => s == "(" || s == "[" || s == "√"
-
 /-- The left-associative operators at each level of precedence: `∨` at 1, `∧` at
 2, `+ -` at 4, `× div mod` at 5. -/
 def leftOp : ℕ → Tok → Option BinOp
@@ -617,6 +657,15 @@ def cmpOp : Tok → Option BinOp
   | .sym "<=" => some .le
   | .sym ">" => some .gt
   | .sym ">=" => some .ge
+  | _ => none
+
+/-- `even` or `odd` as an operator, with the remainder it asks for: only before an
+operand, and only when the program does not use the word as a name (`parityOps`). -/
+def parityOp (st : PS) : Option ℤ :=
+  match st.toks with
+  | .word w :: t :: _ =>
+    if st.parity.contains w && startsOperand st.procs t then some (if w == "even" then 0 else 1)
+    else none
   | _ => none
 
 private def headTok (st : PS) : Option Tok := st.toks.head?
@@ -721,7 +770,7 @@ def parseNeg (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
       | none => .ok (a, st)
 termination_by structural fuel
 
-/-- `unary := ('-' | '¬' | '#') unary | pow`, and `pow := app ('^' unary)?`. -/
+/-- `unary := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow`, and `pow := app ('^' unary)?`. -/
 def parseUnary (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
   match fuel with
   | 0 => .error "expression too long or too deeply nested"
@@ -730,13 +779,18 @@ def parseUnary (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
     | some (.sym "-") => do let (a, st) ← parseUnary f (advance st); .ok (.un .neg a, st)
     | some (.sym "¬") => do let (a, st) ← parseUnary f (advance st); .ok (.un .not a, st)
     | some (.sym "#") => do let (a, st) ← parseUnary f (advance st); .ok (.un .len a, st)
-    | _ => do
-      let (a, st) ← parseApp f st
-      match headTok st with
-      | some (.sym "^") => do
-        let (b, st) ← parseUnary f (advance st)
-        .ok (.bin .pow a b, st)
-      | _ => .ok (a, st)
+    | _ =>
+      match parityOp st with
+      | some r => do
+        let (a, st) ← parseUnary f (advance st)
+        .ok (.bin .eq (.bin .mod a (.lit (.int 2))) (.lit (.int r)), st)
+      | none => do
+        let (a, st) ← parseApp f st
+        match headTok st with
+        | some (.sym "^") => do
+          let (b, st) ← parseUnary f (advance st)
+          .ok (.bin .pow a b, st)
+        | _ => .ok (a, st)
 termination_by structural fuel
 
 /-- `app := ('log' | 'floor') app | atom atom*`. -/
@@ -1428,7 +1482,8 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   | none, some w, _ => .error s!"'{w}' names a variable, a parameter or a channel, not a specification"
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
   | none, none, none =>
-    parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, [], shared, []⟩
+    parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
+      parityOps names procs ts⟩
 
 /-- The program of a parsed file, its `||`s not settled yet. -/
 def fileProgram (main : Option PB) (st : PS) : Except String Program :=
@@ -1724,9 +1779,9 @@ def parseProgram (src : String) : Except String Program := parseProgramWith [] s
 /-- Parse a lone expression, given the variable names in use. -/
 def parseExpression (names : List String) (src : String) : Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
-  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], []⟩ with
-  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
-  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
+  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts⟩ with
+  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
+  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
 
 /-! ### States -/
@@ -2006,6 +2061,80 @@ theorem even_run_empty :
 theorem even_runT_empty :
     ((parseToks evenToks).toOption.bind fun prog =>
       (prog.runT 20 ⟨init, 0⟩).map (·.t)) = some ⊤ := by decide +kernel
+
+/-! #### `even` and `odd` -/
+
+/-- `even` and `odd` bind as tightly as `¬` and `#`: `odd y-1` would be `(odd y)-1`. -/
+def paritySrc : String := "p:= even y. q:= odd y. r:= even (y-1) ∧ y > 0"
+
+def parityToks : Toks :=
+  [.word "p", .sym ":=", .word "even", .word "y", .sym ".", .word "q", .sym ":=", .word "odd",
+   .word "y", .sym ".", .word "r", .sym ":=", .word "even", .sym "(", .word "y", .sym "-", .num 1,
+   .sym ")", .sym "/\\", .word "y", .sym ">", .num 0]
+
+theorem parity_run :
+    ([0, 1, 6, -3].map fun y => ((parseToksWith ["y"] parityToks).toOption.bind fun prog =>
+      prog.run 10 (initWith [(0, .int y)])).map (fun s => (s 1, s 2, s 3))) =
+      [some (.bool true, .bool false, .bool false), some (.bool false, .bool true, .bool true),
+       some (.bool true, .bool false, .bool false), some (.bool false, .bool true, .bool false)] := by
+  decide +kernel
+
+/-- The operand may also begin with `log`, `floor`, `#` or `if`:
+`b:= even floor (log y). c:= odd #[1; 2; 3]. d:= even if b then 1 else 2 fi`. -/
+theorem parity_operand :
+    ((parseToksWith ["y"] [.word "b", .sym ":=", .word "even", .word "floor", .sym "(", .word "log",
+        .word "y", .sym ")", .sym ".", .word "c", .sym ":=", .word "odd", .sym "#", .sym "[", .num 1,
+        .sym ";", .num 2, .sym ";", .num 3, .sym "]", .sym ".", .word "d", .sym ":=", .word "even",
+        .word "if", .word "b", .word "then", .num 1, .word "else", .num 2, .word "fi"]).toOption.bind
+      fun prog => prog.run 10 (initWith [(0, .int 20)])).map (fun s => (s 1, s 2, s 3)) =
+      some (.bool true, .bool true, .bool false) := by decide +kernel
+
+/-- A list variable named `even` is still a variable: here `even 1` is its item `1`. -/
+theorem parity_variable :
+    ((parseToksWith ["even"] [.word "b", .sym ":=", .word "even", .num 1]).toOption.bind fun prog =>
+      prog.run 10 (initWith [(0, .list [.int 5, .int 7])])).map (fun s => s 1) =
+      some (.int 7) := by decide +kernel
+
+/-- So it is when a later refinement is the first to assign it: `Init. Use` with
+`Use ⇐ b:= even 1` before `Init ⇐ even:= [5; 7]`. The other word stays an operator. -/
+theorem parity_variable_later :
+    ((parseToks [.word "Init", .sym ".", .word "Use", .word "Use", .sym "<==", .word "b", .sym ":=",
+        .word "even", .num 1, .sym ".", .word "c", .sym ":=", .word "odd", .num 1,
+        .word "Init", .sym "<==", .word "even", .sym ":=", .sym "[", .num 5, .sym ";", .num 7,
+        .sym "]"]).toOption.bind fun prog =>
+      prog.run 10 init).map (fun s => (s 0, s 2)) = some (.int 7, .bool true) := by decide +kernel
+
+/-- Each way to use the word as a name is seen, wherever it is in the program; the
+operator is not taken for one, also before an element assignment to another list. -/
+theorem parity_usedAsName :
+    ([[.word "x", .sym ",", .word "even", .sym ":=", .num 1, .sym ",", .num 2],
+      [.word "new", .word "even", .sym ":=", .num 1, .word "in", .word "ok", .word "end"],
+      [.word "for", .word "even", .sym ":=", .num 0, .sym ";..", .num 2, .word "do", .word "ok", .word "od"],
+      [.word "P", .sym "(", .word "even", .sym ")", .sym "<==", .word "ok"],
+      [.word "even", .sym "(", .word "i", .sym "+", .num 1, .sym ")", .num 0, .sym ":=", .num 1],
+      [.word "even", .num 0, .word "if", .word "c", .word "then", .num 0, .word "else", .num 1,
+        .word "fi", .sym ":=", .num 1],
+      [.word "even", .sym "?"], [.word "even", .sym "!", .num 1],
+      [.word "b", .sym ":=", .word "even"],
+      [.word "b", .sym ":=", .word "even", .word "y"],
+      [.word "b", .sym ":=", .word "even", .sym "(", .word "y", .sym "-", .num 1, .sym ")", .sym ".",
+        .word "A", .num 0, .sym ":=", .num 1],
+      [.word "if", .word "even", .word "y", .word "then", .word "x", .sym ":=", .num 1, .word "fi"],
+      [.word "b", .sym ":=", .word "even", .word "floor", .sym "(", .word "log", .word "y", .sym ")"],
+      [.word "b", .sym ":=", .word "even", .word "log", .word "y"],
+      [.word "b", .sym ":=", .word "even", .sym "#", .word "A"],
+      [.word "b", .sym ":=", .word "even", .word "if", .word "c", .word "then", .num 0, .word "else",
+        .num 1, .word "fi"],
+      [.word "b", .sym ":=", .word "even", .sym "-", .num 1]
+      ] : List Toks).map (usedAsName [] "even") =
+      [true, true, true, true, true, true, true, true, true, false, false, false,
+        false, false, false, false, true] := by
+  decide +kernel
+
+/-- A specification named `even` is still a specification. -/
+theorem parity_specification :
+    ((parseToks [.word "even", .sym "<==", .word "b", .sym ":=", .num 7]).toOption.bind fun prog =>
+      prog.run 10 init).map (fun s => s 0) = some (.int 7) := by decide +kernel
 
 /-- Input until none is waiting, `√c` being the check: the total of the script
 on `c` is output on `screen`. -/
@@ -2290,7 +2419,7 @@ def selfTests : List (String × String × Toks) :=
    ("exitLoop", exitLoopSrc, exitLoopToks), ("deepExit", deepExitSrc, deepExitToks),
    ("forLoop", forLoopSrc, forLoopToks), ("gcd", gcdSrc, gcdToks), ("swap", swapSrc, swapToks),
    ("sort", sortSrc, sortToks), ("subset", subsetSrc, subsetToks),
-   ("even", evenSrc, evenToks), ("channel", channelSrc, channelToks),
+   ("even", evenSrc, evenToks), ("parity", paritySrc, parityToks), ("channel", channelSrc, channelToks),
    ("parSwap", parSwapSrc, parSwapToks), ("seqPar", seqParSrc, seqParToks),
    ("parTime", parTimeSrc, parTimeToks),
    ("items", itemsSrc, itemsToks), ("nested", nestedSrc, nestedToks), ("probEx1", probEx1Src, probEx1Toks),

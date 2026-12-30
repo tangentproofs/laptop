@@ -54,6 +54,7 @@ echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 3.500000, y = 5.2
 echo 'y:= y/2. b:= y = 5. r:= y mod 2' | lake exe interp --y=10   # => y = 5.000000, b = ⊤, r = 1
 echo 'a:= log y. b:= floor (log y)' | lake exe interp --y=7   # => y = 7, a = 2.807355, b = 2
 lake exe interp --demo=fastExp --x=2 --y=13        # the time of fast exponentiation is floor (log y)
+echo 'if even y then y:= y div 2 else y:= y-1 fi' | lake exe interp --y=10   # => y = 5
 ```
 
 A program file may be written the book's way, as refinements; a name on the
@@ -175,6 +176,7 @@ that stops so is a network that cannot finish (`no_finish_of_stuck`).
 
 ```bash
 lake exe interp --b4 --demo=sumTo --n=10        # => n = 10, i = 10, s = 55, time = 0
+echo 'y:= y+1' | lake exe interp --b4-code         # print the code, in b4's assembly language
 echo '(c! 3. tick. c! 4) || (c?. y:= c. c?. x:= c)' | lake exe interp --b4
 # => y = 3, x = 4, time = 2
 #    c = [3; 4] sent at [0; 1]

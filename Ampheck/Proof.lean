@@ -26,7 +26,7 @@ kernel *reads back*, checking each step.
 
 * `#` begins a comment line; blank lines are ignored.
 * `laws NAME …` puts shipped law lists in force: `boolean`, `number`,
-  `quantifier`. It may appear more than once, and applies to the theorems that
+  `quantifier`, `power`, `refinement`. It may appear more than once, and applies to the theorems that
   follow it.
 * `law NAME: STATEMENT` adds one law, in law-file notation (`Parser.lawLine`), to
   the laws in force for the theorems that follow — a definition the proofs below
@@ -180,6 +180,7 @@ partial def normAssoc : Expr → Expr
         (rebuildOp o es).getD (bin o l r)
       else bin o (normAssoc l) (normAssoc r)
   | neg a => neg (normAssoc a)
+  | app f a => app f (normAssoc a)
   | cond c x y => cond (normAssoc c) (normAssoc x) (normAssoc y)
   | quant k ids d b => quant k ids (normAssoc d) (normAssoc b)
   | e => e
@@ -198,6 +199,7 @@ partial def subterms (e : Expr) : List Expr :=
           runs ++ es.flatMap subterms
         else subterms l ++ subterms r
     | neg a => subterms a
+    | app _ a => subterms a
     | cond c x y => subterms c ++ subterms x ++ subterms y
     | quant _ _ d b => subterms d ++ subterms b
     | _ => [])
@@ -450,6 +452,8 @@ def shipped : String → Option (List Law)
   | "boolean" => some Laws.boolean
   | "number" => some Laws.number
   | "quantifier" => some Laws.quantifier
+  | "power" => some Laws.power
+  | "refinement" => some Laws.refinement
   | _ => none
 
 /-- Split a proof line into its formula and its hint: the whole line, when it

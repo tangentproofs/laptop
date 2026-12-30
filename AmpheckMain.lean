@@ -183,6 +183,11 @@ def numberLawFilePath : String := "Ampheck/laws/number.laws"
 /-- Where the quantifier law list lives, for the same staleness check. -/
 def quantifierLawFilePath : String := "Ampheck/laws/quantifier.laws"
 
+/-- The law lists whose every law has a Lean twin and no other check here, with
+where each lives, for the same staleness check. -/
+def twinnedLawFiles : List (String × List Law) :=
+  [("Ampheck/laws/power.laws", Laws.power), ("Ampheck/laws/refinement.laws", Laws.refinement)]
+
 /-- Lines to offer the whole law list, to check that every suggestion it makes
 is a sound step. Most are associations longer than the two operands most laws
 are written with, which is what matching modulo associativity reads apart and
@@ -1402,6 +1407,22 @@ def selftest : IO Bool := do
     | .error e =>
         ok := false
         IO.eprintln s!"laws: {quantifierLawFilePath}: {e}"
+  for (path, laws) in twinnedLawFiles do
+    -- The file is the list compiled in, and the list is written out and read back
+    -- unchanged: powers, `div`, `even`, `odd` and `log` survive the notation.
+    let texts := (← (do
+      if ← System.FilePath.pathExists path then return [← IO.FS.readFile path] else return []))
+      ++ [renderLawFile laws]
+    for text in texts do
+      match Parser.lawFile text with
+      | .ok ls =>
+          if ls != untwinned laws then
+            ok := false
+            IO.eprintln s!"laws: {path} and the list compiled in differ; rebuild Ampheck.Laws"
+      | .error e =>
+          ok := false
+          IO.eprintln s!"laws: {path}: {e}"
+    IO.println s!"laws: {path}: {laws.length} laws, each proved by its Lean twin"
   -- A law whose statement writes a `:` has to round-trip through the law file
   -- notation too, and a law's name is whatever precedes the first `:`.
   match Parser.lawFile (renderLawFile Laws.quantifier) with

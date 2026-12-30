@@ -10,3 +10,6 @@ ampheck-web/public/js/
 # interp-web: same as ampheck-web
 interp-web/node_modules/
 interp-web/dist/
+
+# Python
+__pycache__/

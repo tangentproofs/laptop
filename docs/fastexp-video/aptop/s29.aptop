@@ -1,0 +1,25 @@
+-- Z is  z′ = x^y
+Z ⇐ z:= 1. P
+
+-- P is  z′ = z×x^y
+P ⇐ if even y then EvenP else OddP fi
+
+-- PosP is  y>0 ⇒ z′ = z×x^y
+PosP ⇐ if even y then EvenPosP else OddP fi
+
+-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y
+EvenPosP ⇐ x:= x×x. y:= y div 2. t:= t+1. PosP
+
+-- OddP is  odd y ⇒ z′ = z×x^y
+OddP ⇐ z:= z×x. y:= y-1. EvenP
+
+-- EvenP is  even y ⇒ z′ = z×x^y
+EvenP ⇐ if y=0 then ok else EvenPosP fi
+
+-- Run it for each y from 0 to m-1. Keep the first 19 times, and test them all.
+times:= []. agrees:= ⊤.
+for n:= 0;..m do
+  x:= 1. y:= n. t:= 0. Z.
+  if n<19 then times:= times+[t] fi.
+  agrees:= agrees ∧ (n=0 ∨ t=floor (log n))
+od

@@ -49,6 +49,9 @@ inductive BinOp
   /-- `a + b`. -/            | add
   /-- `a - b`. -/            | sub
   /-- `a × b`. -/            | mul
+  /-- `a^b`, the power. -/   | pow
+  /-- `a div b`, the whole-number quotient. -/
+                             | div
   /-- `a: b`, membership: `a` is one of the bunch `b`. It is here because
   zooming in to the body of a quantifier gains the context `v: d`, which has to
   be an expression before it can be a law. The rest of the bunch notation —
@@ -81,6 +84,29 @@ inductive Quant
   /-- `∃ids: dom· body`. -/ | ex
   deriving Repr, DecidableEq, Inhabited, Hashable
 
+/-- A function of one number that the kernel can apply. General function
+application is not in the grammar; these are the ones a proof about halving
+needs. -/
+inductive Fn
+  /-- `even a`: `a` is twice an integer. -/ | even
+  /-- `odd a`: `a` is one more than twice an integer. -/ | odd
+  /-- `log a`: the binary logarithm of `a` rounded down to a whole number, and `0`
+  when `a` is less than `1`. -/ | log
+  deriving Repr, DecidableEq, Inhabited, Hashable
+
+namespace Fn
+
+/-- How the function is written. -/
+def symbol : Fn → String
+  | even => "even" | odd => "odd" | log => "log"
+
+/-- The type of its result. -/
+def resultTy : Fn → Ty
+  | even | odd => .boolean
+  | log => .number
+
+end Fn
+
 /-- An expression: a formula on a line of a proof, or the statement of a law.
 
 `mvar` is a *law variable*: the universally quantified identifier of a law,
@@ -94,6 +120,7 @@ inductive Expr
   /-- `⊤`, the theorem. -/                           | top
   /-- `⊥`, the antitheorem. -/                       | bot
   /-- `¬a`. -/                                       | neg (a : Expr)
+  /-- `even a`, `odd a`, `log a`. -/                 | app (f : Fn) (a : Expr)
   /-- `l op r`. -/                                   | bin (op : BinOp) (l r : Expr)
   /-- `if c then t else e fi`, the document's conditional expression: a form of
   its own and not sugar for anything. The condition is boolean; the two branches
@@ -133,6 +160,7 @@ def symbol : BinOp → String
   | and => "∧" | or => "∨" | imp => "⇒" | rimp => "⇐"
   | eq => "=" | ne => "⧧" | lt => "<" | gt => ">" | le => "≤" | ge => "≥"
   | add => "+" | sub => "-" | mul => "×"
+  | pow => "^" | div => "div"
   | mem => ":"
   | assign => ":="
   | seq => "."
@@ -147,7 +175,9 @@ def prec : BinOp → Nat
   -- `:` is `exp7` in the document's grammar, the level of the comparisons.
   | eq | ne | lt | gt | le | ge | mem => 7
   | add | sub => 4
-  | mul => 3
+  | mul | div => 3
+  -- A superscript binds more tightly than any other operator.
+  | pow => 2
   -- aPToP's table: `:=` binds more weakly than `⇒ ⇐`, and `.` more weakly still,
   -- so `x:= x+1. y′ > x` is `(x:= (x+1)). (y′ > x)`.
   | assign => 12
@@ -184,14 +214,14 @@ def identity : BinOp → Option Expr
 
 /-- The type of the operator's result. -/
 def resultTy : BinOp → Ty
-  | add | sub | mul => .number
+  | add | sub | mul | pow | div => .number
   | _ => .boolean
 
 /-- The type the operator forces on its operands, when it forces one. `=` and
 `⧧` accept any type, so they force none. -/
 def operandTy : BinOp → Option Ty
   | and | or | imp | rimp => some .boolean
-  | lt | gt | le | ge | add | sub | mul => some .number
+  | lt | gt | le | ge | add | sub | mul | pow | div => some .number
   -- `=` and `⧧` accept any type. So does `:`, whose left side is an element or
   -- a bunch of whatever type the domain is of, and whose right side is a bunch
   -- — which is a type the kernel does not have.
@@ -215,7 +245,9 @@ def posOf : BinOp → Nat → Pos
   -- inclusion*, which is a reading that needs the bunch theory to justify. Until
   -- there is one the kernel calls both operands neutral, as it does `×`'s: always
   -- sound, and it merely loses some steps.
-  | eq, _ | ne, _ | mul, _ | mem, _ => .neutral
+  -- A power and a quotient are monotonic in their left operands only for
+  -- nonnegative right ones, so they are neutral as well.
+  | eq, _ | ne, _ | mul, _ | pow, _ | div, _ | mem, _ => .neutral
   -- Sequential composition is monotonic in both specifications; an assignment's
   -- variable and expression are neither.
   | seq, _ => .positive
@@ -233,7 +265,7 @@ def flip : BinOp → Option BinOp
   | eq => some eq | imp => some rimp | rimp => some imp
   | lt => some gt | gt => some lt | le => some ge | ge => some le
   | ne => some ne
-  | and | or | add | sub | mul | mem | assign | seq => none
+  | and | or | add | sub | mul | pow | div | mem | assign | seq => none
 
 end BinOp
 
@@ -250,6 +282,8 @@ def prec : Expr → Nat
   -- as an identifier does.
   | cond _ _ _ => 0
   | neg _ => 8
+  -- A function application binds as `f x` does: only an atom binds more tightly.
+  | app _ _ => 1
   | bin op _ _ => op.prec
   -- A quantifier is the weakest thing in the document's grammar: its body runs
   -- to the end of the expression, so anything that could reach into it has to
@@ -266,6 +300,9 @@ def renderAt : Nat → Expr → String
   | _, top => "⊤"
   | _, bot => "⊥"
   | p, neg a => paren (8 > p) ("¬" ++ renderAt 8 a)
+  | p, app f a => paren (1 > p) (f.symbol ++ " " ++ renderAt 0 a)
+  -- The grammar has no `x^y^z`: an operand that is a power itself is bracketed.
+  | p, bin .pow l r => paren (2 > p) (renderAt 1 l ++ "^" ++ renderAt 1 r)
   | p, bin op l r =>
       -- `:` is written tight on its left, as the document writes `a: bool`;
       -- every other operator has a space on both sides.
@@ -297,6 +334,7 @@ where
   go : Expr → List String → List String
     | mvar n, acc => if acc.contains n then acc else n :: acc
     | neg a, acc => go a acc
+    | app _ a, acc => go a acc
     | bin _ l r, acc => go r (go l acc)
     | cond c x y, acc => go y (go x (go c acc))
     -- A quantifier binds *identifiers*, never law variables, so both its domain
@@ -317,6 +355,7 @@ where
   go : List String → Expr → List String → List String
     | bnd, var n, acc => if bnd.contains n || acc.contains n then acc else n :: acc
     | bnd, neg a, acc => go bnd a acc
+    | bnd, app _ a, acc => go bnd a acc
     | bnd, bin _ l r, acc => go bnd r (go bnd l acc)
     | bnd, cond c x y, acc => go bnd y (go bnd x (go bnd c acc))
     -- The domain is outside the scope of what the quantifier binds; the body is
@@ -330,6 +369,7 @@ declares (or, by default, implies) that its identifiers are quantified. -/
 def generalize (names : List String) : Expr → Expr
   | var n => if names.contains n then mvar n else var n
   | neg a => neg (generalize names a)
+  | app f a => app f (generalize names a)
   | bin op l r => bin op (generalize names l) (generalize names r)
   | cond c x y => cond (generalize names c) (generalize names x) (generalize names y)
   -- What a quantifier binds it binds: those names are not the law's variables,
@@ -357,6 +397,7 @@ can capture it. See `.sci/netty-plan.md` item 23. -/
 def renameVars (ren : List (String × String)) : Expr → Expr
   | var n => match ren.lookup n with | some m => var m | none => var n
   | neg a => neg (renameVars ren a)
+  | app f a => app f (renameVars ren a)
   | bin o l r => bin o (renameVars ren l) (renameVars ren r)
   | cond c x y => cond (renameVars ren c) (renameVars ren x) (renameVars ren y)
   | quant k ids d b =>
@@ -372,6 +413,7 @@ size, so `size` is more fuel than a match can use. -/
 def size : Expr → Nat
   | var _ | mvar _ | num _ | top | bot => 1
   | neg a => 1 + a.size
+  | app _ a => 1 + a.size
   | bin _ l r => 1 + l.size + r.size
   | cond c t e => 1 + c.size + t.size + e.size
   | quant _ _ d b => 1 + d.size + b.size
@@ -390,6 +432,7 @@ def rebuildOp (op : BinOp) : List Expr → Option Expr
 An associative main operator contributes its whole flattened association. -/
 def operands : Expr → List Expr
   | neg a => [a]
+  | app _ a => [a]
   | bin op l r => if op.assoc then flattenOp op (bin op l r) else [l, r]
   -- The condition and the two branches, in reading order: three places a user can
   -- zoom in to, and three places a law can be applied to.
@@ -405,6 +448,7 @@ def operands : Expr → List Expr
 operands, or before the one operand of a negation. Empty for an atom. -/
 def mainOp : Expr → String
   | neg _ => "¬"
+  | app f _ => f.symbol
   | bin op _ _ => op.symbol
   -- Nothing single stands between the three operands of `if … fi`; this is the
   -- word the form begins with, and a display draws its own `if`, `then`, `else`
@@ -427,6 +471,8 @@ associative operator, and it is why a click on `b` can zoom in. -/
 def operandTexts (e : Expr) : List String :=
   match e with
   | neg a => [renderAt 8 a]
+  | app _ a => [renderAt 0 a]
+  | bin .pow l r => [renderAt 1 l, renderAt 1 r]
   | bin op _ _ =>
       match operands e with
       | [] => []
@@ -443,6 +489,7 @@ bottom line of a subproof back into the line it was zoomed in from. -/
 def replaceOperand (e : Expr) (i : Nat) (new : Expr) : Option Expr :=
   match e with
   | neg _ => if i == 0 then some (neg new) else none
+  | app f _ => if i == 0 then some (app f new) else none
   | bin op l r =>
       if op.assoc then
         let es := flattenOp op (bin op l r)
@@ -526,6 +573,8 @@ def segmentTy (e : Expr) (parent : Ty) : Ty :=
 def operandPos (e : Expr) (i : Nat) : Pos :=
   match e with
   | neg _ => .negative
+  -- `even` and `odd` are not monotonic; `log` is, but the kernel does not use it.
+  | app _ _ => .neutral
   | bin op _ _ => if op.assoc then op.posOf 0 else op.posOf i
   -- `if c then t else e fi` is monotonic in each branch and neither monotonic nor
   -- antimonotonic in the condition, which switches between them: so the branches
@@ -543,6 +592,7 @@ settles nothing and inherits the type of its surroundings. -/
 def tyOf? : Expr → Option Ty
   | num _ => some .number
   | top | bot | neg _ => some .boolean
+  | app f _ => some f.resultTy
   | bin op _ _ => some op.resultTy
   -- The type of an `if … fi` is its branches', which they may or may not settle;
   -- the condition says nothing about it.
@@ -555,6 +605,7 @@ type of the level we are zooming in from) when nothing settles it. -/
 def operandTy (e : Expr) (i : Nat) (parent : Ty) : Ty :=
   match e with
   | neg _ => .boolean
+  | app _ _ => .number
   | bin op _ _ =>
       match op.operandTy with
       | some t => t
@@ -579,6 +630,7 @@ def evalBool (σ : List (String × Bool)) : Expr → Option Bool
   | bot => some false
   | var n | mvar n => σ.lookup n
   | num _ => none
+  | app _ _ => none
   | neg a => (evalBool σ a).map not
   | cond c x y => do if ← evalBool σ c then evalBool σ x else evalBool σ y
   -- An assignment of `⊤`/`⊥` to names cannot decide a quantifier: what `∀x: d· b`
@@ -613,6 +665,9 @@ def evalInt (σ : List (String × Int)) : Expr → Option Int
   | bin .add l r => do return (← evalInt σ l) + (← evalInt σ r)
   | bin .sub l r => do return (← evalInt σ l) - (← evalInt σ r)
   | bin .mul l r => do return (← evalInt σ l) * (← evalInt σ r)
+  | bin .pow l r => do return (← evalInt σ l) ^ (← evalInt σ r).toNat
+  | bin .div l r => do return (← evalInt σ l) / (← evalInt σ r)
+  | app .log a => do return (Nat.log2 (← evalInt σ a).toNat : Int)
   | cond c x y => do if ← evalProp σ c then evalInt σ x else evalInt σ y
   -- `∀` and `∃` are boolean, and `Σ` and `Π` — the quantifiers that would have a
   -- number to give — are not in the grammar yet.
@@ -627,6 +682,8 @@ def evalProp (σ : List (String × Int)) : Expr → Option Bool
   | top => some true
   | bot => some false
   | neg a => (evalProp σ a).map not
+  | app .even a => do return (← evalInt σ a) % 2 == 0
+  | app .odd a => do return (← evalInt σ a) % 2 == 1
   | bin o l r =>
       match o with
       | .lt => do return decide ((← evalInt σ l) < (← evalInt σ r))
