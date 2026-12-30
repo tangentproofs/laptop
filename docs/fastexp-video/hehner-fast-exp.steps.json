@@ -19,7 +19,7 @@
    "file": "docs/fastexp-video/aptop/s01.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step01.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s01.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s01.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s01.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s01.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s01.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s01.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s01.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s01.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineZ",
@@ -70,7 +70,7 @@
    "file": "docs/fastexp-video/aptop/s02.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step02.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s02.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s02.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s02.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s02.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s02.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s02.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s02.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s02.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineP",
@@ -149,7 +149,7 @@
    "file": "docs/fastexp-video/aptop/s03.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step03.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s03.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s03.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s03.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s03.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s03.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s03.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s03.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s03.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineP",
@@ -226,7 +226,7 @@
    "file": "docs/fastexp-video/aptop/s04.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step04.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s04.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s04.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s04.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s04.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s04.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s04.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s04.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s04.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineP",
@@ -285,7 +285,7 @@
    "file": "docs/fastexp-video/aptop/s05.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step05.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s05.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s05.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s05.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s05.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s05.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s05.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s05.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s05.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refinePosP",
@@ -400,7 +400,7 @@
    "file": "docs/fastexp-video/aptop/s06.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step06.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s06.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s06.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s06.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s06.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s06.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s06.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s06.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s06.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refinePosP",
@@ -509,7 +509,7 @@
    "file": "docs/fastexp-video/aptop/s07.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step07.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s07.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s07.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s07.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s07.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s07.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s07.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s07.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s07.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refinePosP",
@@ -583,7 +583,7 @@
    "file": "docs/fastexp-video/aptop/s08.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step08.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s08.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s08.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s08.aptop\nx = 1.500000, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s08.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s08.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s08.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s08.aptop\nx = 3/2, y = 0, z = 81/16\n$ interp --x=7 --y=0 s08.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -639,7 +639,7 @@
    "file": "docs/fastexp-video/aptop/s09.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step09.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s09.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s09.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s09.aptop\nx = 1.500000, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s09.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s09.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s09.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s09.aptop\nx = 3/2, y = 0, z = 81/16\n$ interp --x=7 --y=0 s09.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -696,7 +696,7 @@
    "file": "docs/fastexp-video/aptop/s10.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step10.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s10.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s10.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s10.aptop\nx = 1.500000, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s10.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s10.aptop\nx = 2, y = 0, z = 1024\n$ interp --x=3 --y=5 s10.aptop\nx = 3, y = 0, z = 243\n$ interp --x=1.5 --y=4 s10.aptop\nx = 3/2, y = 0, z = 81/16\n$ interp --x=7 --y=0 s10.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -734,7 +734,7 @@
    "file": "docs/fastexp-video/aptop/s11.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step11.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s11.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s11.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s11.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s11.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s11.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s11.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s11.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s11.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineEvenPosP",
@@ -869,7 +869,7 @@
    "file": "docs/fastexp-video/aptop/s12.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step12.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s12.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s12.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s12.aptop\nx = 1.500000, y = 4, z = 5.062500\n$ interp --x=7 --y=0 s12.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s12.aptop\nx = 2, y = 10, z = 1024\n$ interp --x=3 --y=5 s12.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s12.aptop\nx = 3/2, y = 4, z = 81/16\n$ interp --x=7 --y=0 s12.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineEvenPosP",
@@ -962,7 +962,7 @@
    "file": "docs/fastexp-video/aptop/s13.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step13.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. P\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s13.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s13.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s13.aptop\nx = 5.062500, y = 1, z = 5.062500\n$ interp --x=7 --y=0 s13.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s13.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s13.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s13.aptop\nx = 81/16, y = 1, z = 81/16\n$ interp --x=7 --y=0 s13.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineOddP",
@@ -1039,7 +1039,7 @@
    "file": "docs/fastexp-video/aptop/s14.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step14.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. P\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s14.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s14.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s14.aptop\nx = 5.062500, y = 1, z = 5.062500\n$ interp --x=7 --y=0 s14.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s14.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s14.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s14.aptop\nx = 81/16, y = 1, z = 81/16\n$ interp --x=7 --y=0 s14.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineOddP",
@@ -1118,7 +1118,7 @@
    "file": "docs/fastexp-video/aptop/s15.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step15.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. P\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s15.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s15.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s15.aptop\nx = 5.062500, y = 1, z = 5.062500\n$ interp --x=7 --y=0 s15.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s15.aptop\nx = 4, y = 5, z = 1024\n$ interp --x=3 --y=5 s15.aptop\nx = 3, y = 5, z = 243\n$ interp --x=1.5 --y=4 s15.aptop\nx = 81/16, y = 1, z = 81/16\n$ interp --x=7 --y=0 s15.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineOddP",
@@ -1177,7 +1177,7 @@
    "file": "docs/fastexp-video/aptop/s16.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step16.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. P\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s16.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s16.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s16.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s16.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s16.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s16.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s16.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s16.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -1238,7 +1238,7 @@
    "file": "docs/fastexp-video/aptop/s17.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step17.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. P\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s17.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s17.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s17.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s17.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s17.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s17.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s17.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s17.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -1276,7 +1276,7 @@
    "file": "docs/fastexp-video/aptop/s18.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step18.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s18.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s18.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s18.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s18.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s18.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s18.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s18.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s18.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -1351,7 +1351,7 @@
    "file": "docs/fastexp-video/aptop/s19.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step19.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. P\n",
-   "run": "$ interp --x=2 --y=10 s19.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s19.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s19.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s19.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s19.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s19.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s19.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s19.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -1389,7 +1389,7 @@
    "file": "docs/fastexp-video/aptop/s20.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step20.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s20.aptop\nx = 4, y = 4, z = 1024\n$ interp --x=3 --y=5 s20.aptop\nx = 3, y = 4, z = 243\n$ interp --x=1.5 --y=4 s20.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s20.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s20.aptop\nx = 4, y = 4, z = 1024\n$ interp --x=3 --y=5 s20.aptop\nx = 3, y = 4, z = 243\n$ interp --x=1.5 --y=4 s20.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s20.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineEvenP",
@@ -1485,7 +1485,7 @@
    "file": "docs/fastexp-video/aptop/s21.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step21.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ z:= z×x^y   -- NOT REFINED YET: ^ stands in\n",
-   "run": "$ interp --x=2 --y=10 s21.aptop\nx = 4, y = 4, z = 1024\n$ interp --x=3 --y=5 s21.aptop\nx = 3, y = 4, z = 243\n$ interp --x=1.5 --y=4 s21.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s21.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s21.aptop\nx = 4, y = 4, z = 1024\n$ interp --x=3 --y=5 s21.aptop\nx = 3, y = 4, z = 243\n$ interp --x=1.5 --y=4 s21.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s21.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [
     {
      "id": "refineEvenP",
@@ -1544,7 +1544,7 @@
    "file": "docs/fastexp-video/aptop/s22.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step22.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s22.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s22.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s22.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s22.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s22.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s22.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s22.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s22.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -1638,7 +1638,7 @@
    "file": "docs/fastexp-video/aptop/s23.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step23.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if y=0 then ok else PosP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s23.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s23.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s23.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s23.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s23.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s23.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s23.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s23.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -1691,7 +1691,7 @@
    "file": "docs/fastexp-video/aptop/s24.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step24.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if even y then EvenP else OddP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s24.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s24.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s24.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s24.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s24.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s24.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s24.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s24.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [
     {
@@ -1781,7 +1781,7 @@
    "file": "docs/fastexp-video/aptop/s25.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step25.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if even y then EvenP else OddP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s25.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s25.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s25.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s25.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s25.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s25.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s25.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s25.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -1834,7 +1834,7 @@
    "file": "docs/fastexp-video/aptop/s26.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step26.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if even y then EvenP else OddP fi\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. PosP\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n",
-   "run": "$ interp --x=2 --y=10 s26.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s26.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s26.aptop\nx = 5.062500, y = 0, z = 5.062500\n$ interp --x=7 --y=0 s26.aptop\nx = 7, y = 0, z = 1\n",
+   "run": "$ interp --x=2 --y=10 s26.aptop\nx = 256, y = 0, z = 1024\n$ interp --x=3 --y=5 s26.aptop\nx = 81, y = 0, z = 243\n$ interp --x=1.5 --y=4 s26.aptop\nx = 81/16, y = 0, z = 81/16\n$ interp --x=7 --y=0 s26.aptop\nx = 7, y = 0, z = 1\n",
    "holes": [],
    "goals": [],
    "proofs": [],
@@ -1862,7 +1862,7 @@
    "file": "docs/fastexp-video/aptop/s27.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step27.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if even y then EvenP else OddP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. t:= t+1. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s27.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s27.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s27.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s27.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s27.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s27.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s27.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s27.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
     {
@@ -1916,7 +1916,7 @@
    "file": "docs/fastexp-video/aptop/s28.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step28.lean",
    "code": "-- Z is  z′ = x^y\nZ ⇐ z:= 1. P\n\n-- P is  z′ = z×x^y\nP ⇐ if even y then EvenP else OddP fi\n\n-- PosP is  y>0 ⇒ z′ = z×x^y\nPosP ⇐ if even y then EvenPosP else OddP fi\n\n-- EvenPosP is  even y ∧ y>0 ⇒ z′ = z×x^y\nEvenPosP ⇐ x:= x×x. y:= y div 2. t:= t+1. PosP\n\n-- OddP is  odd y ⇒ z′ = z×x^y\nOddP ⇐ z:= z×x. y:= y-1. EvenP\n\n-- EvenP is  even y ⇒ z′ = z×x^y\nEvenP ⇐ if y=0 then ok else EvenPosP fi\n",
-   "run": "$ interp --x=2 --y=10 s28.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s28.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s28.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s28.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s28.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s28.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s28.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s28.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -1982,7 +1982,7 @@
    "file": "docs/fastexp-video/aptop/s30.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step30.lean",
    "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
-   "run": "$ interp --x=2 --y=10 s30.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s30.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s30.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s30.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s30.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s30.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s30.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s30.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
     {
@@ -2156,7 +2156,7 @@
    "file": "docs/fastexp-video/aptop/s31.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step31.lean",
    "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
-   "run": "$ interp --x=2 --y=10 s31.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s31.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s31.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s31.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s31.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s31.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s31.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s31.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
     {
@@ -2307,7 +2307,7 @@
    "file": "docs/fastexp-video/aptop/s32.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step32.lean",
    "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
-   "run": "$ interp --x=2 --y=10 s32.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s32.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s32.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s32.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s32.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s32.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s32.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s32.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [
     {
@@ -2396,7 +2396,7 @@
    "file": "docs/fastexp-video/aptop/s33.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step33.lean",
    "code": "-- Start is  Time\nStart ⇐ z:= 1. Time\n\n-- Time is  if y=0 then t′ = t else t′ ≤ t+log y fi\nTime ⇐ if even y then EvenT else OddT fi\n\n-- EvenT is  even y ⇒ Time\nEvenT ⇐ if y=0 then ok else EvenPosT fi\n\n-- OddT is  odd y ⇒ Time\nOddT ⇐ z:= z×x. y:= y-1. EvenT\n\n-- EvenPosT is  even y ∧ y>0 ⇒ Time\nEvenPosT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosT\n\n-- PosT is  y>0 ⇒ Time\nPosT ⇐ if even y then EvenPosT else OddT fi\n",
-   "run": "$ interp --x=2 --y=10 s33.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s33.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s33.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s33.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s33.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s33.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s33.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s33.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
    "proofs": [
@@ -2449,7 +2449,7 @@
    "file": "docs/fastexp-video/aptop/s34.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step34.lean",
    "code": "-- Start is  z′ = x^y ∧ Time\nStart ⇐ z:= 1. PT\n\n-- PT is  z′ = z×x^y ∧ Time\nPT ⇐ if even y then EvenPT else OddPT fi\n\n-- EvenPT is  even y ⇒ z′ = z×x^y ∧ Time\nEvenPT ⇐ if y=0 then ok else EvenPosPT fi\n\n-- OddPT is  odd y ⇒ z′ = z×x^y ∧ Time\nOddPT ⇐ z:= z×x. y:= y-1. EvenPT\n\n-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ Time\nEvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT\n\n-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ Time\nPosPT ⇐ if even y then EvenPosPT else OddPT fi\n",
-   "run": "$ interp --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s34.aptop\nx = 5.062500, y = 0, z = 5.062500, t = 2\n$ interp --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0\n",
+   "run": "$ interp --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s34.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
    "proofs": [],

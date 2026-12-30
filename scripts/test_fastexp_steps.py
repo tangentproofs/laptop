@@ -263,8 +263,8 @@ class Runs(unittest.TestCase):
         self.assertTrue(e.exception.code)
 
     def test_wrong_answer(self):
-        fs.check_run("s", ["--x=1.5", "--y=2"], "x = 1.500000, y = 0, z = 2.250000\n")
-        self.refused(fs.check_run, "s", ["--x=1.5", "--y=2"], "x = 1.500000, y = 0, z = 2.250001\n")
+        fs.check_run("s", ["--x=1.5", "--y=2"], "x = 3/2, y = 0, z = 9/4\n")
+        self.refused(fs.check_run, "s", ["--x=1.5", "--y=2"], "x = 3/2, y = 0, z = 2250001/1000000\n")
 
     def test_wrong_time(self):
         fs.check_run("s", ["--x=2", "--y=3"], "z = 8, t = 1\n")

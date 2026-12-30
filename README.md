@@ -51,8 +51,9 @@ lake exe interp --demo=listSum --L='[3;1;4;1;5]'   # the refinements of Section 
 lake exe interp --demo=specs --check               # refinements of z′ = x^y, and a test of each call
 lake exe interp --demo=deepExit                    # do ... exit 2 when ... od
 echo 'b:= true /\ false == false /\ true' | lake exe interp   # => b = ⊤
-echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 3.500000, y = 5.250000
-echo 'y:= y/2. b:= y = 5. r:= y mod 2' | lake exe interp --y=10   # => y = 5.000000, b = ⊤, r = 1
+echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 7/2, y = 21/4
+echo 'x:= 1/3. b:= x + x + x = 1' | lake exe interp    # => x = 1/3, b = ⊤
+echo 'y:= y/2. b:= y = 5. r:= y mod 2' | lake exe interp --y=10   # => y = 5, b = ⊤, r = 1
 echo 'a:= log y. b:= floor (log y)' | lake exe interp --y=7   # => y = 7, a = 2.807355, b = 2
 lake exe interp --demo=fastExp --x=2 --y=13        # the time of fast exponentiation is floor (log y)
 echo 'if even y then y:= y div 2 else y:= y-1 fi' | lake exe interp --y=10   # => y = 5
@@ -157,13 +158,16 @@ echo 'x:= rand 6. y:= rand 6. ensure x + y = 7' | lake exe interp --dist
 `for i:= m;..n do P od` the for-loop; both are compiled to the refinements the
 book defines them by.
 
-Variables have any names; their values are integers, binaries (`⊤`, `⊥`) and
-lists (`[3; 1; 2]`), and a variable never assigned is `0`. `--NAME=EXP` gives a
-variable its initial value. An array is a list variable, as in the book:
+Variables have any names; their values are rationals, binaries (`⊤`, `⊥`) and
+lists (`[3; 1; 2]`). Rationals are exact and print as fractions, so `x:= 1/3` ends
+with `x = 1/3`, and `1.5` is `3/2`. `log` gives a rounded number (IEEE single
+precision), which prints with a point, and so is what is computed from it. With
+`--b4` every number that is not an integer is rounded so. Division by `0` gives `0`, and a variable never assigned is `0`.
+`--NAME=EXP` gives a variable its initial value. An array is a list variable, as in the book:
 juxtaposition indexes (`A i`), and `A i:= e` is the book's `A:= i→e | A`. The
 book's symbols (`≠ ≤ ≥ ∧ ∨ ¬ ⇒ ×`) are accepted, each with an ASCII spelling.
-`log x` is the book's binary logarithm, a real, and `floor x` rounds down to an
-integer. `log x` is `0` when `x` is not positive, as `x div 0` is. A real rounds, but
+`log x` is the book's binary logarithm, a rounded number, and `floor x` rounds down to an
+integer. `log x` is `0` when `x` is not positive, as `x div 0` is. It is rounded, but
 `log x` never rounds up to the next integer, and `floor (log x)` is computed on
 whole numbers, so it is exact. A sum such as `t + log y` can round, so for a time
 bound with large numbers write `t + floor (log y)`, which is the same bound on a

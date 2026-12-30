@@ -103,7 +103,8 @@ outputs `e`, `c?` inputs, `c` in an expression is the last message input and
 `√c` says whether one is waiting. The channel's script so far is the list
 variable named `c`, so an input script is given as its initial value.
 
-`log x` is the binary logarithm, a real, and `floor x` rounds down to an integer.
+A number is exact: `1.5` and `1/3` are rationals. `log x` is the binary logarithm, a
+single-precision number, and `floor x` rounds down to an integer.
 Each applies to all the juxtaposed atoms after it, so `log A i` is `log (A i)` and
 `floor log x` is `floor (log x)`, and binds tighter than `^`, as application does
 in the book. `log` and `floor` are keywords, so neither can name a variable.
@@ -495,6 +496,9 @@ structure PS where
   indexed : List ℕ := []
   /-- Which of `even` and `odd` are operators: those the program does not use as names. -/
   parity : List String := []
+  /-- Whether numbers that are not integers are single-precision numbers, as on b4: then
+  `1.5` is a real and `/` is `rdiv`. If not, both are exact. -/
+  float : Bool := false
 
 /-- `c! e` in a network: a mark on the channel's (otherwise unused) cursor
 variable, read by `Network`'s translation as output. As a program it does nothing. -/
@@ -662,8 +666,23 @@ def leftOp : ℕ → Tok → Option BinOp
   | 5, .sym "*" => some .mul
   | 5, .word "div" => some .div
   | 5, .word "mod" => some .mod
-  | 5, .sym "/" => some .rdiv
+  | 5, .sym "/" => some .qdiv
   | _, _ => none
+
+/-- The operator the parser makes of one it reads: `/` is `rdiv` when numbers are
+single-precision ones. -/
+def PS.numOp (st : PS) : BinOp → BinOp
+  | .qdiv => if st.float then .rdiv else .qdiv
+  | op => op
+
+/-- The value of a decimal literal, `m × 10⁻ᵉ`. -/
+def PS.decimal (st : PS) (m e : ℕ) : Value :=
+  if st.float then .real (Float32.ofScientific m true e).toBits else .ofRat (mkRat m (10 ^ e))
+
+/-- The two sides of a quotient `a/b`. -/
+def Exp.quotient? : Exp → Option (Exp × Exp)
+  | .bin .rdiv a b | .bin .qdiv a b => some (a, b)
+  | _ => none
 
 /-- The comparisons. -/
 def cmpOp : Tok → Option BinOp
@@ -764,7 +783,7 @@ def parseLeftTail (fuel : ℕ) (lvl : ℕ) (a : Exp) (st : PS) : Except String (
     match (headTok st).bind (leftOp lvl) with
     | some op => do
       let (b, st) ← parseBelow f lvl (advance st)
-      parseLeftTail f lvl (.bin op a b) st
+      parseLeftTail f lvl (.bin (st.numOp op) a b) st
     | none => .ok (a, st)
 termination_by structural fuel
 
@@ -858,7 +877,7 @@ def parseAtom (fuel : ℕ) (st : PS) : Except String (Exp × PS) :=
   | f + 1 =>
     match st.toks with
     | .num k :: ts => .ok (.lit (.int k), st.at ts)
-    | .real m e :: ts => .ok (.lit (.real (Float32.ofScientific m true e).toBits), st.at ts)
+    | .real m e :: ts => .ok (.lit (st.decimal m e), st.at ts)
     | .word "true" :: ts => .ok (.lit (.bool true), st.at ts)
     | .word "false" :: ts => .ok (.lit (.bool false), st.at ts)
     | .sym "(" :: ts => do
@@ -1146,8 +1165,8 @@ def parseItem (fuel : ℕ) (st : PS) : Except String (Raw × PS) :=
     | .word "if" :: ts => do
       let st₀ := st
       let (c, st) ← parseExp f (st.at ts)
-      match c with
-      | .bin .rdiv _ _ => do
+      match c.quotient? with
+      | some _ => do
         -- a probabilistic `if`, which may not exit: read it as a statement
         let (p, st) ← parseStmt f st₀
         .ok (.stmt p, st)
@@ -1190,9 +1209,9 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
     | .word "if" :: ts => do
       let (c, st) ← parseExp f (st.at ts)
       -- `if a/b then`: a probabilistic choice, `P` with probability `a/b`
-      let (c, d) := match c with
-        | .bin .rdiv a b => (a, some b)
-        | c => (c, none)
+      let (c, d) := match c.quotient? with
+        | some (a, b) => (a, some b)
+        | none => (c, none)
       let (cs, st) := st.takePending
       let st ← expectWord "then" st
       let (p, st) ← parseProg f st
@@ -1521,8 +1540,9 @@ def internChans : List String → List String → List String × List (String ×
 /-- Read a whole token list, starting from a table of variable names already in
 use, as a network of processes if `net`: the main program, if there is one, and
 the parser's final state. The fuel is read off its length. `shared` are the arrays
-whose assigned items are to be listed. -/
-def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (ℕ × ℕ) := []) :
+whose assigned items are to be listed; `float` is `PS.float`. -/
+def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (ℕ × ℕ) := [])
+    (float : Bool := false) :
     Except String (Option PB × PS) :=
   let defs := scanDefs (ts.length + 1) ts []
   let procs := defs.map (·.1)
@@ -1538,7 +1558,7 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
   | none, none, none =>
     parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
-      parityOps names procs ts⟩
+      parityOps names procs ts, float⟩
 
 /-- The program of a parsed file, its `||`s not settled yet. -/
 def fileProgram (main : Option PB) (st : PS) : Except String Program :=
@@ -1571,14 +1591,15 @@ def shareNames (explain : Bool) : List ℕ → List String → List String × Sh
 /-- Read a token list that is not a network. When two processes assign items of
 one array, it is read again with the assigned items listed (`sharePar`): the
 names found by the first reading keep their variables. -/
-def parseSharing (explain : Bool) (names : List String) (ts : Toks) : Except String Program := do
-  let (main, st) ← parseToksRaw false names ts
+def parseSharing (explain : Bool) (names : List String) (ts : Toks) (float : Bool := false) :
+    Except String Program := do
+  let (main, st) ← parseToksRaw false names ts (float := float)
   let prog ← fileProgram main st
   match if st.net then [] else sharedArrays prog st.indexed with
   | [] => resolveProgram prog
   | xs =>
     let (names, sh) := shareNames explain xs st.names
-    let (main, st) ← parseToksRaw false names ts (sh.arrays.map fun x => (x.array, x.items))
+    let (main, st) ← parseToksRaw false names ts (sh.arrays.map fun x => (x.array, x.items)) float
     let prog ← resolveProgram (← fileProgram main st) sh
     -- The hidden variables end as they began, so that equal results are equal states.
     let hidden := sh.arrays.map (·.items) ++ if explain then [] else [sh.clash]
@@ -1586,12 +1607,13 @@ def parseSharing (explain : Bool) (names : List String) (ts : Toks) : Except Str
 
 /-- Parse a whole token list, starting from a table of variable names already in
 use, as a network of processes if `net`. In a network each process has its own
-variables, and an array is not shared. -/
-def parseToksMode (net : Bool) (names : List String) (ts : Toks) : Except String Program :=
+variables, and an array is not shared. With `float`, numbers are b4's (`PS.float`). -/
+def parseToksMode (net : Bool) (names : List String) (ts : Toks) (float : Bool := false) :
+    Except String Program :=
   match net with
-  | false => parseSharing false names ts
+  | false => parseSharing false names ts float
   | true =>
-  match parseToksRaw true names ts with
+  match parseToksRaw true names ts (float := float) with
   | .error e => .error e
   | .ok (some p, st) => resolveProgram ⟨p.p, st.bodies.map fun (k, b) => (k, b.p), st.names, st.procs⟩
   | .ok (none, st) =>
@@ -1614,9 +1636,9 @@ structure Shadow where
 
 /-- Read a whole token list for the b4 compiler, its channels marks of a network
 (`Network`). Each named statement must be one the compiler takes, as must the main
-program, which may be a `||` of processes. -/
+program, which may be a `||` of processes. Its numbers are b4's (`PS.float`). -/
 def parseToksShadow (names : List String) (ts : Toks) : Except String Shadow := do
-  let (main, st) ← parseToksRaw true names ts
+  let (main, st) ← parseToksRaw true names ts (float := true)
   let procs ← match main with
     | some p => p.s
     | none => if st.procs.isEmpty then throw "the program is empty" else .ok [.call 0]
@@ -1735,17 +1757,17 @@ theorem defs_sound {bodies : List (ℕ × PB)} {defs : List (ℕ × Stmt)} {msg 
   cases hres; exact hq
 
 /-- **The parser's two readings agree.** When a token list reads both as a
-program (`parseToksMode`) and, for the b4 compiler, as statements
+program (`parseToksMode`, with b4's numbers) and, for the b4 compiler, as statements
 (`parseToksShadow`), a lone statement without communication means the program's
 main part, and each named statement without communication means its
 definition. -/
 theorem shadow_sound {names : List String} {ts : Toks} {sh : Shadow} {prog : Program}
-    (hs : parseToksShadow names ts = .ok sh) (hm : parseToksMode true names ts = .ok prog) :
+    (hs : parseToksShadow names ts = .ok sh) (hm : parseToksMode true names ts true = .ok prog) :
     (∀ st, sh.procs = [st] → st.commFree = true → prog.main = st.toProg) ∧
       ∀ k b, (k, b) ∈ sh.defs → b.commFree = true → (k, b.toProg) ∈ prog.defs := by
   unfold parseToksShadow at hs
   unfold parseToksMode at hm
-  cases hraw : parseToksRaw true names ts with
+  cases hraw : parseToksRaw true names ts (float := true) with
   | error e => simp [hraw, bind, Except.bind] at hs
   | ok r =>
     obtain ⟨main, st⟩ := r
@@ -1783,8 +1805,9 @@ theorem shadow_sound {names : List String} {ts : Toks} {sh : Shadow} {prog : Pro
 
 /-- Parse a whole token list, starting from a table of variable names already in
 use; it is a network when it has channels and a `||`. -/
-def parseToksWith (names : List String) (ts : Toks) : Except String Program :=
-  parseToksMode false names ts
+def parseToksWith (names : List String) (ts : Toks) (float : Bool := false) :
+    Except String Program :=
+  parseToksMode false names ts float
 
 /-- What `takeItems` does to a list: item `j` comes from `b` when it is listed and
 is in the list, and stays as it was when it is not. -/
@@ -1955,7 +1978,7 @@ private def specTok (ts : List LTok) : Except String Tok := do
   if let some (.word w) := ts.find? fun | .word w => isPrimed w && isKeyword (w.dropEnd 1).toString | _ => false then
     throw (bad s!"'{(w.dropEnd 1).toString}' is a keyword")
   let (e, st) ← (parseExp (8 * ts.length + 32) ⟨ts, [], [], [], [], [], false, [], [], [],
-    parityOps [] [] ts⟩).mapError bad
+    parityOps [] [] ts, false⟩).mapError bad
   match st.toks with
   | t :: _ => throw (bad s!"unexpected '{t.render}'")
   | [] => if e.mayTest then .ok (.spec text) else throw (bad "its value is not a binary")
@@ -2065,12 +2088,13 @@ def readToks (src : String) : Except String Toks := do
   | heads => read heads
 
 /-- Parse a lone expression, given the variable names in use. -/
-def parseExpression (names : List String) (src : String) : Except String (Exp × List String) := do
+def parseExpression (names : List String) (src : String) (float : Bool := false) :
+    Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
   ts.forM noPrime
-  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts⟩ with
-  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
-  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
+  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts, float⟩ with
+  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
+  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
 
 /-- Parse a program, given the variable names already in use. -/
@@ -2739,6 +2763,76 @@ private def valueOf (src : String) : Except String Value :=
     "P(floor) ⇐ ok P(1)", "log! 1", "floor?", "a:= √log"].all
   fun src => (parseProgram src).toOption.isNone
 #guard !validName "log" && !validName "floor" && validName "logs" && validName "floor1"
+
+/-! #### Exact rationals -/
+
+/-- The fast exponentiation of Section 4.2 with `x = 2/3` and `y = 5`: the invariant
+`z × x^y` is kept with no rounding, so `z = 32/243`. -/
+theorem fastExp_rat :
+    ((parseToksWith ["x", "y"] fastExpToks).toOption.bind fun prog =>
+      prog.run 100 (initWith [(0, .rat (2 / 3)), (1, .int 5)])).map (fun s => (s 1, s 3)) =
+      some (.int 0, .rat (32 / 243)) := by decide +kernel
+
+/-- `x:= 1/3. y:= x + x + x. z:= 1.5`: a third is a third, three of them are the
+integer `1`, and `1.5` is `3/2`. -/
+theorem third_run :
+    ((parseToks [.word "x", .sym ":=", .num 1, .sym "/", .num 3, .sym ".",
+      .word "y", .sym ":=", .word "x", .sym "+", .word "x", .sym "+", .word "x", .sym ".",
+      .word "z", .sym ":=", .real 15 1]).toOption.bind fun prog => prog.run 10 init).map
+        (fun s => (s 0, s 1, s 2)) =
+      some (.rat (1 / 3), .int 1, .rat (3 / 2)) := by decide +kernel
+
+-- Arithmetic is exact, and a result that is a whole number is an integer.
+#guard ["1/3 + 1/6", "1/3 - 1/2", "2/3 × 3/4", "(1/2)/(1/3)", "(2/3)^3", "(1/2)^0", "-(1/3)", "1/(-3)",
+    "4/2", "0.1 + 0.2", "1.50", "3.0", "-1.5", "10^30/(10^30+1)", "1/0", "(1/2)/0"].map
+    (fun e => (valueOf e).map Value.render) =
+  ["1/2", "-1/6", "1/2", "3/2", "8/27", "1", "-1/3", "-1/3", "2", "3/10", "3/2", "3", "-3/2",
+    "1000000000000000000000000000000/1000000000000000000000000000001", "0", "0"].map .ok
+
+-- Comparisons are exact, also of numbers that no single-precision number tells apart,
+-- and a whole quotient is an integer for `mod`, `div` and an index.
+#guard ["1/3 < 0.34", "0.33 < 1/3", "1/3 ≤ 2/6", "1/3 ≥ 2/6", "1/2 > 1/3", "1/3 = 2/6", "1/3 ≠ 0.333333",
+    "¬(1/3 < 1/3)", "10^30/(10^30+1) < 1", "[1/2; 2] = [2/4; 4/2]", "(y/2) mod 3 = 1", "(y/2) div 3 = 1",
+    "A (y/8) = 8", "0.1 + 0.2 = 0.3"].all fun e => valueOf e = .ok (.bool true)
+
+-- `floor` and `log` of a rational. A logarithm is rounded, and so is what is made from
+-- it, but it is compared exactly with a rational.
+#guard ["floor (-(1/3))", "floor (10^30/3)", "floor (log (1/3))", "floor (log (10/3))",
+    "floor (log (1/8))", "floor (log ((2^90-1)/2^90))", "floor (log ((2^90+1)/2^90))", "floor (log (-1/2))"].map valueOf =
+  [-1, 333333333333333333333333333333, -2, 1, -3, -1, 0, 0].map fun k => .ok (.int k)
+#guard ["log 8 / 2 = 1.5", "1.5 = log 8 / 2", "log 8 / 2 ≤ 3/2", "¬(log 8 / 2 < 3/2)", "log 3 < 1.6",
+    "1.58 < log 3", "log (1/3) = -(log 3)", "log 8 + 1/2 = 3.5", "log 3 ≠ 8/5"].all fun e => valueOf e = .ok (.bool true)
+
+-- The nearest single-precision number to a rational is the one b4's literal has, and a
+-- single-precision number is its own nearest.
+#guard ([(1, 1), (15, 1), (1, 1), (333, 3), (16777217, 1), (314159265, 8), (1, 20),
+    (7, 46), (71, 47), (1, 45), (1, 40)] : List (ℕ × ℕ)).all
+  fun (m, e) => Real32.ofRat (mkRat m (10 ^ e)) = (Float32.ofScientific m true e).toBits
+#guard [0x3EAAAAAB, 0xBEAAAAAB, 0x7F7FFFFF, 0x00800000, 0x3F800001, 0xC0490FDB].all fun x =>
+  (Real32.toRat? x).map Real32.ofRat = some x
+-- A tie goes to the even number, and anything above a tie goes up.
+#guard [(2 ^ 24 + 1 : ℚ), 2 ^ 24 + 1 + 1 / 2 ^ 80, 1 / 3].map Real32.ofRat =
+  [0x4B800000, 0x4B800001, 0x3EAAAAAB]
+-- The smallest reals have fewer bits, and are rounded once too: at, above and below a tie,
+-- to an even and from an odd number, up to the first real with all its bits, and below 0.
+#guard [(1 / 2 ^ 150 : ℚ), 1 / 2 ^ 150 + 1 / 2 ^ 175, 1 / 2 ^ 150 - 1 / 2 ^ 175, 3 / 2 ^ 150, 5 / 2 ^ 150,
+    5 / 2 ^ 150 + 1 / 2 ^ 300, (2 ^ 24 - 1) / 2 ^ 150, (2 ^ 24 - 1) / 2 ^ 150 - 1 / 2 ^ 300,
+    -(1 / 2 ^ 150 + 1 / 2 ^ 175)].map Real32.ofRat =
+  [0, 1, 0, 2, 2, 3, 0x00800000, 0x007FFFFF, 0x80000001]
+#guard [0x00000001, 0x007FFFFF, 0x80000001].all fun x => (Real32.toRat? x).map Real32.ofRat = some x
+#guard valueOf "log 2 * (1/2^150 + 1/2^175) > 0" = .ok (.bool true)
+-- The tie above the greatest real goes to the infinity, and what is below it does not.
+#guard [(2 ^ 128 : ℚ), 2 ^ 128 - 2 ^ 103, 2 ^ 128 - 2 ^ 103 - 1 / 3].map Real32.ofRat =
+  [0x7F800000, 0x7F800000, 0x7F7FFFFF]
+
+-- The parser's other reading, for b4: single-precision numbers.
+#guard ["1/3", "1.5", "4/2"].map (fun e => (parseExpression [] e true).map fun (e, _) => e.eval init) =
+  [0x3EAAAAAB, 0x3FC00000, 0x40000000].map fun x => .ok (.real x)
+
+-- `if a/b then` is still the probabilistic choice, in a loop body too.
+#guard ["if 1/3 then x:= 1 else x:= 2 fi", "do if 1/3 then x:= 1 else x:= 2 fi. exit od"].all fun src =>
+  (parseProgram src).toOption.any fun prog =>
+    ((prog.runDist 20 init).map fun (s, w) => (s 0, w)) = [(.int 1, 1/3), (.int 2, 2/3)]
 
 /-- The self-test the binary runs: each demonstration's name, source, and the
 tokens the theorems above are stated of. -/

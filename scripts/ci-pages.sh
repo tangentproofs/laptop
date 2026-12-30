@@ -12,6 +12,11 @@ lake exe cache get
 
 lake exe vbp build
 
+# The interpreter's command line and its self-test. The site does not import it. Lean
+# evaluates it here, because linking `interp` would compile all the Mathlib it imports.
+lake build InterpMain
+lake env lean --run InterpMain.lean --selftest
+
 # Post-build UX: stable statement permalinks + drill-down TOC.
 python3 scripts/enhance-site-ux.py
 

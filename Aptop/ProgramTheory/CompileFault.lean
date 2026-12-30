@@ -410,7 +410,7 @@ theorem inBounds_holds {L : Layout} {s : St} {i : Exp} {j : ℤ} {k : ℕ} (hf :
     refine ⟨⟨⟨hf, .inl ⟨0, rfl, by norm_num [InRange]⟩, ⟨j, rfl, hr⟩, ⟨0, rfl, by norm_num [InRange]⟩⟩, ?_⟩,
       ⟨hf, .inl ⟨k, rfl, hrk⟩, ⟨j, rfl, hr⟩, ⟨k, rfl, hrk⟩⟩, ?_, ?_⟩
     · simp [BinOp.apply, UnOp.apply]
-    · simp [BinOp.apply, UnOp.apply]
+    · simp [BinOp.apply, UnOp.apply]; exact lt_or_ge j 0
     · simp [BinOp.apply]
   · simp [inBounds, Exp.eval, hj, BinOp.apply, UnOp.apply]; omega
 

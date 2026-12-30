@@ -197,10 +197,11 @@ def NetProgram.outcome (np : NetProgram) (prog : Program) (fuel rounds : ℕ) (s
         !w.startsWith "#" && !np.chans.any (·.2.1 == k)).map fun (w, k) => (w, np.value c s k),
     np.chans.zipIdx.map fun ((w, _, _), c') => (w, c.L c')⟩
 
-/-- Parse tokens as a network and run it from `s`. -/
-def netOutcome (net : Bool) (names : List String) (ts : Toks) (s : St) (fuel rounds : ℕ) :
+/-- Parse tokens as a network and run it from `s`. With `float`, numbers are b4's. -/
+def netOutcome (net : Bool) (names : List String) (ts : Toks) (s : St) (fuel rounds : ℕ)
+    (float : Bool := false) :
     Except String NetOutcome := do
-  let prog ← parseToksMode net names ts
+  let prog ← parseToksMode net names ts float
   let np ← toNet prog (chansOf names ts) s
   .ok (np.outcome prog fuel rounds s)
 
