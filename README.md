@@ -146,9 +146,11 @@ The program after `open`, here `tick`, says what else is known of the action. An
 open action does not say what it does to the variables it assigns, so a run takes
 the simplest result that it permits: nothing changes. For the rule of `P || Q` it
 does assign them, so two processes may not both do it. `--trace` follows one run, so
-it does not combine with `--all`, `--dist`, `--net` or `--b4`. `open`, `uses` and
-`assigns` can still name variables; a program that uses `open` as a name cannot leave
-a specification open.
+it does not combine with `--all`, `--dist`, `--net` or `--b4`.
+
+`open`, `uses` and `assigns` can still name variables, but a program that uses `open`
+as a name cannot leave a specification open. `P ⇐ open i:= e` on one line assigns an
+item of an array named `open`, so begin the main program on a new line.
 
 Channels are the book's (Section 9.1.1): `c! e` outputs, `c?` inputs, `c` is the
 last message input and `√c` says one is waiting. A channel's script is the list

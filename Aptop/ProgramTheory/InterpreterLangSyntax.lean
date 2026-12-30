@@ -351,16 +351,21 @@ def parityOps (names procs : List String) (ts : Toks) : List String :=
   ["even", "odd"].filter fun w =>
     !names.contains w && !procs.contains w && !usedAsName procs w ts
 
+/-- The mark that `readToks` puts after `P ⇐ open` at the end of a line. Without it,
+`open i:= e` on one line and `open` with `i:= e` on the next would be the same tokens. -/
+def openMark : Tok := .sym "\n"
+
 /-- Whether the tokens use the word `open` other than as `P ⇐ open`, `P ⇐ open. ...` or
-`P ⇐ open uses ...`: then it is a name. `afterArrow` says the last token was `⇐`. A `(`
-after `open` begins the main program, unless it is an index, as in `open (i):= e`. -/
+`P ⇐ open uses ...`: then it is a name. `afterArrow` says the last token was `⇐`.
+`P ⇐ open i:= e` on one line assigns an item of the array `open`, whatever the index
+is; on the next line, `i:= e` begins the main program (`openMark`). -/
 def usesOpenAsName : Bool → Toks → Bool
   | _, [] => false
   | afterArrow, .word w :: ts =>
     (w == "open" && (!afterArrow || match ts with
-      | .sym "(" :: _ => isTarget [] 0 ts
-      | .sym s :: _ => s != "."
-      | _ => false)) || usesOpenAsName false ts
+      | .word v :: .sym "(" :: _ => v != "uses" && v != "assigns" && isTarget [] 0 ts
+      | .sym s :: _ => if s == "(" then isTarget [] 0 ts else s != "." && Tok.sym s != openMark
+      | _ => isTarget [] 0 ts)) || usesOpenAsName false ts
   | _, .sym s :: ts => usesOpenAsName (s == "<==") ts
   | _, _ :: ts => usesOpenAsName false ts
 termination_by structural _ ts => ts
@@ -1510,6 +1515,7 @@ def parseRefinement (fuel : ℕ) (k : ℕ) (st : PS) : Except String (PB × PS) 
   match st.toks with
   | .word "open" :: ts =>
     if st.opens then do
+      let ts := if ts.head? == some openMark then ts.tail else ts
       let (a, st) ← parseAction fuel ⟨k, st.params.getD k [], [], []⟩ (st.at ts)
       let indexed := (a.assigns.filter (!·.2.isEmpty)).map (·.1)
       let st := { st with indexed := indexed ++ st.indexed, actions := st.actions ++ [a] }
@@ -1739,8 +1745,10 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
   | none, none, none => do
     let (modulus, rest) ← parseModulus ts
+    let opens := opensActions names procs ts
+    let rest := if opens then rest else rest.filter (· != openMark)
     parseFile (8 * ts.length + 32) none ⟨rest, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
-      parityOps names procs ts, float, modulus, opensActions names procs ts, []⟩
+      parityOps names procs ts, float, modulus, opens, []⟩
 
 /-- The program of a parsed file, its `||`s not settled yet. -/
 def fileProgram (main : Option PB) (st : PS) : Except String Program :=
@@ -2236,7 +2244,9 @@ private def readSpecs (modulus : Option ℕ) (parity heads : List String) : ℕ 
         .ok (g ++ (← readSpecs modulus parity heads f false g.getLast? rest))
       else do
         noPrime t
-        .ok (t :: (← readSpecs modulus parity heads f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
+        let mark := if t == .word "open" && prev == some (.sym "<==") &&
+          (ts.head?.map (·.1)).getD false then [openMark] else []
+        .ok (t :: mark ++ (← readSpecs modulus parity heads f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
 
 /-- Tokenize each line, and mark the tokens at which a new line begins. A line that
 goes on with the expression of the line before is not a new one. -/

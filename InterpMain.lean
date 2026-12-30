@@ -180,7 +180,8 @@ With one parameter, P i is P(i): the argument is the one atom after the name.
 P(i) ⇐ open uses (x, A i) assigns (y) names an action and gives it no body: it may
 change y, and nothing else. In a run it changes nothing, which that permits, but
 for P || Q it assigns y. A program after it says what else is known, such as its
-time: P ⇐ open. tick. --trace prints when each open action happens. The words
+time: P ⇐ open. tick. On one line P ⇐ open i:= e assigns to an array named open, so
+begin the main program on a new line. --trace prints when each open action happens. The words
 open, uses and assigns stay free for variables: 'open' has this meaning only
 right after ⇐, in a program that does not use it as a name.
 P || Q is concurrent composition: it binds tighter than '.' and looser than
@@ -622,6 +623,17 @@ def openTests : List (String × Options × String × Except String Report) :=
      ok ["open = 2, uses = 2, assigns = 4"]),
    ("open as an array", { sets := [("open", "[1;2]")] }, "P ⇐ open 0:= 3  P", ok ["open = [3; 2]"]),
    ("open as a specification", {}, "P ⇐ open. x:= x+1  open ⇐ x:= 1  P", ok ["x = 2"]),
+   -- On one line `open` with an index and `:=` is an array, whatever the index is.
+   ("open with a name as an index", {}, "P ⇐ open i:= 3  P", ok ["open = 0, i = 0"]),
+   ("open with a number as an index", {}, "P ⇐ open 0:= 3  P", ok ["open = 0"]),
+   ("open with two indices", {}, "P ⇐ open i 0:= 3  P", ok ["open = 0, i = 0"]),
+   ("open with an if as an index", {}, "P ⇐ open (if i=0 then 1 else 0 fi):= 3  P", ok ["open = 0, i = 0"]),
+   -- The next line begins the main program, unless `open` is a name elsewhere.
+   ("an assignment on the next line", t, "P ⇐ open\ni:= 3. P", ok ["0: P", "i = 3, time = 0"]),
+   ("an item assigned on the next line", { t with sets := [("A", "[1;2]")] }, "P ⇐ open -- think\n\nA 1:= 3. P",
+     ok ["0: P", "A = [1; 3], time = 0"]),
+   ("uses on the next line", t, "P ⇐ open\n  uses (i)\ni:= 3. P", ok ["0: P uses i = 3", "i = 3, time = 0"]),
+   ("an index on the next line", { sets := [("open", "[1;2]")] }, "P ⇐ open\n  0:= 3\nP", ok ["open = [3; 2]"]),
    ("open as both", {}, "P ⇐ open. open:= 1  P", .error "'P ⇐ open' leaves a specification open \
      only when the program does not use 'open' as a name"),
    ("uses as a specification", t, "a ⇐ open  uses(k) ⇐ x:= k  uses(3)",
