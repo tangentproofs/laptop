@@ -78,10 +78,7 @@ def suggestedBy (name : String) (dir : Dir) (e : Expr) : List (BinOp × Expr) :=
 
 Every claim they make is about *those* laws — what `idempotent` folds, where the
 fold is credited, what the two ways round write and draw — so a shorter list says
-the same thing and says it plainly. It also says it quickly: a `decide` that
-replays a proof computes the whole suggestion list at every step, and under the
-full list that is several hundred rows a step. The surveys that really are about
-the whole list (`suggestions_are_ranked`,
+the same thing and says it plainly. The surveys about the whole list (`suggestions_are_ranked`,
 `shipped_boolean_conditional_readings_are_all_greyed`) keep `session`. -/
 def segmentSession : Doc :=
   { laws := Laws.boolean.filter fun l =>

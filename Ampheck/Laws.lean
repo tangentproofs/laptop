@@ -1,4 +1,4 @@
-import Lean
+import Lean.Elab.Term
 import Ampheck.Law
 
 /-!

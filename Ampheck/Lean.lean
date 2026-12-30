@@ -1,4 +1,4 @@
-import Lean
+import Lean.Elab.Command
 import Ampheck.Proof
 import Ampheck.Tactics
 

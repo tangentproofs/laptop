@@ -1,4 +1,4 @@
-import Lean
+import Lean.Elab.Deriving.FromToJson
 import Ampheck.Doc
 
 /-!

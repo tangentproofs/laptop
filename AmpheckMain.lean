@@ -1322,6 +1322,9 @@ def declareTest : IO Bool := do
       expect "a law file's mixed-case name is found, as written or not"
         ((run own ["start ⇒ x ∧ y", "apply My Law : ⇒ x"]).2
           && (run own ["start ⇒ x ∧ y", "apply my law : ⇒ x"]).2)
+      let unnamed : Session := { doc := { laws := ls.map fun l => { l with name := "" } } }
+      expect "an unnamed law can be applied by its displayed name"
+        (run unnamed ["start ⇒ x ∧ y", "apply unnamed law : ⇒ x"]).2
   | .error e => expect s!"the mixed-case law parses: {e}" false
   -- Old proof files, through the text a user has on disk.
   let old (v : Nat) : String :=
