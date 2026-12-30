@@ -1,6 +1,7 @@
 import Aptop.ProgramTheory.InterpreterTime
 import Aptop.ProgramTheory.InterpreterProb
 import Aptop.ProgramTheory.InterpreterFast
+import Mathlib.Data.Nat.Log
 
 /-!
 # The interpreter's language: names, values, and the book's operators
@@ -34,8 +35,9 @@ The language is untyped: each operator is total, reading its operands at the
 kind it expects (`Value.toInt`, `toBool`, `toList`), so `3 + ⊤` is `3` rather
 than an error. Where the book leaves a value undefined — division by `0`, an
 index outside a list — this language gives a fixed one (`0`, and no change for an
-assignment outside the list). The book's types, bunches, sets, strings and
-records are not here, nor are real numbers.
+assignment outside the list), and `log x` is `0` when `x` is not positive. The book's types,
+bunches, sets, strings and records are not here, and reals are single-precision
+numbers, which round.
 -/
 
 namespace Aptop.ProgramTheory.Interpreter.Lang
@@ -159,6 +161,39 @@ theorem Real32.whole?_neg (x : UInt32) :
   funext n
   rcases hx with h | h <;> simp [h]
 
+/-- The number the bits stand for, as `m × 2^e` with whole `m` and `e`; nothing for
+an infinity or a NaN. It reads the bits, so the kernel can compute it. -/
+def Real32.parts (x : UInt32) : Option (ℤ × ℤ) :=
+  let frac : ℕ := x.toNat % 2 ^ 23
+  let ex : ℕ := x.toNat / 2 ^ 23 % 256
+  let sign : ℤ := if x.toNat < 2 ^ 31 then 1 else -1
+  if ex = 255 then none
+  else if ex = 0 then some (sign * (frac : ℤ), -149)
+  else some (sign * ((frac + 2 ^ 23 : ℕ) : ℤ), (ex : ℤ) - 150)
+
+/-- `floor x`, the greatest integer that is at most `x`; `0` for an infinity or a NaN. -/
+def Real32.floor (x : UInt32) : ℤ :=
+  match Real32.parts x with
+  | some (m, e) => if 0 ≤ e then m * 2 ^ e.toNat else m / 2 ^ (-e).toNat
+  | none => 0
+
+/-- The real just below the integer `n`. -/
+def Real32.below (n : ℤ) : UInt32 :=
+  if 0 < n then Real32.ofInt n - 1 else if n < 0 then Real32.ofInt n + 1 else 0x80000001
+
+/-- `log (m × 2^e)` for `0 < m`, the binary logarithm. Its floor is the whole number
+`k = Nat.log2 m + e`. The rest is in `0,..1`, and is computed on `Float`. Rounding
+to a real can reach `k + 1`, as for `log (2^24 - 1)`; the answer is then the real
+just below, so that an integer is at most the answer just when it is at most the
+true logarithm. -/
+def Real32.log (m : ℕ) (e : ℤ) : UInt32 :=
+  let k := Nat.log2 m
+  -- the leading 53 bits, which is all a `Float` keeps
+  let j := min k 52
+  let lead := Float.ofNat (m >>> (k - j)) / Float.ofNat (2 ^ j)
+  let r := (Float.ofInt (k + e) + lead.log2).toFloat32
+  if r < Float32.ofInt (k + e + 1) then r.toBits else Real32.below (k + e + 1)
+
 namespace Value
 
 /-- Whether the value is a real. -/
@@ -212,6 +247,33 @@ def toBool : Value → Bool
   | .bool b => b
   | _ => false
 
+/-- A positive number as `m × 2^e`, with `m` positive; nothing for any other value. -/
+def posParts : Value → Option (ℕ × ℤ)
+  | .int k => if 0 < k then some (k.toNat, 0) else none
+  | .real x =>
+    match Real32.parts x with
+    | some (m, e) => if 0 < m then some (m.toNat, e) else none
+    | none => none
+  | _ => none
+
+/-- `floor v`: a real rounded down to an integer, and an integer itself. -/
+def floor : Value → ℤ
+  | .real x => Real32.floor x
+  | v => v.toInt
+
+/-- `log v`, the binary logarithm, a real; `0` when `v` is not a positive number. -/
+def log (v : Value) : UInt32 :=
+  match v.posParts with
+  | some (m, e) => Real32.log m e
+  | none => 0
+
+/-- `floor (log v)`, computed on whole numbers with no rounding; `0` when `v` is not
+a positive number. -/
+def floorLog (v : Value) : ℤ :=
+  match v.posParts with
+  | some (m, e) => Nat.log2 m + e
+  | none => 0
+
 /-- The value read as a list; `[nil]` if it is not one. -/
 def toList : Value → List Value
   | .list vs => vs
@@ -243,6 +305,15 @@ def render : Value → String
 @[simp] theorem wholeInt_int (k : ℤ) : (int k).wholeInt = k := rfl
 @[simp] theorem whole_int (k : ℤ) : (int k).whole = int k := by simp [whole]
 @[simp] theorem whole_bool (b : Bool) : (bool b).whole = bool b := by simp [whole]
+@[simp] theorem floor_int (k : ℤ) : (int k).floor = k := rfl
+
+/-- On an integer, `floor (log k)` is Mathlib's `Nat.log 2`, the floor of the binary
+logarithm, which the proofs of Section 4.2 use. -/
+theorem floorLog_int (k : ℤ) : (int k).floorLog = Nat.log 2 k.toNat := by
+  by_cases h : 0 < k
+  · simp [floorLog, posParts, h, Nat.log2_eq_log_two]
+  · simp [floorLog, posParts, h, Int.toNat_of_nonpos (Int.not_lt.mp h)]
+
 @[simp] theorem toBool_bool (b : Bool) : (bool b).toBool = b := rfl
 @[simp] theorem toList_list (vs : List Value) : (list vs).toList = vs := rfl
 @[simp] theorem update_nil (v e : Value) : v.update [] e = e := by cases v <;> rfl
@@ -263,6 +334,12 @@ inductive UnOp where
   | toReal
   /-- `–x` on a real only, which the b4 compiler uses once it knows `x` is one. -/
   | rneg
+  /-- `log x`, the binary logarithm, always a real. -/
+  | log
+  /-- `floor x`, an integer. -/
+  | floor
+  /-- `floor (log x)`, an integer, exact; the parser reads `floor (log x)` as this. -/
+  | floorLog
   deriving Repr, DecidableEq
 
 /-- The binary operators. `+` is addition of integers and catenation of lists, as
@@ -285,6 +362,9 @@ def UnOp.apply : UnOp → Value → Value
   | .rneg, v => .real (Real32.neg v.toReal)
   | .not, v => .bool (!v.toBool)
   | .len, v => .int v.toList.length
+  | .log, v => .real v.log
+  | .floor, v => .int v.floor
+  | .floorLog, v => .int v.floorLog
 
 /-- What a binary operator does. `div` and `mod` are the book's floor division and
 its remainder; `mod` takes a real that is a whole number as that integer, and `=`
@@ -354,6 +434,11 @@ def Exp.eval : Exp → St → Value
   | .cons a r, s => .list (a.eval s :: (r.eval s).toList)
   | .index a i, s => (a.eval s).index (i.eval s).toInt
   | .cond c a b, s => if (c.eval s).toBool then a.eval s else b.eval s
+
+/-- `floor a`. The floor of a logarithm is its own operator, which does not round. -/
+def Exp.floor : Exp → Exp
+  | .un .log a => .un .floorLog a
+  | a => .un .floor a
 
 /-- An expression as a condition. -/
 def Exp.test (c : Exp) (s : St) : Bool := (c.eval s).toBool
