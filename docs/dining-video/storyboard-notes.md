@@ -47,7 +47,7 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 
 ## Not exactly as on the slides
 
-- `P i` is written `P(i)`, and `i⊕1` is written `(i+1) mod 5` (#76).
+- A definition starts `P(i) ⇐`, not `P i =`. Calls are as on the slides: `P i`. The line `⊕ mod 5` says what `⊕` is.
 - `life` goes on forever. Ours stops after a number of rounds, so that it has a final state to print.
 - `i = 0` in a run is the parameter `i`, outside its scope.
 
@@ -60,5 +60,4 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 | Ampheck has no law for `⊥: bin`, and no Lean translation of `∃` over `bin` | #73 |
 | Ampheck needs much time when the state has many variables, so each calculation has only those that it uses | #74 |
 | The interpreter cannot leave `think` and `eat` open | #75 |
-| The interpreter does not read `P i` as a call, or `⊕` | #76 |
 | Two processes that assign items of one array do not work with `--b4` or in a network | #77 |

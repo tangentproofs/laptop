@@ -56,8 +56,8 @@ def specTexts (ts : Toks) : List String :=
 /-- The test of specification `k`, whose text is `text`, or why a run cannot test it.
 Each name must be a variable that the program uses or that the command line sets
 (`names`): any other would silently be `0`. `parity` says which of `even` and `odd`
-are operators in the program. -/
-def specTest (names procs chans parity : List String) (k : ℕ) (text : String) : Except String SpecTest := do
+are operators in the program, and `modulus` is that of `⊕`. -/
+def specTest (names procs chans parity : List String) (modulus : Option ℕ) (k : ℕ) (text : String) : Except String SpecTest := do
   let ts ← tokenize (text.length + 1) text.toList
   for (t, next) in ts.zip (ts.tail.map some ++ [none]) do
     if let .word w := t then
@@ -67,7 +67,7 @@ def specTest (names procs chans parity : List String) (k : ℕ) (text : String) 
       if procs.contains w then throw s!"'{w}' is a specification"
       if chans.contains w then throw s!"'{w}' is a channel"
       if !names.contains w then throw s!"the program has no variable '{w}'"
-  let (e, st) ← parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parity, false⟩
+  let (e, st) ← parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parity, false, modulus⟩
   let finals := (st.names.drop names.length).map fun w => names.idxOf (w.dropEnd 1).toString
   .ok ⟨k, e, names.length, finals, (e.vars.filter (· < names.length)).eraseDups⟩
 
@@ -76,7 +76,8 @@ tested, each with the reason. -/
 def specTests (prog : Program) (chans : List String) (ts : Toks) :
     List SpecTest × List (String × String) :=
   (specTexts ts).foldl (fun (good, bad) w =>
-    match specTest prog.names prog.procs chans (parityOps prog.names prog.procs ts) (prog.procs.idxOf w) w with
+    match specTest prog.names prog.procs chans (parityOps prog.names prog.procs ts)
+        ((parseModulus ts).toOption.bind (·.1)) (prog.procs.idxOf w) w with
     | .ok c => (good ++ [c], bad)
     | .error e => (good, bad ++ [(w, e)])) ([], [])
 
@@ -207,6 +208,10 @@ def failureIn (src : String) : Option String :=
 -- The time bound of fast exponentiation, by the logarithm.
 #guard ["t+1", "t+9"].map (fun e => failureIn s!"y:= 8. t′ ≤ t + floor (log y)\nt′ ≤ t + floor (log y) ⇐ t:= {e}") ==
   [none, some "a call of 't′ <= t + floor ( log y )' does not satisfy it: t = 0, y = 8, t′ = 9"]
+
+-- `⊕` has the program's modulus.
+#guard ["y⊕1", "y+1"].map (fun e => failureIn s!"⊕ mod 5\ny:= 4. x′ = y⊕1\nx′ = y⊕1 ⇐ x:= {e}") ==
+  [none, some "a call of 'x′ = y ⊕ 1' does not satisfy it: y = 4, x′ = 5"]
 
 -- `even` and `odd` are operators, or the program's variable, as in the program itself.
 #guard ["y:= 4. even y ⇒ z′ = 1", "y:= 3. odd (y+1) ⇒ z′ = 1", "y:= 3. even y ⇒ z′ = 1"].map (fun main =>
