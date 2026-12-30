@@ -40,13 +40,12 @@ against the *shipped* law lists (`Ampheck.Laws`) are checked in
 `Ampheck.Replay.Zoom`, `Ampheck.Replay.Focus`, `Ampheck.Replay.Conditional` and
 `Ampheck.Replay.Matching`, over the sessions of `Ampheck.Replay.Sessions`, and
 are built by `lake build AmpheckReplay` (part of the default `lake build`), not
-by `lake build ampheck`. Each of them has the kernel evaluate whole steps
-against the full boolean list, every variant of every law matched at every place
-of a line: tens of seconds and up to a few gigabytes of memory apiece, which a
-small server building the command line should not pay. Nothing is weakened by
-the move; the theorems are the same, stated and proved the same way, in another
-file. Importing `Ampheck.Laws` also brings in all of `Lean` (its `lawFile%`
-elaborator), which this module now does without.
+by `lake build ampheck`. Named steps match only the requested
+laws or rules, but checking the suggestion pane itself still requires matching
+every variant of every law at every place of a line. The separate target keeps
+that cost out of the command-line build. The kernel checks the same theorems
+against the shipped lists. Importing `Ampheck.Laws` also brings in
+`Lean.Elab.Term` for its `lawFile%` elaborator, which this module does without.
 
 `Ampheck.Demo` holds several of these proofs as *scripts*, which is what
 `lake exe ampheck --demo=…` runs; `ampheck --selftest` checks that parsing each

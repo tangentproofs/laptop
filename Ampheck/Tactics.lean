@@ -1,4 +1,4 @@
-import Lean
+import Lean.Elab.Tactic.Simproc
 
 /-!
 # The tactics the translation of a calculation uses

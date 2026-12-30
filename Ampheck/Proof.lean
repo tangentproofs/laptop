@@ -252,7 +252,7 @@ variables the match leaves unconstrained. -/
 def reachFrom (name : String) (target src : Expr) :
     List Part → Nat → Nat → Doc → List Reach
   | path, k, fuel, d =>
-      let here := (d.suggestions.filter (·.law.toLower == name.toLower)).flatMap fun s =>
+      let here := (d.suggestionsFor (·.toLower == name.toLower)).flatMap fun s =>
         (holeBinds s target).filterMap fun b =>
           match d.applySuggestion s b with
           | .ok d' => match zoomOutN k d' with

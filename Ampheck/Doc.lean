@@ -907,30 +907,17 @@ def rank (ss : List Suggestion) : List Suggestion :=
         (stableBy (fun s => s.result.size)
           (stableBy (fun s => s.part.rank) ss))))
 
-/-- The suggestions for the line after the focus: for every place of the line
-before the focus (`Doc.sites`) and every variant of every law in force whose
-connective that place's direction allows, the result of matching the place
-against the variant's left side and putting the variant's right side back.
-
-A place is the whole line, one of its main operands, or a contiguous segment of
-its association, so a law applies "to a part, as a result of minimization" as
-well as to the line entire: `a ∨ a = a` takes `x ∧ (y ∨ y)` to `x ∧ y` in one
-step, where before it took a zoom in and a zoom out, and `a ∧ a = a` takes
-`x ∧ y ∧ y ∧ z` to `x ∧ y ∧ z`, which no rewrite of the whole line or of a single
-operand can reach.
-
-Matching is modulo associativity, so one variant can match one place in several
-ways — `a ∧ b ⇒ a` reads `x ∧ y ∧ z` as `x ∧ (y ∧ z)` and as `(x ∧ y) ∧ z` —
-and each way is a suggestion of its own. A suggestion that would merely repeat
-the line — `a ⇐ a` from reflexivity, say — is dropped, two places that write one
-and the same line are offered once, and what is left is put in the order
-`Doc.rank` describes. -/
-def suggestions (d : Doc) : List Suggestion :=
+/-- For a named step, skip unrelated laws and rules before matching. This
+preserves the first occurrence of each (law, op, result) because the name is
+part of the deduplication key. Ranking is stable, and premise checks still use
+the full context and law list. -/
+def suggestionsFor (d : Doc) (named : String → Bool) : List Suggestion :=
   match d.frame?, d.focusLine? with
   | some f, some line =>
       let raw := (sites f line.expr).flatMap fun site =>
         let inner := site.part.rebinds d.prog.state line.expr
         (d.lawsAt inner).flatMap fun l =>
+          if !named l.displayName then [] else
           l.variants.flatMap fun v =>
             if !(site.dir.allows site.ty v.op) then []
             else (Expr.matchAll v.lhs site.expr []).filterMap fun σ =>
@@ -960,6 +947,7 @@ def suggestions (d : Doc) : List Suggestion :=
       -- well. Each is an equality, which every direction allows.
       let ruled := (sites f line.expr).flatMap fun site =>
         d.prog.rules.flatMap fun rule =>
+          if !named (Prog.ruleName rule) then [] else
           (d.prog.apply (site.part.rebinds d.prog.state line.expr ++ d.scope) rule site.expr).filterMap fun r =>
             match rewriteAt f line.expr site .eq r with
             | some (o, r') =>
@@ -976,6 +964,27 @@ def suggestions (d : Doc) : List Suggestion :=
       -- line before a part and a shorter run before a longer.
       rank (dedupBy (fun s => (s.law, s.op, s.result)) raw)
   | _, _ => []
+
+/-- The suggestions for the line after the focus: for every place of the line
+before the focus (`Doc.sites`) and every variant of every law in force whose
+connective that place's direction allows, the result of matching the place
+against the variant's left side and putting the variant's right side back.
+
+A place is the whole line, one of its main operands, or a contiguous segment of
+its association, so a law applies "to a part, as a result of minimization" as
+well as to the line entire: `a ∨ a = a` takes `x ∧ (y ∨ y)` to `x ∧ y` in one
+step, where before it took a zoom in and a zoom out, and `a ∧ a = a` takes
+`x ∧ y ∧ y ∧ z` to `x ∧ y ∧ z`, which no rewrite of the whole line or of a single
+operand can reach.
+
+Matching is modulo associativity, so one variant can match one place in several
+ways — `a ∧ b ⇒ a` reads `x ∧ y ∧ z` as `x ∧ (y ∧ z)` and as `(x ∧ y) ∧ z` —
+and each way is a suggestion of its own. A suggestion that would merely repeat
+the line — `a ⇐ a` from reflexivity, say — is dropped, two places that write one
+and the same line are offered once, and what is left is put in the order
+`Doc.rank` describes. -/
+def suggestions (d : Doc) : List Suggestion :=
+  d.suggestionsFor fun _ => true
 
 /-- Write a suggestion into the focus. When the line already below the focus is
 exactly what the suggestion offers, no line is added: the suggestion justifies
@@ -1248,8 +1257,7 @@ def step (d : Doc) : Cmd → Except String Doc
       -- taken as they stand. With bindings it is the suggestions whose every
       -- unconstrained variable the bindings supply, and `expect` is then the line
       -- the suggestion writes once they are supplied.
-      let fits (named : String → Bool) := d.suggestions.filter fun s =>
-        named s.law &&
+      let fits (named : String → Bool) := (d.suggestionsFor named).filter fun s =>
           (if bind.isEmpty then s.holes.isEmpty
            else s.holes.all fun h => (bind.lookup h).isSome) &&
           (match expect with

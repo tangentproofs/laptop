@@ -374,6 +374,10 @@ def forms (l : Law) : List Expr :=
       else [l.stmt]
   | _ => [l.stmt]
 
+/-- The label shared by every variant of a law. -/
+def displayName (l : Law) : String :=
+  if l.name.isEmpty then "unnamed law" else l.name
+
 /-- The *conditional* readings of a law.
 
 A law of the form `Q ⇒ P` or `P ⇐ Q` whose consequent `P` is itself a relation
@@ -418,7 +422,7 @@ along with the rest of the reading and asks whether the laws in force settle it
 is a step with a gap — the document's warning sign, the same one direct entry
 leaves. Nothing is claimed that has not been justified. -/
 def conditional (l : Law) : List Variant :=
-  let name := if l.name.isEmpty then "unnamed law" else l.name
+  let name := l.displayName
   match l.stmt with
   | .bin .imp q (.bin o a b) | .bin .rimp (.bin o a b) q =>
       if o.isMargin then
@@ -436,7 +440,7 @@ form with `= ⊤` appended and with `⊤ =` prepended. -/
 def variants (l : Law) : List Variant :=
   -- "Laws are not required to have names; any law without a name is labelled
   -- ‘unnamed law’."
-  let name := if l.name.isEmpty then "unnamed law" else l.name
+  let name := l.displayName
   let forms := l.forms.zipIdx
   let direct := forms.filterMap fun (s, i) =>
     match s with
