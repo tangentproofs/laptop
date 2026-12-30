@@ -352,11 +352,13 @@ def parityOps (names procs : List String) (ts : Toks) : List String :=
     !names.contains w && !procs.contains w && !usedAsName procs w ts
 
 /-- Whether the tokens use the word `open` other than as `P ⇐ open`, `P ⇐ open. ...` or
-`P ⇐ open uses ...`: then it is a name. `afterArrow` says the last token was `⇐`. -/
+`P ⇐ open uses ...`: then it is a name. `afterArrow` says the last token was `⇐`. A `(`
+after `open` begins the main program, unless it is an index, as in `open (i):= e`. -/
 def usesOpenAsName : Bool → Toks → Bool
   | _, [] => false
   | afterArrow, .word w :: ts =>
     (w == "open" && (!afterArrow || match ts with
+      | .sym "(" :: _ => isTarget [] 0 ts
       | .sym s :: _ => s != "."
       | _ => false)) || usesOpenAsName false ts
   | _, .sym s :: ts => usesOpenAsName (s == "<==") ts
