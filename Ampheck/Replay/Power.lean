@@ -112,9 +112,9 @@ def underBinder (d : String) : Bool :=
 #guard step "(y:= y-1. x′ = y) ≡ y-1: nat ∧ x′ = y-1" "y:= y-1. x′ = y" "substitution law"
   "y-1: nat ∧ x′ = y-1" == "yes"
 
--- A domain the translation to Lean does not know is refused: `rat` used to be
--- taken without a word and read as the integers.
-#guard (Proof.checkFile "state x: rat\n").toOption.isNone
+-- Rational state is a supported domain; unknown domains are still refused.
+#guard (Proof.checkFile "state x: rat\n").toOption.isSome
+#guard (Proof.checkFile "state x: real\n").toOption.isNone
 #guard (Proof.checkFile "state x: int\nstate y: nat\nstate b: bin\n").toOption.isSome
 -- The names of the new operators cannot name a state variable or a specification.
 #guard (Proof.checkFile "state even: int\n").toOption.isNone

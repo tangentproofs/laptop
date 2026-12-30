@@ -1,14 +1,13 @@
 # Fast exponentiation (aPToP lecture 12, slides 1 to 56): the result part.
 #
-# The numbers x and z are integers here, and y and t are natural. Hehner's x and
-# z are rational; Ampheck has no rational numbers yet.
+# The numbers x and z are rational; y and t are natural.
 #
 # 'refine' gives the refinements of the final program. The refinements that the
 # video shows first and then replaces are theorems, with a number at the end.
 
-state x: int
+state x: rat
 state y: nat
-state z: int
+state z: rat
 state t: nat
 
 laws boolean power refinement

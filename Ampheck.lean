@@ -1,3 +1,4 @@
+import Ampheck.Proofs.Rational
 import Ampheck.Expr
 import Ampheck.Parser
 import Ampheck.Law

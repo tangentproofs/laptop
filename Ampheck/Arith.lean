@@ -15,6 +15,8 @@ kernel checks them by computation:
   integers (`a > b` is `0 ≤ a − b − 1`), and two comparisons say the same thing
   when their kinds agree and their polynomials are equal — or, for `=` and `⧧`,
   one is the negation of the other;
+* rational expressions clear literal denominators before polynomial comparison;
+  strict rational comparisons retain a separate kind, with no integer unit gap;
 * a boolean expression of at most eight identifiers is decided by its truth
   table, as `Law.isTautology` decides a law.
 
@@ -95,7 +97,7 @@ where
   /-- A number that is not a polynomial, which arithmetic treats as an unknown.
   Its text is not an identifier, so it cannot be mistaken for one. -/
   isAtom : Expr → Bool
-    | .bin .pow _ _ | .bin .div _ _ | .app .log _ => true
+    | .bin .pow _ _ | .bin .div _ _ | .bin .rdiv _ _ | .app .log _ => true
     | _ => false
 
 /-- The atoms `toPoly` reads an expression as a polynomial of, in order of first
@@ -110,7 +112,7 @@ operator at its top. -/
 def isNumberish : Expr → Bool
   | .num _ => true
   | .bin .add _ _ | .bin .sub _ _ | .bin .mul _ _ => true
-  | .bin .pow _ _ | .bin .div _ _ | .app .log _ => true
+  | .bin .rdiv _ _ | .bin .pow _ _ | .bin .div _ _ | .app .log _ => true
   | _ => false
 
 /-- The normal form of a comparison of numbers: its kind (`ge`, `eq`, `ne`) and
@@ -175,6 +177,70 @@ def arith (s t : Expr) : Option How :=
       else none
   | _, _ => none
 
+/-- Clear literal rational denominators without changing integer `div`.
+The returned numerator is a polynomial expression and the denominator is
+positive. Division by zero has Lean's rational value zero. -/
+def clearDenom : Expr → Expr × Nat
+  | .bin .rdiv a (.num n) =>
+      if n == 0 then (.num 0, 1) else
+      let (a, d) := clearDenom a
+      (a, d * n)
+  | .bin .add a b =>
+      let (a, d) := clearDenom a
+      let (b, e) := clearDenom b
+      (.bin .add (.bin .mul a (.num e)) (.bin .mul b (.num d)), d * e)
+  | .bin .sub a b =>
+      let (a, d) := clearDenom a
+      let (b, e) := clearDenom b
+      (.bin .sub (.bin .mul a (.num e)) (.bin .mul b (.num d)), d * e)
+  | .bin .mul a b =>
+      let (a, d) := clearDenom a
+      let (b, e) := clearDenom b
+      (.bin .mul a b, d * e)
+  | e => (e, 1)
+
+/-- Rational polynomial equality, checked by cross multiplication over integers. -/
+def ratPolyEq (a b : Expr) : Bool :=
+  let (a, d) := clearDenom a
+  let (b, e) := clearDenom b
+  match toPoly a, toPoly b with
+  | some p, some q => scale e p == scale d q
+  | _, _ => false
+
+/-- Rational comparisons retain strictness: there is no integer unit gap. -/
+def ratCmp : Expr → Option (String × Expr)
+  | .bin o a b =>
+      match o with
+      | .ge => some ("ge", .bin .sub a b)
+      | .le => some ("ge", .bin .sub b a)
+      | .gt => some ("gt", .bin .sub a b)
+      | .lt => some ("gt", .bin .sub b a)
+      | .eq => if isNumberish a || isNumberish b then some ("eq", .bin .sub a b) else none
+      | .ne => if isNumberish a || isNumberish b then some ("ne", .bin .sub a b) else none
+      | _ => none
+  | _ => none
+
+/-- Arithmetic over rationals, with literal division and dense order. -/
+def rational (s t : Expr) : Option How :=
+  if (isNumberish s || isNumberish t) && ratPolyEq s t then some .ring
+  else match ratCmp s, ratCmp t with
+  | some (k, a), some (l, b) =>
+      if k == l && ratPolyEq a b then some (.cmp false)
+      else if k == l && (k == "eq" || k == "ne") && ratPolyEq a (.bin .sub (.num 0) b)
+      then some (.cmp true) else none
+  | some (k, a), none => do
+      let (n, _) := clearDenom a
+      let p ← toPoly n
+      if !p.all (·.1.isEmpty) then none
+      let c := (p.head?.map (·.2)).getD 0
+      let v := match k with
+        | "ge" => decide (0 ≤ c)
+        | "gt" => decide (0 < c)
+        | "eq" => c == 0
+        | _ => c != 0
+      if (v && t == .top) || (!v && t == .bot) then some (.ground v) else none
+  | _, _ => none
+
 /-- Whether `s` and `t` have the same truth table. -/
 def taut (s t : Expr) : Bool :=
   Law.isTautology { stmt := .bin .eq s t }
@@ -184,32 +250,33 @@ line with the hole `□`, earlier places already rewritten), what stands there,
 and what replaces it — when every one of them is shown by `ok`. Descends while
 the two lines share their outermost form, and takes a whole subexpression as
 one place only when it cannot descend. -/
-partial def diffs (ok : Expr → Expr → Bool) (a b : Expr) : Option (List (Expr × Expr × Expr)) :=
+partial def diffs (ok : List (String × Expr) → Expr → Expr → Bool) (a b : Expr)
+    (bound : List (String × Expr) := []) : Option (List (Expr × Expr × Expr)) :=
   if a == b then some [] else
-  let here := if ok a b then some [(Expr.mvar "□", a, b)] else none
+  let here := if ok bound a b then some [(Expr.mvar "□", a, b)] else none
   let down : Option (List (Expr × Expr × Expr)) := match a, b with
     | .bin o l r, .bin o' l' r' =>
         if o != o' then none else do
-          let dl ← diffs ok l l'
-          let dr ← diffs ok r r'
+          let dl ← diffs ok l l' bound
+          let dr ← diffs ok r r' bound
           return dl.map (fun (c, s, t) => (Expr.bin o c r, s, t)) ++
             dr.map (fun (c, s, t) => (Expr.bin o l' c, s, t))
     | .app f x, .app g y =>
         if f != g then none else do
-          return (← diffs ok x y).map fun (c, s, t) => (Expr.app f c, s, t)
+          return (← diffs ok x y bound).map fun (c, s, t) => (Expr.app f c, s, t)
     | .neg x, .neg y => do
-        return (← diffs ok x y).map fun (c, s, t) => (Expr.neg c, s, t)
+        return (← diffs ok x y bound).map fun (c, s, t) => (Expr.neg c, s, t)
     | .cond c x y, .cond c' x' y' => do
-        let dc ← diffs ok c c'
-        let dx ← diffs ok x x'
-        let dy ← diffs ok y y'
+        let dc ← diffs ok c c' bound
+        let dx ← diffs ok x x' bound
+        let dy ← diffs ok y y' bound
         return dc.map (fun (k, s, t) => (Expr.cond k x y, s, t)) ++
           dx.map (fun (k, s, t) => (Expr.cond c' k y, s, t)) ++
           dy.map (fun (k, s, t) => (Expr.cond c' x' k, s, t))
     | .quant q ids d bd, .quant q' ids' d' bd' =>
         if q != q' || ids != ids' then none else do
-          let dd ← diffs ok d d'
-          let db ← diffs ok bd bd'
+          let dd ← diffs ok d d' bound
+          let db ← diffs ok bd bd' (ids.map (·, d) ++ bound)
           return dd.map (fun (k, s, t) => (Expr.quant q ids k bd, s, t)) ++
             db.map (fun (k, s, t) => (Expr.quant q ids d' k, s, t))
     | _, _ => none

@@ -52,6 +52,7 @@ inductive BinOp
   /-- `a^b`, the power. -/   | pow
   /-- `a div b`, the whole-number quotient. -/
                              | div
+  /-- Rational division, written `/`. -/ | rdiv
   /-- `a: b`, membership: `a` is one of the bunch `b`. It is here because
   zooming in to the body of a quantifier gains the context `v: d`, which has to
   be an expression before it can be a law. The rest of the bunch notation —
@@ -65,10 +66,11 @@ inductive BinOp
   deriving Repr, DecidableEq, Inhabited, Hashable
 
 /-- The type of a line of a proof. Ampheck allows lines of any type; the kernel
-so far knows the two the document's own examples use. -/
+knows booleans and integer or rational numbers. -/
 inductive Ty
   /-- Directions `⇒ = ⇐`. -/ | boolean
   /-- Directions `≤ = ≥`. -/ | number
+  /-- Rational numbers (numeric directions). -/ | rational
   deriving Repr, DecidableEq, Inhabited
 
 /-- Whether an operand occurrence is monotonic (`positive`), antitonic
@@ -160,7 +162,7 @@ def symbol : BinOp → String
   | and => "∧" | or => "∨" | imp => "⇒" | rimp => "⇐"
   | eq => "=" | ne => "⧧" | lt => "<" | gt => ">" | le => "≤" | ge => "≥"
   | add => "+" | sub => "-" | mul => "×"
-  | pow => "^" | div => "div"
+  | pow => "^" | div => "div" | rdiv => "/"
   | mem => ":"
   | assign => ":="
   | seq => "."
@@ -175,7 +177,7 @@ def prec : BinOp → Nat
   -- `:` is `exp7` in the document's grammar, the level of the comparisons.
   | eq | ne | lt | gt | le | ge | mem => 7
   | add | sub => 4
-  | mul | div => 3
+  | mul | div | rdiv => 3
   -- A superscript binds more tightly than any other operator.
   | pow => 2
   -- aPToP's table: `:=` binds more weakly than `⇒ ⇐`, and `.` more weakly still,
@@ -215,6 +217,7 @@ def identity : BinOp → Option Expr
 /-- The type of the operator's result. -/
 def resultTy : BinOp → Ty
   | add | sub | mul | pow | div => .number
+  | rdiv => .rational
   | _ => .boolean
 
 /-- The type the operator forces on its operands, when it forces one. `=` and
@@ -222,6 +225,7 @@ def resultTy : BinOp → Ty
 def operandTy : BinOp → Option Ty
   | and | or | imp | rimp => some .boolean
   | lt | gt | le | ge | add | sub | mul | pow | div => some .number
+  | rdiv => some .rational
   -- `=` and `⧧` accept any type. So does `:`, whose left side is an element or
   -- a bunch of whatever type the domain is of, and whose right side is a bunch
   -- — which is a type the kernel does not have.
@@ -247,7 +251,7 @@ def posOf : BinOp → Nat → Pos
   -- sound, and it merely loses some steps.
   -- A power and a quotient are monotonic in their left operands only for
   -- nonnegative right ones, so they are neutral as well.
-  | eq, _ | ne, _ | mul, _ | pow, _ | div, _ | mem, _ => .neutral
+  | eq, _ | ne, _ | mul, _ | pow, _ | div, _ | rdiv, _ | mem, _ => .neutral
   -- Sequential composition is monotonic in both specifications; an assignment's
   -- variable and expression are neither.
   | seq, _ => .positive
@@ -265,7 +269,7 @@ def flip : BinOp → Option BinOp
   | eq => some eq | imp => some rimp | rimp => some imp
   | lt => some gt | gt => some lt | le => some ge | ge => some le
   | ne => some ne
-  | and | or | add | sub | mul | pow | div | mem | assign | seq => none
+  | and | or | add | sub | mul | pow | div | rdiv | mem | assign | seq => none
 
 end BinOp
 

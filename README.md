@@ -383,6 +383,15 @@ theorems of the file it extends, and must refine every specification it
 inherits or calls — the book's way of going from a specification to a program
 (`Aptop/Exercises/calc/sum.spec.calc` and `sum.calc`, Exercise 140).
 
+A state may mix domains: `state x, z: rat` and `state y, t: nat` translate
+`x, z` to Lean `Rat`, while `y, t` remain `Int` with nonnegative guards.
+Rational `/` is distinct from the integer quotient `div`. `arithmetic` clears
+literal denominators and proves polynomial identities by reflection; rational
+strict inequalities keep their strictness. Parity, logarithms, whole-number
+quotients, and power exponents require integers. The power and number laws have
+integer and rational Lean twins. `Ampheck/Proofs/fastexp.calc` now checks over
+rationals, and its Lean module enforces `ampheck.requireNoAutomation`.
+
 Every law has a **Lean twin**, a theorem `Ampheck.Twin.boolean.l7` generated from
 the law file and proved by Lean, and the kernel records how it took each step.
 So the Lean proof of a step *is* the law it names: the twin, instantiated where

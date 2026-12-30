@@ -385,10 +385,11 @@ def hintLaws (cx : Ctx) (hint : String) : Option (List String) :=
 
 /-- A step by a decision (`arithmetic`, `binary algebra`): the places where the
 lines differ, each shown by the decision, as certificates. -/
-def decide (r : Rule) (a b : Expr) : Option (List Cert) := do
-  let ok : Expr → Expr → Bool := match r with
-    | .arith => fun s t => (Arith.arith s t).isSome
-    | _ => fun s t => Arith.taut s t
+def decide (p : Prog) (r : Rule) (a b : Expr) : Option (List Cert) := do
+  let ok : List (String × Expr) → Expr → Expr → Bool := match r with
+    | .arith => fun bound s t =>
+        (if p.rationalAt bound s || p.rationalAt bound t then Arith.rational s t else Arith.arith s t).isSome
+    | _ => fun _ s t => Arith.taut s t
   let ds ← Arith.diffs ok a b
   if ds.isEmpty then none
   return ds.map fun (c, s, t) =>
@@ -400,6 +401,10 @@ def decide (r : Rule) (a b : Expr) : Option (List Cert) := do
 
 /-- Check a theorem. -/
 def check (t : PTheorem) : Except String Checked := do
+  if t.cx.prog.specs.any (fun (_, e) => !t.cx.prog.numericWellFormed [] e) ||
+      !(t.cx.prog.numericWellFormed [] t.claim) ||
+      t.lines.any (fun l => !t.cx.prog.numericWellFormed [] l.expr) then
+    throw s!"theorem {t.name}: a rational expression cannot be used as an integer, exponent or parity argument"
   let ty := lineTy t.lines
   let rec go : List PLine → Except String (List StepCheck)
     | a :: b :: rest => do
@@ -411,7 +416,7 @@ def check (t : PTheorem) : Except String Checked := do
           | _ => none
         let s ← match decision, hintLaws t.cx a.hint with
           | some r, _ =>
-              match decide r a.expr b.expr with
+              match decide t.cx.prog r a.expr b.expr with
               | some cs => pure (StepCheck.law [a.hint] cs)
               | none =>
                   if op != .eq then
@@ -509,7 +514,7 @@ def theoremParams (p : Prog) (claim : Expr) (lines : List Expr) : List String :=
   let exprs := claim :: lines
   let plain := exprs.all p.isPlain
   let free := (exprs.flatMap Expr.vars).filter fun n =>
-    n != "ok" && !p.specs.any (·.1 == n) && !["int", "nat", "bin", "bool"].contains n
+    n != "ok" && !p.specs.any (·.1 == n) && !["rat", "int", "nat", "bin", "bool"].contains n
   ((if plain then [] else p.params) ++ free).eraseDups
 
 /-- The name of a theorem's Lean twin: its name, spaces become `_`. -/

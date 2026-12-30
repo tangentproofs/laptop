@@ -1,0 +1,72 @@
+# Rational arithmetic and mixed-domain certificates.
+state x, z: rat
+state y: nat
+laws boolean number power refinement
+
+theorem halves: x/2 + x/2 = x
+    x/2 + x/2 = x    arithmetic
+=   ⊤
+
+theorem thirds: x/3 + x/6 = x/2
+    x/3 + x/6 = x/2    arithmetic
+=   ⊤
+
+theorem product: (x/2)×(z/3) = (x×z)/6
+    (x/2)×(z/3) = (x×z)/6    arithmetic
+=   ⊤
+
+theorem nested: (x/2)/3 = x/6
+    (x/2)/3 = x/6    arithmetic
+=   ⊤
+
+theorem zero divisor: x/0 = 0
+    x/0 = 0    arithmetic
+=   ⊤
+
+theorem dense: 0 < 1/2
+    0 < 1/2    arithmetic
+=   ⊤
+
+theorem strict: x < z ≡ 0 < z-x
+    x < z    arithmetic
+=   0 < z-x
+
+theorem nonstrict: x ≤ z ≡ 0 ≤ z-x
+    x ≤ z    arithmetic
+=   0 ≤ z-x
+
+theorem signs: x+1 = z ≡ 0 = x+1-z
+    x+1 = z    arithmetic
+=   0 = x+1-z
+
+theorem integers: y+1 > 0 ≡ 0 ≤ y
+    y+1 > 0    arithmetic
+=   0 ≤ y
+
+theorem rational reflexive: x ≤ x
+    x ≤ x    reflexive
+=   ⊤
+
+theorem rational domain: x: rat
+    x: rat    domain
+=   ⊤
+
+theorem quantified: (∀q: rat· q/2+q/2 = q) ≡ (∀q: rat· ⊤)
+    ∀q: rat· q/2+q/2 = q    arithmetic
+=   ∀q: rat· ⊤
+
+theorem mixed: x+y = y+x
+    x+y = y+x    arithmetic
+=   ⊤
+
+theorem quotients opaque: (x/z)×1 = x/z
+    (x/z)×1 = x/z    arithmetic
+=   ⊤
+
+theorem integer powers lifted: y^2/2+y^2/2 = y^2
+    y^2/2+y^2/2 = y^2    arithmetic
+=   ⊤
+
+theorem integer quotients lifted: (y div 2)/2+(y div 2)/2 = y div 2
+    (y div 2)/2+(y div 2)/2 = y div 2    arithmetic
+=   ⊤

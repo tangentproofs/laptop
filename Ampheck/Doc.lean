@@ -250,8 +250,8 @@ def op (ty : Ty) (r : Rel) : BinOp :=
   | .same, _ => .eq
   | .down, .boolean => .imp
   | .up, .boolean => .rimp
-  | .down, .number => if r.strict then .lt else .le
-  | .up, .number => if r.strict then .gt else .ge
+  | .down, .number | .down, .rational => if r.strict then .lt else .le
+  | .up, .number | .up, .rational => if r.strict then .gt else .ge
 
 /-- What a chain of connectives adds up to: `none` when it mixes directions,
 which the direction discipline is there to prevent. -/
@@ -270,9 +270,9 @@ namespace Dir
 
 /-- How the direction is written at a given type. -/
 def symbol (ty : Ty) : Dir → String
-  | down => match ty with | .boolean => "⇒" | .number => "≤"
+  | down => match ty with | .boolean => "⇒" | .number | .rational => "≤"
   | same => "="
-  | up => match ty with | .boolean => "⇐" | .number => "≥"
+  | up => match ty with | .boolean => "⇐" | .number | .rational => "≥"
 
 /-- Whether a connective may stand in the margin under this direction, at this
 type. `=` is allowed under every direction; a direction allows itself and its
@@ -280,7 +280,7 @@ strict form; nothing else. -/
 def allows (d : Dir) (ty : Ty) (o : BinOp) : Bool :=
   match o.rel? with
   | some r =>
-      (r.dir == .same || r.dir == d) && (o.connTy == none || o.connTy == some ty)
+      (r.dir == .same || r.dir == d) && (o.connTy == none || o.connTy == some (if ty == .rational then .number else ty))
   | none => false
 
 /-- The direction of the subproof created by zooming in to an operand in the

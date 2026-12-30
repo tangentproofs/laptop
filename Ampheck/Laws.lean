@@ -41,6 +41,7 @@ private def binOp : BinOp → Lean.Ident
   | .mul => Lean.mkCIdent ``BinOp.mul
   | .pow => Lean.mkCIdent ``BinOp.pow
   | .div => Lean.mkCIdent ``BinOp.div
+  | .rdiv => Lean.mkCIdent ``BinOp.rdiv
   | .mem => Lean.mkCIdent ``BinOp.mem
   | .assign => Lean.mkCIdent ``BinOp.assign
   | .seq => Lean.mkCIdent ``BinOp.seq

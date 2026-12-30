@@ -225,6 +225,7 @@ def Request.ofJson (j : Json) : Except String Request := do
 def tyName : Ty → String
   | .boolean => "boolean"
   | .number => "number"
+  | .rational => "rational"
 
 /-- A part of `line`, named and rendered as a window draws it. One function, so
 a zoom target and a suggestion's site cannot disagree about what a part is
