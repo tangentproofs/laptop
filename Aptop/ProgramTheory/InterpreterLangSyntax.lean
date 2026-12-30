@@ -282,13 +282,18 @@ def isTarget (procs : List String) : ℕ → Toks → Bool
   | _, [] => false
 termination_by structural _ ts => ts
 
+/-- Whether a token can begin what `even` or `odd` is of: an atom, or `log`, `floor`,
+`#` or `if`, none of which can come after a name. (`-` can: `even - 1`.) -/
+def startsOperand (procs : List String) (t : Tok) : Bool :=
+  startsAtom procs t || [Tok.word "log", .word "floor", .word "if", .sym "#"].contains t
+
 /-- Whether the tokens anywhere use the word `w` as a name and not as an operator:
-with no atom after it (`w:= e`, `x, w:= e, f`, `new w := e`, `P(w)`, `w + 1`, `w?`,
+with no operand after it (`w:= e`, `x, w:= e, f`, `new w := e`, `P(w)`, `w + 1`, `w?`,
 `w ⇐ ...`), or as the target of an element assignment (`w i:= e`). -/
 def usedAsName (procs : List String) (w : String) : Toks → Bool
   | [] => false
   | t :: ts =>
-    (t == .word w && (!(ts.head?.map (startsAtom procs)).getD false || isTarget procs 0 ts)) ||
+    (t == .word w && (!(ts.head?.map (startsOperand procs)).getD false || isTarget procs 0 ts)) ||
       usedAsName procs w ts
 termination_by structural ts => ts
 
@@ -655,11 +660,11 @@ def cmpOp : Tok → Option BinOp
   | _ => none
 
 /-- `even` or `odd` as an operator, with the remainder it asks for: only before an
-atom, and only when the program does not use the word as a name (`parityOps`). -/
+operand, and only when the program does not use the word as a name (`parityOps`). -/
 def parityOp (st : PS) : Option ℤ :=
   match st.toks with
   | .word w :: t :: _ =>
-    if st.parity.contains w && startsAtom st.procs t then some (if w == "even" then 0 else 1)
+    if st.parity.contains w && startsOperand st.procs t then some (if w == "even" then 0 else 1)
     else none
   | _ => none
 
@@ -2074,6 +2079,16 @@ theorem parity_run :
        some (.bool true, .bool false, .bool false), some (.bool false, .bool true, .bool false)] := by
   decide +kernel
 
+/-- The operand may also begin with `log`, `floor`, `#` or `if`:
+`b:= even floor (log y). c:= odd #[1; 2; 3]. d:= even if b then 1 else 2 fi`. -/
+theorem parity_operand :
+    ((parseToksWith ["y"] [.word "b", .sym ":=", .word "even", .word "floor", .sym "(", .word "log",
+        .word "y", .sym ")", .sym ".", .word "c", .sym ":=", .word "odd", .sym "#", .sym "[", .num 1,
+        .sym ";", .num 2, .sym ";", .num 3, .sym "]", .sym ".", .word "d", .sym ":=", .word "even",
+        .word "if", .word "b", .word "then", .num 1, .word "else", .num 2, .word "fi"]).toOption.bind
+      fun prog => prog.run 10 (initWith [(0, .int 20)])).map (fun s => (s 1, s 2, s 3)) =
+      some (.bool true, .bool true, .bool false) := by decide +kernel
+
 /-- A list variable named `even` is still a variable: here `even 1` is its item `1`. -/
 theorem parity_variable :
     ((parseToksWith ["even"] [.word "b", .sym ":=", .word "even", .num 1]).toOption.bind fun prog =>
@@ -2104,9 +2119,16 @@ theorem parity_usedAsName :
       [.word "b", .sym ":=", .word "even", .word "y"],
       [.word "b", .sym ":=", .word "even", .sym "(", .word "y", .sym "-", .num 1, .sym ")", .sym ".",
         .word "A", .num 0, .sym ":=", .num 1],
-      [.word "if", .word "even", .word "y", .word "then", .word "x", .sym ":=", .num 1, .word "fi"]
+      [.word "if", .word "even", .word "y", .word "then", .word "x", .sym ":=", .num 1, .word "fi"],
+      [.word "b", .sym ":=", .word "even", .word "floor", .sym "(", .word "log", .word "y", .sym ")"],
+      [.word "b", .sym ":=", .word "even", .word "log", .word "y"],
+      [.word "b", .sym ":=", .word "even", .sym "#", .word "A"],
+      [.word "b", .sym ":=", .word "even", .word "if", .word "c", .word "then", .num 0, .word "else",
+        .num 1, .word "fi"],
+      [.word "b", .sym ":=", .word "even", .sym "-", .num 1]
       ] : List Toks).map (usedAsName [] "even") =
-      [true, true, true, true, true, true, true, true, true, false, false, false] := by
+      [true, true, true, true, true, true, true, true, true, false, false, false,
+        false, false, false, false, true] := by
   decide +kernel
 
 /-- A specification named `even` is still a specification. -/

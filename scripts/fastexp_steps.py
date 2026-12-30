@@ -45,13 +45,12 @@ RUNS = [["--x=2", "--y=10"], ["--x=3", "--y=5"], ["--x=1.5", "--y=4"], ["--x=7",
 # The b4 code is for whole numbers: with x = 1.5 the compiler makes other code. 2^30 fits in 32 bits.
 B4_RUNS = [["--x=2", "--y=10"], ["--x=3", "--y=5"], ["--x=7", "--y=0"], ["--x=2", "--y=30"]]
 # A step whose Lean file states no refinement measures the program of the step before it.
-# There is no `log` in the interpreter: `t` is the floor of `log n` when 2^t ≤ n < 2^(t+1).
 TABLE = """-- Run it for each y from 0 to m-1. Keep the first 19 times, and test them all.
 times:= []. agrees:= ⊤.
 for n:= 0;..m do
   x:= 1. y:= n. t:= 0. Z.
   if n<19 then times:= times+[t] fi.
-  agrees:= agrees ∧ (n=0 ∨ 2^t≤n ∧ n<2^(t+1))
+  agrees:= agrees ∧ (n=0 ∨ t=floor (log n))
 od
 """
 TABLE_RUNS = [["--m=1000", "--fuel=5000"]]

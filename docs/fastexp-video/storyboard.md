@@ -897,7 +897,7 @@ times:= []. agrees:= ⊤.
 for n:= 0;..m do
   x:= 1. y:= n. t:= 0. Z.
   if n<19 then times:= times+[t] fi.
-  agrees:= agrees ∧ (n=0 ∨ 2^t≤n ∧ n<2^(t+1))
+  agrees:= agrees ∧ (n=0 ∨ t=floor (log n))
 od
 ```
 
