@@ -2,6 +2,7 @@ import Aptop.ProgramTheory.B4Lang
 import Aptop.ProgramTheory.Alloc
 import Aptop.ProgramTheory.B4Listing
 import Aptop.ProgramTheory.InterpreterSpec
+import Aptop.ProgramTheory.InterpreterTrace
 
 /-!
 # `interp`: running programs of the aPToP interpreter from a shell
@@ -37,6 +38,8 @@ structure Options where
   all : Bool := false
   /-- Run on a state with a clock, and print the time. -/
   timed : Bool := false
+  /-- List the open actions of the run as they happen; `timed` is then set too. -/
+  trace : Bool := false
   /-- Compute the distribution of the final states. -/
   dist : Bool := false
   /-- Run as a network of communicating processes. -/
@@ -78,6 +81,9 @@ usage: interp [options] [file]
   --timed            run on a state with a clock and print the final time;
                      `tick` advances it and a false `assert` waits until \u221e;
                      with --all, search on the clock (runAllT)
+  --trace            run as --timed does, and first list the open actions of the
+                     run (P ⇐ open uses (x)): when each starts, its arguments,
+                     and the values that it uses
   --dist             compute the distribution of the final states (Section 5.7):
                      each with its probability, and the probability of none
   --b4               compile to the b4 virtual machine and run there (a network
@@ -109,9 +115,11 @@ exit status: 0 success, 1 bad usage or parse error, 2 no poststate,
 
 /-- The grammar of the concrete syntax. -/
 def grammarText : String :=
-"file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' program | spec '⇐' program | program)*   -- '⊕ mod n' declares ⊕
+"file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' (program | open) | spec '⇐' program | program)*   -- '⊕ mod n' declares ⊕
 spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
+open      := 'open' (('uses' | 'assigns') '(' item' (',' item')* ')')* ('.' program)?
+item'     := name atom*                             -- a variable, or an item of an array
 program   := par ('.' par)* '.'?
 par       := choice ('||' choice)*
 choice    := statement ('or' statement)*
@@ -169,6 +177,12 @@ that each call of one ends in a state that satisfies it. 'do ... od' is the exit
 A specification with parameters, P(x, y) ⇐ ..., is called as P(e, f); the
 arguments are computed first and bound as locals, which the body may not assign.
 With one parameter, P i is P(i): the argument is the one atom after the name.
+P(i) ⇐ open uses (x, A i) assigns (y) names an action and gives it no body: it may
+change y, and nothing else. In a run it changes nothing, which that permits, but
+for P || Q it assigns y. A program after it says what else is known, such as its
+time: P ⇐ open. tick. --trace prints when each open action happens. The words
+open, uses and assigns stay free for variables: 'open' has this meaning only
+right after ⇐, in a program that does not use it as a name.
 P || Q is concurrent composition: it binds tighter than '.' and looser than
 'or'; each process owns the variables it may assign, may not assign the
 other's, and sees the other's only at their initial values. On the clock it
@@ -222,6 +236,7 @@ def parseArgs : List String → Options → Except String Options
     if a == "--help" || a == "-h" then parseArgs rest { o with help := true }
     else if a == "--all" then parseArgs rest { o with all := true }
     else if a == "--timed" then parseArgs rest { o with timed := true }
+    else if a == "--trace" then parseArgs rest { o with trace := true, timed := true }
     else if a == "--dist" then parseArgs rest { o with dist := true }
     else if a == "--net" then parseArgs rest { o with net := true }
     else if a == "--b4-code" then parseArgs rest { o with b4Code := true }
@@ -367,8 +382,8 @@ structure Report where
 /-- Run a program and say what it reaches. A clash (`findClash`) is one way to have
 no final state. So it takes the place of the message that there is none; and when a
 search has found others, they are all given, and a note says why a branch has none. -/
-def report (o : Options) (names : List String) (st : St) (prog : Program) (clash : Option String) :
-    Report :=
+def report (o : Options) (names : List String) (st : St) (prog : Program) (clash : Option String)
+    (actions : List Action := []) : Report :=
   let shown (s : St) : String := renderState names s
   let found (lines : List String) : Report :=
     ⟨lines, (clash.map fun i => s!"interp: note: a branch has no poststate, because both \
@@ -395,6 +410,16 @@ def report (o : Options) (names : List String) (st : St) (prog : Program) (clash
     match prog.runAllT o.fuel ⟨st, 0⟩ with
     | [] => none' search
     | results => found (results.map fun r => s!"{shown r.mem}, time = {renderTime r.t}")
+  else if o.trace then
+    -- The state is the one `runTFast` reaches (`Program.runTraced_eq`).
+    match prog.runTraced actions o.fuel (arr, 0) with
+    | some ((r, t), events) =>
+      { found (events.map (fun (t, a) => s!"{renderTime t}: {a}") ++
+          [s!"{shown (toFun r)}, time = {renderTime t}"]) with
+        err := if events.isEmpty then ["interp: note: the run does no open action, so there is \
+          no trace"] else [] }
+    | none => none' "the program has none (a failed `ensure`), the fuel \
+        ran out, or the branch the deterministic interpreter chose failed (try --timed --all)"
   else if o.timed then
     match prog.runTFast o.fuel (arr, 0) with
     | some (r, t) => found [s!"{shown (toFun r)}, time = {renderTime t}"]
@@ -429,10 +454,19 @@ def addCheck (o : Options) (names : List String) (st : St) (prog : Program) (ts 
         out := r.out ++ ["check: no call in this run breaks its specification"]
         err := r.err ++ notes }
 
+/-- Why `--trace` cannot run a program with the other options, if it cannot. -/
+def traceConflict (o : Options) (setNames : List String) (ts : Toks) : Option String :=
+  if !o.trace then none
+  else if o.all || o.dist || o.net || o.b4 || o.b4Code then
+    some "--trace follows one run, so it cannot be combined with --all, --dist, --net, --b4 or --b4-code"
+  else if isNet (chansOf setNames ts) ts then
+    some "--trace does not run a network of processes"
+  else none
+
 /-- Run a program and print what it reaches. -/
 def runProgram (o : Options) (names : List String) (st : St) (prog : Program) (ts : Toks)
-    (clash : Option String) : IO UInt32 := do
-  let r := addCheck o names st prog ts (report o names st prog clash)
+    (clash : Option String) (actions : List Action) : IO UInt32 := do
+  let r := addCheck o names st prog ts (report o names st prog clash actions)
   r.out.forM IO.println
   r.err.forM IO.eprintln
   return r.code
@@ -441,9 +475,11 @@ def runProgram (o : Options) (names : List String) (st : St) (prog : Program) (t
 def reportSource (o : Options) (src : String) : Except String Report := do
   let setNames := (o.sets.map (·.1)).foldl (fun ns w => (intern w ns).2) []
   let ts ← readToks src
+  if let some e := traceConflict o setNames ts then throw e
   let prog ← parseToksWith setNames ts
   let (names, st) ← initialState prog.names o.sets
-  return addCheck o names st prog ts (report o names st prog (findClash o setNames ts))
+  return addCheck o names st prog ts
+    (report o names st prog (findClash o setNames ts) (← actionsOf setNames ts))
 
 /-- Programs with a clash in some branches, or in all, and what each mode prints. -/
 def clashTests : List (String × Options × String × Report) :=
@@ -518,6 +554,86 @@ def ratTests : List (String × Options × String × Report) :=
       ⟨["x = 1/3", "check: no call in this run breaks its specification"], [], 0⟩),
     ("rationals, --check, wrong", { check := true }, "x′ = 1/3 ⇐ x:= 0.3",
       ⟨["x = 3/10"], ["interp: a call of 'x′ = 1 / 3' does not satisfy it: x′ = 3/10"], 4⟩)]
+
+/-- Programs with open actions, and what each prints, or the error it gives. -/
+def openTests : List (String × Options × String × Except String Report) :=
+  let t : Options := { trace := true, timed := true }
+  let sticks := [("chopstick", "[⊥;⊥;⊥;⊥;⊥]")]
+  let none' := "[⊥; ⊥; ⊥; ⊥; ⊥]"
+  let ok : List String → Except String Report := fun out => .ok ⟨out, [], 0⟩
+  let note := "interp: note: the run does no open action, so there is no trace"
+  let combined := "--trace follows one run, so it cannot be combined with --all, --dist, --net, --b4 or --b4-code"
+  [("one philosopher", { t with sets := sticks }, Lang.Demo.openDiningSrc ++ "P(0)",
+     ok ["0: think(0)", "3: eat(0) uses chopstick 0 = ⊤, chopstick 1 = ⊤",
+       s!"chopstick = {none'}, i = 0, time = 6"]),
+   ("two philosophers, one after the other", { t with sets := sticks }, Lang.Demo.openDiningSrc ++ "P(4). P(1)",
+     ok ["0: think(4)", "3: eat(4) uses chopstick 4 = ⊤, chopstick 0 = ⊤",
+       "6: think(1)", "9: eat(1) uses chopstick 1 = ⊤, chopstick 2 = ⊤",
+       s!"chopstick = {none'}, i = 0, time = 12"]),
+   ("two philosophers at once", { t with sets := sticks }, Lang.Demo.openDiningSrc ++ "P(0) || P(2)",
+     ok ["0: think(0)", "0: think(2)", "3: eat(0) uses chopstick 0 = ⊤, chopstick 1 = ⊤",
+       "3: eat(2) uses chopstick 2 = ⊤, chopstick 3 = ⊤", s!"chopstick = {none'}, i = 0, time = 6"]),
+   ("⊕, and a call P i", { t with sets := sticks },
+     "⊕ mod 5. eat(i) ⇐ open uses (chopstick i, chopstick(i⊕1)). tick  chopstick 0:= ⊤. eat 4",
+     ok ["0: eat(4) uses chopstick 4 = ⊥, chopstick 0 = ⊤", "chopstick = [⊤; ⊥; ⊥; ⊥; ⊥], i = 0, time = 1"]),
+   ("a point before the next refinement", t, "a ⇐ open. tick. tick. b ⇐ open. tick  (a. a) || (tick. b. b)",
+     ok ["0: a", "1: b", "2: a", "2: b", ", time = 4"]),
+   ("processes merged by time", t, "a ⇐ open. tick. tick  b ⇐ open. tick  (a. a) || (tick. b. b)",
+     ok ["0: a", "1: b", "2: a", "2: b", ", time = 4"]),
+   ("without --trace", { sets := sticks }, Lang.Demo.openDiningSrc ++ "P(0)", ok [s!"chopstick = {none'}, i = 0"]),
+   ("--all", { all := true }, "a ⇐ open assigns (y)  y:= 1 or y:= 2. a", ok ["y = 1", "y = 2"]),
+   ("--dist", { dist := true }, "a ⇐ open assigns (y)  if 1/2 then a else y:= 1 fi",
+     ok ["1/2: y = 0", "1/2: y = 1"]),
+   -- An action assigns nothing in a run, but its variables are its process's.
+   ("assigns", { t with sets := [("x", "3"), ("A", "[5;6]")] },
+     "w(i) ⇐ open uses (x) assigns (y, A i) uses (A (0-i))  w(1)",
+     ok ["0: w(1) uses x = 3, A (-1) = 0 assigns y, A 1", "x = 3, A = [5; 6], i = 0, y = 0, time = 0"]),
+   ("both assign", t, "a ⇐ open assigns (y)  b ⇐ open assigns (y)  a || b",
+     .error "both processes of a || assign y"),
+   ("action and assignment", t, "a ⇐ open assigns (y)  a || y:= 1",
+     .error "both processes of a || assign y"),
+   ("one uses, one assigns", t, "a ⇐ open uses (y)  a || y:= 1",
+     ok ["0: a uses y = 0", "y = 1, time = 0"]),
+   ("different items", { t with sets := [("A", "[1;2]")] }, "a(i) ⇐ open assigns (A i)  a(0) || a(1)",
+     ok ["0: a(0) assigns A 0", "0: a(1) assigns A 1", "A = [1; 2], i = 0, time = 0"]),
+   ("item kept beside an assignment", { t with sets := [("A", "[1;2]")] },
+     "a(i) ⇐ open assigns (A i)  a(0) || A 1:= 7",
+     ok ["0: a(0) assigns A 0", "A = [1; 7], i = 0, time = 0"]),
+   ("same item", { t with sets := [("A", "[1;2]")] }, "a(i) ⇐ open assigns (A i)  a(1) || a(1)",
+     .ok ⟨[], ["interp: both processes of a || assign A 1"], 2⟩),
+   ("its parameter", t, "a(i) ⇐ open assigns (i)  a(1)", .error "'a' may not assign its parameter 'i'"),
+   ("no main program", t, "a ⇐ open", ok ["0: a", ", time = 0"]),
+   ("defined twice", t, "a ⇐ open  a ⇐ ok  a", .error "'a' is defined twice"),
+   ("in a loop", t, "a ⇐ open uses (n). tick  while n < 2 do a. n:= n+1 od",
+     ok ["0: a uses n = 0", "1: a uses n = 1", "n = 2, time = 2"]),
+   -- What comes after `∞` never happens, and a run without a poststate has no trace.
+   ("after ∞", t, "a ⇐ open  a. assert false. a", ok ["0: a", ", time = ∞"]),
+   ("no poststate", t, "a ⇐ open  a. ensure false", .ok ⟨[], ["interp: no poststate — the program has \
+     none (a failed `ensure`), the fuel ran out, or the branch the deterministic interpreter chose \
+     failed (try --timed --all)"], 2⟩),
+   ("no action", t, "x:= 1", .ok ⟨["x = 1, time = 0"], [note], 0⟩),
+   -- `open`, `uses` and `assigns` stay names.
+   ("open as a variable", {}, "open:= 2. uses:= open. assigns:= uses + open",
+     ok ["open = 2, uses = 2, assigns = 4"]),
+   ("open as an array", { sets := [("open", "[1;2]")] }, "P ⇐ open 0:= 3  P", ok ["open = [3; 2]"]),
+   ("open as a specification", {}, "P ⇐ open. x:= x+1  open ⇐ x:= 1  P", ok ["x = 2"]),
+   ("open as both", {}, "P ⇐ open. open:= 1  P", .error "'P ⇐ open' leaves a specification open \
+     only when the program does not use 'open' as a name"),
+   ("uses as a specification", t, "a ⇐ open  uses(k) ⇐ x:= k  uses(3)",
+     .ok ⟨["k = 0, x = 3, time = 0"], [note], 0⟩),
+   ("no parentheses", t, "a ⇐ open uses x  a", .error "after 'open', 'uses' needs its variables in \
+     parentheses: uses (x, y)"),
+   ("nothing in the parentheses", t, "a ⇐ open uses ()  a", .error "expected a name, found ')'"),
+   ("not a variable", t, "a ⇐ open uses (x+1)  a", .error "expected ')', found '+'"),
+   ("a specification's text", t, "x′ = 1 ⇐ open", .error "'x′ = 1' says what it does: only a name can be left open"),
+   ("--trace --check", { t with check := true }, "x′ = 1 ⇐ a. x:= 1\na ⇐ open uses (x). tick",
+     ok ["0: a uses x = 0", "x = 1, time = 1", "check: no call in this run breaks its specification"]),
+   ("--trace --all", { t with all := true }, "a ⇐ open  a", .error combined),
+   ("--trace --dist", { t with dist := true }, "a ⇐ open  a", .error combined),
+   ("--trace --net", { t with net := true }, "a ⇐ open  a", .error combined),
+   ("--trace --b4", { t with b4 := true }, "a ⇐ open  a", .error combined),
+   ("--trace, a network", t, "a ⇐ open  (c! 1. a) || (c?)",
+     .error "--trace does not run a network of processes")]
 
 /-- Check that the tokenizer takes each demonstration source to the token list
 the parser theorems are stated of. Those theorems (`parseToks_sumTo` and its
@@ -599,6 +715,8 @@ def runSelfTest : IO UInt32 := do
      ("names", [], srcToks "P ⇐ if A < 3 then A:= A+1. L1:= L1 + main. P else BAD:= L1 fi A:= 0. main:= 5. _P:= 1. P",
        given []),
      ("arrays", [], Lang.Demo.arraysToks, given []),
+     ("open action", ["A"], srcToks "a(i) ⇐ open uses (x) assigns (y, A i). x:= x+1. tick  y:= 4. a(1). a(0)",
+       Function.update (given []) 0 (.list ([7, 8].map .int))),
      ("listSum", ["L"], Lang.Demo.listSumToks, Function.update (given []) 0 (.list ([3, 4, 5].map .int))),
      ("lists", [], srcToks "A:= [1;2;3]. B:= [0;0;0]. B:= A. B 0:= 9. A:= [A 2; A 1; A 0]. n:= #A",
        given []),
@@ -691,6 +809,13 @@ def runSelfTest : IO UInt32 := do
       if got == want then IO.println s!"ok    {name}: prints what it must"
       else IO.eprintln s!"FAIL  {name}: prints {got.out} {got.err} ({got.code})"; bad := bad + 1
     | .error e => IO.eprintln s!"FAIL  {name}: {e}"; bad := bad + 1
+  for (name, o, src, want) in openTests do
+    let shown : Except String Report → String
+      | .ok r => s!"{r.out} {r.err} ({r.code})"
+      | .error e => s!"error: {e}"
+    let got := reportSource o src
+    if shown got == shown want then IO.println s!"ok    open action, {name}: prints what it must"
+    else IO.eprintln s!"FAIL  open action, {name}: {shown got}, not {shown want}"; bad := bad + 1
   if bad == 0 then
     IO.println "all self-tests passed"
     return 0
@@ -877,6 +1002,11 @@ def main (args : List String) : IO UInt32 := do
     if (o.b4 || o.b4Code) && o.check then
       IO.eprintln "interp: --check cannot be combined with --b4 or --b4-code"
       return 1
+    if o.trace then
+      let ts := (src.bind fun text => readToks text).toOption.getD []
+      if let some e := traceConflict o setNames ts then
+        IO.eprintln s!"interp: {e}"
+        return 1
     if o.b4 || o.b4Code then
       match src with
       | .ok text =>
@@ -900,11 +1030,12 @@ def main (args : List String) : IO UInt32 := do
       let src ← src
       let prog ← parseProgramWith setNames src
       let (names, st) ← initialState prog.names o.sets
-      return (prog, names, st)
+      let actions ← actionsOf setNames (← readToks src)
+      return (prog, names, st, actions)
     match parsed with
     | .error e =>
       IO.eprintln s!"interp: {e}"
       return 1
-    | .ok (prog, names, st) =>
+    | .ok (prog, names, st, actions) =>
       let ts := (src.bind fun text => readToks text).toOption.getD []
-      runProgram o names st prog ts (findClash o setNames ts)
+      runProgram o names st prog ts (findClash o setNames ts) actions

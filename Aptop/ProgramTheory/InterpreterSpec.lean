@@ -67,7 +67,7 @@ def specTest (names procs chans parity : List String) (modulus : Option ℕ) (k 
       if procs.contains w then throw s!"'{w}' is a specification"
       if chans.contains w then throw s!"'{w}' is a channel"
       if !names.contains w then throw s!"the program has no variable '{w}'"
-  let (e, st) ← parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parity, false, modulus⟩
+  let (e, st) ← parseExp (8 * ts.length + 32) (PS.forExp ts names parity (modulus := modulus))
   let finals := (st.names.drop names.length).map fun w => names.idxOf (w.dropEnd 1).toString
   .ok ⟨k, e, names.length, finals, (e.vars.filter (· < names.length)).eraseDups⟩
 

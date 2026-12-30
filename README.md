@@ -116,6 +116,40 @@ echo '⊕ mod 5. up(i) ⇐ A i:= 1. tick  A:= [0;0;0;0;0]. i:= 4. up i. up(i⊕1
 # => i = 4, A = [1; 0; 0; 0; 1]
 ```
 
+A specification may be left open. `P ⇐ open` gives an action a name and no body.
+`uses (...)` lists the variables and items it uses, and `assigns (...)` those it may
+change. Hehner leaves two actions of the dining philosophers (Section 8.1.2) open:
+
+```
+up(i)    ⇐ chopstick i:= ⊤. tick
+down(i)  ⇐ chopstick i:= ⊥. tick
+think(i) ⇐ open. tick
+eat(i)   ⇐ open uses (chopstick i, chopstick((i+1) mod 5)). tick
+P(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)
+
+P(0) || P(2)
+```
+
+`--trace` runs on the clock, as `--timed` does, and first prints when each open
+action starts, its arguments, and the values it uses:
+
+```bash
+lake exe interp --trace --chopstick='[⊥;⊥;⊥;⊥;⊥]' dining.ap
+# => 0: think(0)
+#    0: think(2)
+#    3: eat(0) uses chopstick 0 = ⊤, chopstick 1 = ⊤
+#    3: eat(2) uses chopstick 2 = ⊤, chopstick 3 = ⊤
+#    chopstick = [⊥; ⊥; ⊥; ⊥; ⊥], i = 0, time = 6
+```
+
+The program after `open`, here `tick`, says what else is known of the action. An
+open action does not say what it does to the variables it assigns, so a run takes
+the simplest result that it permits: nothing changes. For the rule of `P || Q` it
+does assign them, so two processes may not both do it. `--trace` follows one run, so
+it does not combine with `--all`, `--dist`, `--net` or `--b4`. `open`, `uses` and
+`assigns` can still name variables; a program that uses `open` as a name cannot leave
+a specification open.
+
 Channels are the book's (Section 9.1.1): `c! e` outputs, `c?` inputs, `c` is the
 last message input and `√c` says one is waiting. A channel's script is the list
 variable of its name, so input is supplied on the command line:

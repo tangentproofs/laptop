@@ -14,9 +14,11 @@ with its definitions, and means its `denote`.
 ## The grammar
 
 ```
-file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' program | spec '⇐' program | program)*
+file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' (program | open) | spec '⇐' program | program)*
 spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
+open      := 'open' (('uses' | 'assigns') '(' item' (',' item')* ')')* ('.' program)?
+item'     := name atom*                             -- a variable, or an item of an array
 program   := par ('.' par)* '.'?
 par       := choice ('||' choice)*
 choice    := statement ('or' statement)*
@@ -106,6 +108,15 @@ A name written `c! e` or `c?` anywhere is a channel (Section 9.1.1): `c! e`
 outputs `e`, `c?` inputs, `c` in an expression is the last message input and
 `√c` says whether one is waiting. The channel's script so far is the list
 variable named `c`, so an input script is given as its initial value.
+
+`P ⇐ open uses (x, A i) assigns (y)` names an action and gives it no body, as Hehner
+leaves `think i` and `eat i` open (Section 8.1.2). What it does to `y` is not said, and it
+changes nothing else. A run takes the simplest action the text permits, which changes
+nothing at all (`touch_eq`); for the rule of `P || Q` it assigns `y`. A program after it,
+`P ⇐ open. tick`, says what else is known, such as its time. `interp --trace` prints when
+each open action happens, with the values it uses (`InterpreterTrace`). `open`, `uses` and
+`assigns` are not keywords: `open` is read this way only right after a `⇐`, and only in a
+program that does not use the word as a name (`opensActions`).
 
 `a⊕b` is addition modulo `n`, `(a + b) mod n`, with the precedence of `+`. The program
 says what `n` is before anything else, `⊕ mod 5`, and has one such `n`.
@@ -340,6 +351,23 @@ def parityOps (names procs : List String) (ts : Toks) : List String :=
   ["even", "odd"].filter fun w =>
     !names.contains w && !procs.contains w && !usedAsName procs w ts
 
+/-- Whether the tokens use the word `open` other than as `P ⇐ open`, `P ⇐ open. ...` or
+`P ⇐ open uses ...`: then it is a name. `afterArrow` says the last token was `⇐`. -/
+def usesOpenAsName : Bool → Toks → Bool
+  | _, [] => false
+  | afterArrow, .word w :: ts =>
+    (w == "open" && (!afterArrow || match ts with
+      | .sym s :: _ => s != "."
+      | _ => false)) || usesOpenAsName false ts
+  | _, .sym s :: ts => usesOpenAsName (s == "<==") ts
+  | _, _ :: ts => usesOpenAsName false ts
+termination_by structural _ ts => ts
+
+/-- Whether `P ⇐ open` leaves `P` open in a program: when `open` is not a name already in
+use, nor used as a name anywhere in it. The whole program decides, as for `parityOps`. -/
+def opensActions (names procs : List String) (ts : Toks) : Bool :=
+  !names.contains "open" && !procs.contains "open" && !usesOpenAsName false ts
+
 /-- Whether a word can name a variable given a value on the command line. -/
 def validName (w : String) : Bool :=
   !w.isEmpty && !isKeyword w && (w.toList.head?.map fun c => c.isAlpha || c == '_').getD false &&
@@ -487,6 +515,18 @@ def par (a b : PB) : PB :=
 
 end PB
 
+/-- A specification with no body, `P(p, q) ⇐ open uses (...) assigns (...)`. An item is a
+variable with its indices: none for the variable, `[i]` for `A i`. -/
+structure Action where
+  /-- The specification. -/
+  proc : ℕ
+  /-- Its parameters, as variables. -/
+  params : List ℕ
+  /-- What it uses. -/
+  uses : List (ℕ × List Exp) := []
+  /-- What it may assign. -/
+  assigns : List (ℕ × List Exp) := []
+
 /-- The parser's state. -/
 structure PS where
   /-- The tokens not yet read. -/
@@ -520,6 +560,10 @@ structure PS where
   float : Bool := false
   /-- The `n` of `⊕`, addition modulo `n`, if the program declares it. -/
   modulus : Option ℕ := none
+  /-- Whether `P ⇐ open` leaves `P` open (`opensActions`). -/
+  opens : Bool := false
+  /-- The open actions read so far. -/
+  actions : List Action := []
 
 /-- `c! e` in a network: a mark on the channel's (otherwise unused) cursor
 variable, read by `Network`'s translation as output. As a program it does nothing. -/
@@ -535,6 +579,14 @@ def netCheck (q : ℕ) : P := .newLocal q (fun _ => .bool false) .ok
 /-- A program is a network when it has channels and a `||`. -/
 def isNet (chans : List (String × ℕ × ℕ)) (ts : Toks) : Bool :=
   !chans.isEmpty && ts.any fun | .sym "||" => true | _ => false
+
+/-- The state in which a lone expression is read: there are no specifications and no
+channels. `parity` says which of `even` and `odd` are operators; `float` and `modulus`
+are the fields of those names. -/
+def PS.forExp (toks : Toks) (names parity : List String) (float : Bool := false)
+    (modulus : Option ℕ := none) : PS :=
+  { toks, names, procs := [], bodies := [], params := [], chans := [], net := false, parity,
+    float, modulus }
 
 /-- The state with other tokens. -/
 def PS.at (st : PS) (ts : Toks) : PS := { st with toks := ts }
@@ -669,6 +721,32 @@ def PS.declaring (st : PS) (x : ℕ) (e : Exp) (p : PB) : PB :=
   match st.shared.lookup x with
   | some m => PB.declare m .nil (PB.declare x e p)
   | none => PB.declare x e p
+
+/-- `x:= e`, or `x i j:= e` with the indices `idx`. -/
+def storeAt (x : ℕ) (idx : List Exp) (e : Exp) : PB :=
+  match idx with
+  | [] => PB.assign x e
+  | [i] =>
+    -- as an index, `i` is no list literal (`parseAtom` reads `[` as a list)
+    match hi : i.items? with
+    | none => PB.of (assignIdx x [i] e) (.store x i e) fun _ => by
+        simp [Stmt.toProg, hi]
+    | some _ => PB.no (assignIdx x [i] e) "a list as an index"
+  -- the b4 compiler lays a two-dimensional array out by rows (`B4Program.prepare`)
+  | [i, j] => PB.of (assignIdx x [i, j] e) (.store x (Exp.ofList [i, j]) e)
+      fun _ => by simp [Stmt.toProg]
+  | _ => PB.no (assignIdx x idx e) "an assignment at more than two indices"
+
+/-- The value of an item: `A i j` for the variable `A` with the indices `[i, j]`. -/
+def itemExp (v : ℕ × List Exp) : Exp := v.2.foldl .index (.var v.1)
+
+/-- What a run does for an open action that may assign the items `vs`: `v:= v` for each.
+It changes nothing (`touch_eq`), and it makes them the variables of the process that
+does the action, as `P || Q` needs. -/
+def PS.touch (st : PS) : List (ℕ × List Exp) → PB
+  | [] => PB.ok
+  | [v] => st.listing [v.1] v.2 (storeAt v.1 v.2 (itemExp v))
+  | v :: vs => PB.seq (st.listing [v.1] v.2 (storeAt v.1 v.2 (itemExp v))) (st.touch vs)
 
 /-- `n` things, for a message. -/
 def plural (n : ℕ) (thing : String) : String :=
@@ -1366,26 +1444,88 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
           let (idx, st) ← parseTarget f st
           let (e, st) ← parseExp f st
           let st := if idx.isEmpty then st else { st with indexed := x :: st.indexed }
-          let done := fun p => .ok (st.withChecks (st.listing [x] idx p))
-          match idx with
-          | [] => done (PB.assign x e)
-          | [i] =>
-            -- as an index, `i` is no list literal (`parseAtom` reads `[` as a list)
-            match hi : i.items? with
-            | none => done (PB.of (assignIdx x [i] e) (.store x i e) fun _ => by
-                simp [Stmt.toProg, hi])
-            | some _ => done (PB.no (assignIdx x [i] e) "a list as an index")
-          -- the b4 compiler lays a two-dimensional array out by rows (`B4Program.prepare`)
-          | [i, j] => done (PB.of (assignIdx x [i, j] e) (.store x (Exp.ofList [i, j]) e)
-              fun _ => by simp [Stmt.toProg])
-          | _ => done (PB.no (assignIdx x idx e) "an assignment at more than two indices")
+          .ok (st.withChecks (st.listing [x] idx (storeAt x idx e)))
     | t :: _ => .error s!"expected a statement, found '{t.render}'"
     | [] => .error "expected a statement, found the end of the program"
 termination_by structural fuel
 
 end
 
-/-- `file := (name '⇐' program | spec '⇐' program | program)*`, with at most one
+/-- The indices of an item: the atoms after its name. -/
+def parseIndices (fuel : ℕ) (st : PS) : Except String (List Exp × PS) :=
+  match fuel with
+  | 0 => .error "too many indices"
+  | f + 1 =>
+    if (st.toks.head?.map (startsAtom st.procs)).getD false then do
+      let (i, st) ← parseAtom f st
+      let (is, st) ← parseIndices f st
+      .ok (i :: is, st)
+    else .ok ([], st)
+termination_by structural fuel
+
+/-- The items an open action uses or assigns, after the `(`, up to the `)`. -/
+def parseActionItems (fuel : ℕ) (st : PS) : Except String (List (ℕ × List Exp) × PS) :=
+  match fuel with
+  | 0 => .error "too many variables"
+  | f + 1 => do
+    let (x, st) ← parseName st
+    let (idx, st) ← parseIndices f st
+    match st.toks with
+    | .sym "," :: ts => do
+      let (vs, st) ← parseActionItems f (st.at ts)
+      .ok ((x, idx) :: vs, st)
+    | _ => do
+      let st ← expectSym ")" st
+      .ok ([(x, idx)], st)
+termination_by structural fuel
+
+/-- What follows `P ⇐ open`: any number of `uses (...)` and `assigns (...)`. -/
+def parseAction (fuel : ℕ) (a : Action) (st : PS) : Except String (Action × PS) :=
+  match fuel with
+  | 0 => .error "too many variables"
+  | f + 1 =>
+    match st.toks with
+    | .word w :: .sym "(" :: ts =>
+      if w == "uses" && !st.procs.contains w then do
+        let (vs, st) ← parseActionItems f (st.at ts)
+        parseAction f { a with uses := a.uses ++ vs } st
+      else if w == "assigns" && !st.procs.contains w then do
+        let (vs, st) ← parseActionItems f (st.at ts)
+        parseAction f { a with assigns := a.assigns ++ vs } st
+      else .ok (a, st)
+    | .word w :: _ =>
+      -- `uses x`: without parentheses, the end of the list would not be clear
+      if (w == "uses" || w == "assigns") && !st.procs.contains w &&
+          !(st.toks.tail.head?.map fun t => t == .sym ":=" || t == .sym ",").getD true then
+        .error s!"after 'open', '{w}' needs its variables in parentheses: {w} (x, y)"
+      else .ok (a, st)
+    | _ => .ok (a, st)
+termination_by structural fuel
+
+/-- The body of the refinement of specification `k`: a program, or an open action and
+what may follow it. -/
+def parseRefinement (fuel : ℕ) (k : ℕ) (st : PS) : Except String (PB × PS) :=
+  match st.toks with
+  | .word "open" :: ts =>
+    if st.opens then do
+      let (a, st) ← parseAction fuel ⟨k, st.params.getD k [], [], []⟩ (st.at ts)
+      let indexed := (a.assigns.filter (!·.2.isEmpty)).map (·.1)
+      let st := { st with indexed := indexed ++ st.indexed, actions := st.actions ++ [a] }
+      let (p, st) := st.withChecks (st.touch a.assigns)
+      match st.toks with
+      | .sym "." :: ts =>
+        if endsBlock ts then .ok (p, st.at ts)
+        else do
+          let (q, st) ← parseProg fuel (st.at ts)
+          .ok (if a.assigns.isEmpty then q else PB.seq p q, st)
+      | _ => .ok (p, st)
+    else if st.procs.contains "open" || isTarget st.procs 0 ts ||
+        (match ts with | .sym s :: _ => s != "." | _ => false) then parseProg fuel st
+    else .error s!"'{st.procs.getD k "?"} ⇐ open' leaves a specification open only when the \
+      program does not use 'open' as a name"
+  | _ => parseProg fuel st
+
+/-- `file := (name '⇐' (program | open) | spec '⇐' program | program)*`, with at most one
 main program. -/
 def parseFile (fuel : ℕ) (main : Option PB) (st : PS) : Except String (Option PB × PS) :=
   match fuel with
@@ -1401,7 +1541,7 @@ def parseFile (fuel : ℕ) (main : Option PB) (st : PS) : Except String (Option 
       | some k, some ts =>
         if st.bodies.any (·.1 == k) then .error s!"'{w}' is defined twice"
         else do
-          let (b, st) ← parseProg f (st.at ts)
+          let (b, st) ← parseRefinement f k (st.at ts)
           match (st.params.getD k []).find? (assigns · b.p) with
           | some x => .error s!"'{w}' may not assign its parameter '{st.names.getD x "?"}'"
           | none => parseFile f main (st.define k b)
@@ -1416,6 +1556,8 @@ def parseFile (fuel : ℕ) (main : Option PB) (st : PS) : Except String (Option 
       | none => .error (unrefined w)
       | some k =>
         if st.bodies.any (·.1 == k) then .error s!"'{w}' is defined twice"
+        else if st.opens && ts.head? == some (.word "open") then
+          .error s!"'{w}' says what it does: only a name can be left open"
         else do
           let (b, st) ← parseProg f (st.at ts)
           parseFile f main (st.define k b)
@@ -1596,7 +1738,7 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   | none, none, none => do
     let (modulus, rest) ← parseModulus ts
     parseFile (8 * ts.length + 32) none ⟨rest, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
-      parityOps names procs ts, float, modulus⟩
+      parityOps names procs ts, float, modulus, opensActions names procs ts, []⟩
 
 /-- The program of a parsed file, its `||`s not settled yet. -/
 def fileProgram (main : Option PB) (st : PS) : Except String Program :=
@@ -1882,6 +2024,11 @@ def chansOf (names : List String) (ts : Toks) : List (String × ℕ × ℕ) :=
   let (names, _) := internParams defs names
   (internChans (scanChans ts []) names).2
 
+/-- The open actions of a program that is not a network. Reading it again for a shared
+array (`parseSharing`) keeps the variables they are written with. -/
+def actionsOf (names : List String) (ts : Toks) : Except String (List Action) := do
+  .ok (← parseToksRaw false names ts).2.actions
+
 /-- Parse a whole token list with no names in use. -/
 def parseToks (ts : Toks) : Except String Program := parseToksWith [] ts
 
@@ -2016,8 +2163,7 @@ private def specTok (modulus : Option ℕ) (ts : List LTok) : Except String Tok 
   let bad := fun (why : String) => s!"in the specification '{text}': {why}"
   if let some (.word w) := ts.find? fun | .word w => isPrimed w && isKeyword (w.dropEnd 1).toString | _ => false then
     throw (bad s!"'{(w.dropEnd 1).toString}' is a keyword")
-  let (e, st) ← (parseExp (8 * ts.length + 32) ⟨ts, [], [], [], [], [], false, [], [], [],
-    parityOps [] [] ts, false, modulus⟩).mapError bad
+  let (e, st) ← (parseExp (8 * ts.length + 32) (PS.forExp ts [] (parityOps [] [] ts) (modulus := modulus))).mapError bad
   match st.toks with
   | t :: _ => throw (bad s!"unexpected '{t.render}'")
   | [] => if e.mayTest then .ok (.spec text) else throw (bad "its value is not a binary")
@@ -2136,9 +2282,11 @@ def parseExpression (names : List String) (src : String) (float : Bool := false)
     Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
   ts.forM noPrime
-  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts, float, none⟩ with
-  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
-  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
+  match parseExp (8 * ts.length + 32) (PS.forExp ts names (parityOps names [] ts) float) with
+  | .ok (e, st) =>
+    match st.toks with
+    | [] => .ok (e, st.names)
+    | t :: _ => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
 
 /-- Parse a program, given the variable names already in use. -/
