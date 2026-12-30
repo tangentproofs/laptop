@@ -149,8 +149,9 @@ def unmetIn (prog : Program) (tests : List SpecTest) (s : St) : Option String :=
     let c ← tests.find? (·.proc == k.toNat)
     let show' (mark : String) (xs : List ℕ) (vs : List Value) : List String :=
       (xs.zip vs).map fun (x, v) => s!"{prog.names.getD x "?"}{mark} = {v.render}"
-    some s!"a call of '{prog.procs.getD c.proc "?"}' does not satisfy it: \
-      {", ".intercalate (show' "" c.initials before ++ show' "′" c.finals after)}"
+    let values := show' "" c.initials before ++ show' "′" c.finals after
+    some (s!"a call of '{prog.procs.getD c.proc "?"}' does not satisfy it" ++
+      if values.isEmpty then "" else ": " ++ ", ".intercalate values)
   | _ => none
 
 /-- The test that `Program.checked` adds changes no variable that the program has. -/
@@ -256,6 +257,19 @@ def specsOf (src : String) : Except String (List String) := (readToks src).map s
 #guard specsOf "(¬(x = 0)) ⇐ ok" == .ok ["¬ ( x = 0 )"]
 #guard ["if a then x = 0 else y = 0 fi ⇐ ok", "(if a then x = 0 else y = 0 fi) ⇐ ok"].all fun src =>
   specsOf src == .ok ["if a then x = 0 else y = 0 fi"]
+-- A constant is a specification too, refined or called.
+#guard ["⊤ ⇐ ok", "true <== ok", "(⊤) ⇐ ok", "x:= 1. ⊤", "if a then ⊤ else ok fi", "P ⇐ y:= x\n⊤ ⇐ ok"].all
+  fun src => specsOf src == .ok ["⊤"]
+#guard specsOf "⊥ ⇐ ok || ⊥" == .ok ["⊥"]
+#guard ["⊤ ⇐ x:= 1", "true <== x:= 1", "even x ⇐ x:= 1", "x:= 3. ⊤\n⊤ ⇐ x:= 1"].all fun src =>
+  ((parseProgram src).toOption.bind fun p => p.run 20 init).map (· 0) == some (.int 1)
+#guard failureIn "⊤ ⇐ x:= 1" == none
+#guard failureIn "⊥ ⇐ x:= 1" == some "a call of '⊥' does not satisfy it"
+-- So is `even y`, unless the program uses the word as a name.
+#guard ["even y ⇐ ok", "(even y) ⇐ ok", "y:= 2. even y", "even (y) ⇐ ok. x:= 1"].map specsOf ==
+  [.ok ["even y"], .ok ["even y"], .ok ["even y"], .ok []]
+#guard specsOf "odd (y+1) ⇐ ok" == .ok ["odd ( y + 1 )"]
+#guard ["even 1:= 2", "even ⇐ ok\ny ⇐ even", "P ⇐ even\ny ⇐ ok\neven ⇐ ok"].all fun src => specsOf src == .ok []
 #guard specsOf "b′ ⇐ b:= ⊤" == .ok ["b′"]
 
 -- The text that is one token is read as the same expression when a run tests it.

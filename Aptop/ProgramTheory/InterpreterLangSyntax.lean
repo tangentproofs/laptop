@@ -1904,11 +1904,21 @@ private def takeSpec : ℕ → Bool → List LTok → List LTok × List LTok
       let (g, rest) := takeSpec d false ts
       (t :: g, rest)
 
-/-- Whether an operator that makes a binary is outside every bracket. -/
-private def hasTestOp : ℕ → List LTok → Bool
+/-- Which of `even` and `odd` are operators in a program, before its specifications are
+read: as `parityOps` has it, but from what the text itself defines. In `even y ⇐ ok`
+the word is an operator, and in `even(y) ⇐ ok` it is the name of a specification. -/
+private def rawParity (ts : Toks) : List String :=
+  let defs := (scanDefs (ts.length + 1) ts []).map (·.1)
+  ["even", "odd"].filter fun w => !defs.contains w && !usedAsName [] w ts
+
+/-- Whether an operator that makes a binary is outside every bracket. `parity` says
+which of `even` and `odd` are operators. -/
+private def hasTestOp (parity : List String) : ℕ → List LTok → Bool
   | _, [] => false
-  | d, t :: ts => (d == 0 && isTestOp t.2) ||
-    hasTestOp (if opens t.2 then d + 1 else if closes t.2 then d - 1 else d) ts
+  | d, t :: ts => (d == 0 && (isTestOp t.2 || match t.2 with
+      | .word w => parity.contains w
+      | _ => false)) ||
+    hasTestOp parity (if opens t.2 then d + 1 else if closes t.2 then d - 1 else d) ts
 
 /-- Without the parentheses around the whole. -/
 private def stripParens : ℕ → List LTok → List LTok
@@ -1930,8 +1940,11 @@ def Exp.mayTest : Exp → Bool
 /-- A specification's tokens as its one token, after a check that they are one. -/
 private def specTok (ts : List LTok) : Except String Tok := do
   let ts := (stripParens ts.length ts).map (·.2)
-  -- the prime as the book has it, which is easier to read inside quotes
+  -- the prime as the book has it, which is easier to read inside quotes, and the
+  -- constants too, so that `⊤` alone is not the keyword `true`
   let text := " ".intercalate (ts.map fun
+    | .word "true" => "⊤"
+    | .word "false" => "⊥"
     | .word w => if isPrimed w then (w.dropEnd 1).toString ++ "′" else w
     | t => t.render)
   let bad := fun (why : String) => s!"in the specification '{text}': {why}"
@@ -1946,7 +1959,7 @@ private def specTok (ts : List LTok) : Except String Tok := do
 /-- The specification that begins here, if one does, and what follows it. `stmt`
 says that a statement must begin here; if not, one may, at a new line, and it takes
 a final value or a `⇐` after it to show that one does. -/
-private def specHere (stmt : Bool) (ts : List LTok) : Option (List LTok × List LTok) :=
+private def specHere (parity : List String) (stmt : Bool) (ts : List LTok) : Option (List LTok × List LTok) :=
   let (g, rest) := takeSpec 0 true ts
   let next := rest.head?.map (·.2)
   let refined := next == some (.sym "<==")
@@ -1963,20 +1976,23 @@ private def specHere (stmt : Bool) (ts : List LTok) : Option (List LTok × List 
     | _ => false
   -- the parentheses around the whole do not count, and a refined `if` is no program
   let bare := stripParens g.length g
-  let test := hasTestOp 0 bare || (refined && (bare.head?.map (·.2)) == some (.word "if"))
+  let test := hasTestOp parity 0 bare || (refined && (bare.head?.map (·.2)) == some (.word "if")) ||
+    match bare with
+    | [(_, .word w)] => w == "true" || w == "false"
+    | _ => false
   if program || assigned || !(primed || test) || !(stmt || primed || refined) then none
   else some (g, rest)
 
 /-- Make each specification that is a statement, or is refined, one token. `prev` is
 the token before, and `stmt` says that a statement begins here. -/
-private def readSpecs : ℕ → Bool → Option Tok → List LTok → Except String Toks
+private def readSpecs (parity : List String) : ℕ → Bool → Option Tok → List LTok → Except String Toks
   | _, _, _, [] => .ok []
   | 0, _, _, _ => .error "program too long"
   | f + 1, stmt, prev, (new, t) :: ts =>
-    match if stmt || new then specHere stmt ((new, t) :: ts) else none with
+    match if stmt || new then specHere parity stmt ((new, t) :: ts) else none with
     | some (g, rest) => do
       let s ← specTok g
-      .ok (s :: (← readSpecs f true (some s) rest))
+      .ok (s :: (← readSpecs parity f true (some s) rest))
     | none =>
       -- an `if` where no operand is wanted begins a statement
       let stmt := stmt || (t == .word "if" && !(prev.map joinsRight).getD false)
@@ -1985,10 +2001,10 @@ private def readSpecs : ℕ → Bool → Option Tok → List LTok → Except Str
         let (g, rest) := takeGroup 0 ts
         let g := t :: g.map (·.2)
         g.forM noPrime
-        .ok (g ++ (← readSpecs f false g.getLast? rest))
+        .ok (g ++ (← readSpecs parity f false g.getLast? rest))
       else do
         noPrime t
-        .ok (t :: (← readSpecs f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
+        .ok (t :: (← readSpecs parity f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
 
 /-- Tokenize each line, and mark the tokens at which a new line begins. A line that
 goes on with the expression of the line before is not a new one. -/
@@ -2013,7 +2029,7 @@ private def splitLines : List Char → List (List Char)
 is given. -/
 def readToks (src : String) : Except String Toks := do
   let ts ← lineToks none (splitLines src.toList)
-  readSpecs (ts.length + 1) true none ts
+  readSpecs (rawParity (ts.map (·.2))) (ts.length + 1) true none ts
 
 /-- Parse a lone expression, given the variable names in use. -/
 def parseExpression (names : List String) (src : String) : Except String (Exp × List String) := do
