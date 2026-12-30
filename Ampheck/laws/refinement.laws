@@ -9,3 +9,7 @@
 refinement by cases: a ⇐ if b then c else d fi ≡ (a ⇐ b ∧ c) ∧ (a ⇐ ¬b ∧ d)
 portation: (b ⇒ a) ⇐ c ≡ a ⇐ b ∧ c
 portation: (b ⇒ a) ⇐ c ≡ a ⇐ c ∧ b
+
+# Refinement by parts (aPToP §4.1): establish each conjunct separately.
+refinement by parts: (a ∧ b) ⇐ c ≡ (a ⇐ c) ∧ (b ⇐ c)
+refinement by parts: (a ∧ b) ⇐ (c ∧ d) ⇐ (a ⇐ c) ∧ (b ⇐ d)
