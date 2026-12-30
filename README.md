@@ -103,7 +103,18 @@ that has a name the program does not use as a variable, or a network, and it can
 combined with `--b4` or `--b4-code`.
 
 A specification may take parameters, `MovePile(from, to, using) ⇐ ...`, called as
-`MovePile(0, 1, 2)`; `x, y:= y, x` assigns simultaneously.
+`MovePile(0, 1, 2)`; `x, y:= y, x` assigns simultaneously. A specification with one
+parameter is also called as on Hehner's slides, `up i`: the argument is the one atom
+after the name, so `up(i+1)` keeps its parentheses. The refinement itself is always
+written `up(i) ⇐ ...`.
+
+`a⊕b` (in ASCII, `a (+) b`) is addition modulo `n`. The program begins with its `n`, a
+positive integer:
+
+```bash
+echo '⊕ mod 5. up(i) ⇐ A i:= 1. tick  A:= [0;0;0;0;0]. i:= 4. up i. up(i⊕1)' | lake exe interp
+# => i = 4, A = [1; 0; 0; 0; 1]
+```
 
 Channels are the book's (Section 9.1.1): `c! e` outputs, `c?` inputs, `c` is the
 last message input and `√c` says one is waiting. A channel's script is the list

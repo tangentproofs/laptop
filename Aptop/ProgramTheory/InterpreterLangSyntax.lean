@@ -14,7 +14,7 @@ with its definitions, and means its `denote`.
 ## The grammar
 
 ```
-file      := (name params? '⇐' program | spec '⇐' program | program)*
+file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' program | spec '⇐' program | program)*
 spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
 program   := par ('.' par)* '.'?
@@ -24,6 +24,7 @@ statement := 'ok' | 'tick'
            | name atom* ':=' exp
            | name (',' name)* ':=' exp (',' exp)*   -- simultaneous
            | name ('(' exp (',' exp)* ')')?         -- a call
+           | name atom                              -- a call with one argument
            | spec                                   -- a call
            | name '!' exp | name '?'                -- output, input
            | 'if' exp ('/' exp)? 'then' program ('else' program)? 'fi'
@@ -45,7 +46,7 @@ disj      := conj ('∨' conj)*
 conj      := neg (('∧' | 'and') neg)*
 neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
-sum       := prod (('+' | '-') prod)*
+sum       := prod (('+' | '-' | '⊕') prod)*
 prod      := unary (('×' | '*' | 'div' | 'mod') unary)*
 unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow
 pow       := app ('^' unary)?
@@ -81,7 +82,10 @@ before the loop, and `P` forbidden to assign `i`.
 A specification may have parameters, `P(x, y) ⇐ ...`, and is then called as
 `P(e, f)`: the book's `⟨x: D· B⟩ e = (new x: D := e· B)` of Section 5.5.2, the
 arguments all computed before any parameter is bound and the body forbidden to
-assign a parameter. `x, y:= e, f` likewise computes both values before assigning
+assign a parameter. When it has one parameter, `P i` is `P(i)`: the argument is the one
+atom after the name, so `P(i+1)` needs its parentheses. The head of the refinement is
+always `P(i) ⇐ ...`, since `Q ⇐ P i ⇐ ...` could also be a call of `P` and then a
+refinement of `i`. `x, y:= e, f` likewise computes both values before assigning
 either.
 
 `P || Q` is concurrent composition (Section 8.0). It binds tighter than `.` and
@@ -103,6 +107,9 @@ outputs `e`, `c?` inputs, `c` in an expression is the last message input and
 `√c` says whether one is waiting. The channel's script so far is the list
 variable named `c`, so an input script is given as its initial value.
 
+`a⊕b` is addition modulo `n`, `(a + b) mod n`, with the precedence of `+`. The program
+says what `n` is before anything else, `⊕ mod 5`, and has one such `n`.
+
 A number is exact: `1.5` and `1/3` are rationals. `log x` is the binary logarithm, a
 single-precision number, and `floor x` rounds down to an integer.
 Each applies to all the juxtaposed atoms after it, so `log A i` is `log (A i)` and
@@ -111,7 +118,7 @@ in the book. `log` and `floor` are keywords, so neither can name a variable.
 
 Juxtaposition is indexing, as in the book: `A i` is item `i` of `A`, and
 `A i j:= e` assigns an item of a two-dimensional array. Each symbol has an ASCII
-spelling: `<==` `=>` `\/` `/\` `!=` `<=` `>=` `*` `true` `false`, and `⧧` is
+spelling: `<==` `=>` `\/` `/\` `!=` `<=` `>=` `*` `(+)` `true` `false`, and `⧧` is
 accepted for `≠`. The implications are also `->` and `<-`, except that `<-` right
 before a digit is `<` then `-`, so `x<-1` is `x < -1` (write `x <- 1` for `x ⇐ 1`). The book's large
 `= ⇒ ⇐` — the same operators at the lowest precedence, below every other — are
@@ -162,6 +169,7 @@ private def unicodeTok : Char → Option Tok
   | '¬' => some (.sym "¬")
   | '×' => some (.sym "*")
   | '√' => some (.sym "√")
+  | '⊕' => some (.sym "⊕")
   | '⊤' => some (.word "true")
   | '⊥' => some (.word "false")
   | _ => none
@@ -212,6 +220,7 @@ def tokenize : ℕ → List Char → Except String Toks
       | '-', '>' :: rest => do let ts ← tokenize f rest; .ok (.sym "=>" :: ts)
       | '=', '=' :: rest => do let ts ← tokenize f rest; .ok (.sym "==" :: ts)
       | ':', '=' :: rest => do let ts ← tokenize f rest; .ok (.sym ":=" :: ts)
+      | '(', '+' :: ')' :: rest => do let ts ← tokenize f rest; .ok (.sym "⊕" :: ts)
       | '|', '|' :: rest => do let ts ← tokenize f rest; .ok (.sym "||" :: ts)
       | '<', '=' :: '=' :: rest => do let ts ← tokenize f rest; .ok (.sym "<==" :: ts)
       | '<', '=' :: rest => do let ts ← tokenize f rest; .ok (.sym "<=" :: ts)
@@ -268,6 +277,16 @@ def scanDefs : ℕ → Toks → List (String × List String) → List (String ×
     scanDefs f ts (if acc.any (·.1 == w) then acc else acc ++ [(w, [])])
   | f + 1, _ :: ts, acc => scanDefs f ts acc
   | _, [], acc => acc
+
+/-- The declaration `⊕ mod n` that a program may begin with, and the tokens after it.
+Only there: later, `⊕ mod` could be an unfinished expression. -/
+def parseModulus : Toks → Except String (Option ℕ × Toks)
+  | .sym "⊕" :: .word "mod" :: .num (.ofNat (n + 1)) :: ts =>
+    .ok (some (n + 1), match ts with
+      | .sym "." :: ts => ts
+      | ts => ts)
+  | .sym "⊕" :: _ => .error "the declaration of ⊕ is ⊕ mod n, with n a positive integer"
+  | ts => .ok (none, ts)
 
 /-- The channels: the names written `c! e` or `c?` anywhere in the tokens. -/
 def scanChans : Toks → List String → List String
@@ -499,6 +518,8 @@ structure PS where
   /-- Whether numbers that are not integers are single-precision numbers, as on b4: then
   `1.5` is a real and `/` is `rdiv`. If not, both are exact. -/
   float : Bool := false
+  /-- The `n` of `⊕`, addition modulo `n`, if the program declares it. -/
+  modulus : Option ℕ := none
 
 /-- `c! e` in a network: a mark on the channel's (otherwise unused) cursor
 variable, read by `Network`'s translation as output. As a program it does nothing. -/
@@ -775,11 +796,18 @@ def parseLeft (fuel : ℕ) (lvl : ℕ) (st : PS) : Except String (Exp × PS) :=
     parseLeftTail f lvl a st
 termination_by structural fuel
 
-/-- The rest of such a chain. -/
+/-- The rest of such a chain. `a ⊕ b` is `(a + b) mod n`, at the level of `+`. -/
 def parseLeftTail (fuel : ℕ) (lvl : ℕ) (a : Exp) (st : PS) : Except String (Exp × PS) :=
   match fuel with
   | 0 => .error "expression too long or too deeply nested"
   | f + 1 =>
+    if lvl == 4 && headTok st == some (.sym "⊕") then
+      match st.modulus with
+      | some n => do
+        let (b, st) ← parseBelow f lvl (advance st)
+        parseLeftTail f lvl (.bin .mod (.bin .add a b) (.lit (.int n))) st
+      | none => .error "⊕ needs a modulus: begin the program with ⊕ mod n, such as ⊕ mod 5"
+    else
     match (headTok st).bind (leftOp lvl) with
     | some op => do
       let (b, st) ← parseBelow f lvl (advance st)
@@ -1059,10 +1087,11 @@ private def endsStmt (procs : List String) : Toks → Bool
   | .word w :: ts => w == "or" || procs.contains w || endsBlock (.word w :: ts)
   | ts => ts.isEmpty
 
-/-- Whether what follows a name makes it a call, `P` or `P(e, f)`. -/
+/-- Whether what follows a name makes it a call, `P`, `P(e, f)` or `P i`. -/
 private def endsCall (procs : List String) : Toks → Bool
   | .sym "(" :: ts => endsStmt procs (dropArgs 0 ts)
-  | ts => endsStmt procs ts
+  | t :: ts => endsStmt procs (t :: ts) || (startsAtom procs t && endsStmt procs ts)
+  | [] => true
 
 /-- What to say of a call of a specification that nothing refines. -/
 def unrefined (w : String) : String :=
@@ -1303,6 +1332,14 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
           else
             let (p, st) := callWith k ps args st
             .ok (st.withChecks p)
+        | [p], t :: _ =>
+          -- `P i`: the argument is one atom
+          let st := st.at ts
+          if startsAtom st.procs t then do
+            let (a, st) ← parseAtom f st
+            let (b, st) := callWith k [p] [a] st
+            .ok (st.withChecks b)
+          else .error s!"'{w}' takes 1 argument"
         | ps, _ => .error s!"'{w}' takes {plural ps.length "argument"}"
       | none => do
         let (x, st) ← parseName st
@@ -1556,9 +1593,10 @@ def parseToksRaw (net : Bool) (names : List String) (ts : Toks) (shared : List (
   | some w, _, _ => .error s!"the keyword '{w}' cannot be used as a name"
   | none, some w, _ => .error s!"'{w}' names a variable, a parameter or a channel, not a specification"
   | none, none, some w => .error s!"'{w}' is both a channel and a specification"
-  | none, none, none =>
-    parseFile (8 * ts.length + 32) none ⟨ts, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
-      parityOps names procs ts, float⟩
+  | none, none, none => do
+    let (modulus, rest) ← parseModulus ts
+    parseFile (8 * ts.length + 32) none ⟨rest, names, procs, [], params, chans, net || isNet chans ts, [], shared, [],
+      parityOps names procs ts, float, modulus⟩
 
 /-- The program of a parsed file, its `||`s not settled yet. -/
 def fileProgram (main : Option PB) (st : PS) : Except String Program :=
@@ -1971,14 +2009,15 @@ private def specText (ts : List LTok) : Toks × String :=
     | .word w => if isPrimed w then (w.dropEnd 1).toString ++ "′" else w
     | t => t.render))
 
-/-- A specification's tokens as its one token, after a check that they are one. -/
-private def specTok (ts : List LTok) : Except String Tok := do
+/-- A specification's tokens as its one token, after a check that they are one. `modulus`
+is that of `⊕`. -/
+private def specTok (modulus : Option ℕ) (ts : List LTok) : Except String Tok := do
   let (ts, text) := specText ts
   let bad := fun (why : String) => s!"in the specification '{text}': {why}"
   if let some (.word w) := ts.find? fun | .word w => isPrimed w && isKeyword (w.dropEnd 1).toString | _ => false then
     throw (bad s!"'{(w.dropEnd 1).toString}' is a keyword")
   let (e, st) ← (parseExp (8 * ts.length + 32) ⟨ts, [], [], [], [], [], false, [], [], [],
-    parityOps [] [] ts, false⟩).mapError bad
+    parityOps [] [] ts, false, modulus⟩).mapError bad
   match st.toks with
   | t :: _ => throw (bad s!"unexpected '{t.render}'")
   | [] => if e.mayTest then .ok (.spec text) else throw (bad "its value is not a binary")
@@ -2030,7 +2069,7 @@ private def specHere (parity heads : List String) (stmt : Bool) (ts : List LTok)
 
 /-- Make each specification that is a statement, or is refined, one token. `prev` is
 the token before, and `stmt` says that a statement begins here. -/
-private def readSpecs (parity heads : List String) : ℕ → Bool → Option Tok → List LTok → Except String Toks
+private def readSpecs (modulus : Option ℕ) (parity heads : List String) : ℕ → Bool → Option Tok → List LTok → Except String Toks
   | _, _, _, [] => .ok []
   | 0, _, _, _ => .error "program too long"
   | f + 1, stmt, prev, (new, t) :: ts =>
@@ -2038,18 +2077,18 @@ private def readSpecs (parity heads : List String) : ℕ → Bool → Option Tok
     let stmt := stmt || (t == .word "if" && !(prev.map joinsRight).getD false)
     match if stmt || new then specHere parity heads stmt ((new, t) :: ts) else none with
     | some (g, rest) => do
-      let s ← specTok g
-      .ok (s :: (← readSpecs parity heads f true (some s) rest))
+      let s ← specTok modulus g
+      .ok (s :: (← readSpecs modulus parity heads f true (some s) rest))
     | none =>
       if !stmt && opens t then do
         -- a part of an expression
         let (g, rest) := takeGroup 0 ts
         let g := t :: g.map (·.2)
         g.forM noPrime
-        .ok (g ++ (← readSpecs parity heads f false g.getLast? rest))
+        .ok (g ++ (← readSpecs modulus parity heads f false g.getLast? rest))
       else do
         noPrime t
-        .ok (t :: (← readSpecs parity heads f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
+        .ok (t :: (← readSpecs modulus parity heads f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
 
 /-- Tokenize each line, and mark the tokens at which a new line begins. A line that
 goes on with the expression of the line before is not a new one. -/
@@ -2080,7 +2119,12 @@ private def ifHeads : Toks → List String
 is given. -/
 def readToks (src : String) : Except String Toks := do
   let ts ← lineToks none (splitLines src.toList)
-  let read := fun heads => readSpecs (rawParity (ts.map (·.2))) heads (ts.length + 1) true none ts
+  -- the program begins after the declaration of `⊕`; a wrong one is for the parser to report
+  let raw := ts.map (·.2)
+  let (modulus, after) := (parseModulus raw).toOption.getD (none, raw)
+  let k := ts.length - after.length
+  let read : List String → Except String Toks := fun heads => do
+    .ok (raw.take k ++ (← readSpecs modulus (rawParity raw) heads (ts.length + 1) true none (ts.drop k)))
   let first ← read []
   -- an `if` that is refined as a whole is a specification where it is called too
   match ifHeads first with
@@ -2092,9 +2136,9 @@ def parseExpression (names : List String) (src : String) (float : Bool := false)
     Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
   ts.forM noPrime
-  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts, float⟩ with
-  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
-  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
+  match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts, float, none⟩ with
+  | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
+  | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
 
 /-- Parse a program, given the variable names already in use. -/
@@ -2692,6 +2736,84 @@ theorem rand_one :
       (((prog.runDist 50 init).filter fun (s, _) => s 0 == .int 1).map (·.2)).sum) =
       some (1 / 3) := by decide +kernel
 
+/-! #### A call `P i`, and `⊕` -/
+
+/-- Dining philosopher `4` of Section 8.1.2 picks up two chopsticks, eats and puts them
+down, as on Hehner's slides: `up i. up(i⊕1)`. Chopstick `4⊕1` is chopstick `0`. -/
+def diningSrc : String :=
+  "⊕ mod 5. up(i) ⇐ chopstick i:= 1 down(i) ⇐ chopstick i:= 0 \
+  eat(i) ⇐ meals i:= chopstick i + chopstick(i⊕1) \
+  P(i) ⇐ up i. up(i⊕1). eat i. down i. down(i⊕1) \
+  chopstick:= [0;0;0;0;0]. meals:= [0;0;0;0;0]. P 4. up 2"
+
+def diningToks : Toks :=
+  [.sym "⊕", .word "mod", .num 5, .sym ".",
+   .word "up", .sym "(", .word "i", .sym ")", .sym "<==", .word "chopstick", .word "i", .sym ":=", .num 1,
+   .word "down", .sym "(", .word "i", .sym ")", .sym "<==", .word "chopstick", .word "i", .sym ":=", .num 0,
+   .word "eat", .sym "(", .word "i", .sym ")", .sym "<==", .word "meals", .word "i", .sym ":=",
+   .word "chopstick", .word "i", .sym "+", .word "chopstick", .sym "(", .word "i", .sym "⊕", .num 1, .sym ")",
+   .word "P", .sym "(", .word "i", .sym ")", .sym "<==",
+   .word "up", .word "i", .sym ".", .word "up", .sym "(", .word "i", .sym "⊕", .num 1, .sym ")", .sym ".",
+   .word "eat", .word "i", .sym ".",
+   .word "down", .word "i", .sym ".", .word "down", .sym "(", .word "i", .sym "⊕", .num 1, .sym ")",
+   .word "chopstick", .sym ":=", .sym "[", .num 0, .sym ";", .num 0, .sym ";", .num 0, .sym ";", .num 0,
+   .sym ";", .num 0, .sym "]", .sym ".",
+   .word "meals", .sym ":=", .sym "[", .num 0, .sym ";", .num 0, .sym ";", .num 0, .sym ";", .num 0,
+   .sym ";", .num 0, .sym "]", .sym ".", .word "P", .num 4, .sym ".", .word "up", .num 2]
+
+theorem dining_run :
+    ((parseToks diningToks).toOption.bind fun prog =>
+      prog.run 100 init).map (fun s => (s 1, s 2)) =
+      some (.list ([0, 0, 1, 0, 0].map .int), .list ([0, 0, 0, 0, 2].map .int)) := by decide +kernel
+
+/-- The variables after a run of a source text, or the parser's message. -/
+private def outcome (src : String) : Except String (Option String) :=
+  (parseProgram src).map fun prog => (prog.run 100 init).map (renderState prog.names)
+
+-- `P i` is `P(i)`, for each kind of atom, and the argument ends with the atom.
+#guard [("i:= 3", "i"), ("ok", "7"), ("ok", "1.5"), ("ok", "⊤"), ("ok", "[1; 2]"), ("ok", "[]")].all fun (s, a) =>
+  let prog := fun arg => outcome s!"P(k) ⇐ r:= k. ok {s}. P{arg}. t:= 1"
+  prog s!" {a}" = prog s!"({a})" && (prog s!" {a}").toOption.join.isSome
+#guard outcome "P(k) ⇐ r:= k P 1 or P 2" = outcome "P(k) ⇐ r:= k P(1) or P(2)"
+#guard outcome "P(k) ⇐ r:= k. ok (P 1) || s:= 2" = .ok (some "k = 0, r = 1, s = 2")
+#guard outcome "Q ⇐ P 1 P(k) ⇐ r:= k Q. s:= 2" = .ok (some "k = 0, r = 1, s = 2")
+-- The main program may come right after a refinement that ends with a call.
+#guard outcome "P(k) ⇐ r:= k Q ⇐ P 1 s:= 2. Q" = .ok (some "k = 0, r = 1, s = 2")
+-- Recursion, and a check `√c` as the argument.
+#guard outcome "F(k) ⇐ if k = 0 then r:= 1 else F(k-1). r:= r × k fi F 5" = .ok (some "k = 0, r = 120")
+#guard outcome "P(k) ⇐ r:= k. ok c! 1. P √c" = .ok (some "k = 0, c = [1], r = ⊤")
+
+-- One parameter and one atom only.
+#guard outcome "P(k) ⇐ r:= k P" = .error "'P' takes 1 argument"
+#guard outcome "P(k) ⇐ r:= k P. ok" = .error "'P' takes 1 argument"
+#guard outcome "P(k) ⇐ r:= k P -1" = .error "'P' takes 1 argument"
+#guard outcome "P(j, k) ⇐ r:= k P 1" = .error "'P' takes 2 arguments"
+#guard ["P(k) ⇐ r:= k P 1 2", "P(k) ⇐ r:= k P 1 + 1", "P(k) ⇐ r:= k P even r", "P(k) ⇐ r:= k P P", "P ⇐ r:= 1 P 1"].all
+  fun src => (parseProgram src).toOption.isNone
+-- `Q R ⇐ ...` stays a call of `Q` and then a refinement of `R`.
+#guard outcome "P ⇐ Q R ⇐ r:= 1 Q ⇐ R P" = .ok (some "r = 1")
+
+-- `⊕` has the precedence of `+` and associates to the left; `(+)` is its ASCII spelling.
+#guard outcome "⊕ mod 5. a:= 4⊕1. b:= 3⊕3⊕2. c:= 1 + 6⊕2×2. d:= 4⊕3 - 1. e:= 4⊕1 = 0. f:= 0-1⊕0" =
+  .ok (some "a = 0, b = 3, c = 1, d = 1, e = ⊤, f = 4")
+#guard outcome "⊕ mod 5 a:= 4⊕3" = outcome "(+) mod 5. a:= 4 (+) 3"
+#guard outcome "⊕ mod 1. a:= 4⊕3" = .ok (some "a = 0")
+-- It needs its declaration, one, first in the program, with a positive integer.
+#guard outcome "a:= 4⊕1" = .error "⊕ needs a modulus: begin the program with ⊕ mod n, such as ⊕ mod 5"
+#guard ["⊕ mod 0. a:= 1", "⊕ mod n. a:= 1", "⊕ mod -5. a:= 1", "⊕ mod 5.5 a:= 1", "⊕ 5. a:= 1", "⊕"].all
+  fun src => outcome src = .error "the declaration of ⊕ is ⊕ mod n, with n a positive integer"
+#guard ["a:= 1 ⊕ mod 5", "a:= 1. ⊕ mod 5", "⊕ mod 5. ⊕ mod 6. a:= 1", "⊕ mod 5", "⊕ mod 5. a:= ⊕ 1"].all
+  fun src => (parseProgram src).toOption.isNone
+
+-- A specification may use it, also as the first thing after the declaration.
+#guard ["\n", ". ", " "].all fun sep =>
+  outcome s!"⊕ mod 5{sep}x′ = y⊕1 ⇐ x:= y⊕1\ny:= 4. x' = y (+) 1. x:= x⊕3" = .ok (some "x = 3, y = 4")
+#guard outcome "⊕ mod 5\nx = 0. y:= 4⊕2\nx = 0 ⇐ ok" = .ok (some "y = 1")
+#guard (outcome "x′ = y⊕1 ⇐ x:= 1") matches .error _
+-- Lines do not matter to a declaration or a call, and a name with no refinement is reported.
+#guard outcome "-- five\n⊕ mod 5\nP(k) ⇐ r:= k\nP 3\n" = .ok (some "k = 0, r = 3")
+#guard ["P 2", "x:= 1. P x. ok", "P x || ok", "P x or ok"].all fun src => outcome src = .error (unrefined "P")
+
 /-! #### Logarithm and floor
 
 The time bound of slide 56 of the fast exponentiation lecture, `t′ ≤ t + log y`,
@@ -2847,7 +2969,7 @@ def selfTests : List (String × String × Toks) :=
    ("parTime", parTimeSrc, parTimeToks),
    ("items", itemsSrc, itemsToks), ("nested", nestedSrc, nestedToks), ("probEx1", probEx1Src, probEx1Toks),
    ("probEx2", probEx2Src, probEx2Toks), ("rand", randSrc, randToks),
-   ("fastExp", fastExpSrc, fastExpToks)]
+   ("fastExp", fastExpSrc, fastExpToks), ("dining", diningSrc, diningToks)]
 
 end Demo
 

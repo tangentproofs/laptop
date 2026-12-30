@@ -27,7 +27,7 @@ Program (s01.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-P(0)
+P 0
 ```
 
 Run:
@@ -47,7 +47,7 @@ Program (s02.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-P(0) || P(1) || P(2) || P(3) || P(4)
+P 0 || P 1 || P 2 || P 3 || P 4
 ```
 
 Run:
@@ -67,9 +67,9 @@ Program (s03.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then up(1). down(1)
-else if order=2 then down(1). up(1)
-else up(1) || down(1) fi fi
+if order=1 then up 1. down 1
+else if order=2 then down 1. up 1
+else up 1 || down 1 fi fi
 ```
 
 Run:
@@ -134,7 +134,7 @@ Program (s05.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-who:= rand 5. P(who)
+who:= rand 5. P who
 ```
 
 Run:
@@ -158,7 +158,7 @@ Program (s06.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-P(0). P(2)
+P 0. P 2
 ```
 
 Run:
@@ -178,8 +178,8 @@ Program (s07.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then think(0). think(2)
-else think(0) || think(2) fi
+if order=1 then think 0. think 2
+else think 0 || think 2 fi
 ```
 
 Run:
@@ -218,15 +218,15 @@ Program (s08.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then think(0). up(1)
-else if order=2 then up(1). think(0)
-else if order=3 then think(0) || up(1)
-else if order=4 then think(0). down(2)
-else if order=5 then down(2). think(0)
-else if order=6 then think(0) || down(2)
-else if order=7 then think(0). eat(2)
-else if order=8 then eat(2). think(0)
-else think(0) || eat(2) fi fi fi fi fi fi fi fi
+if order=1 then think 0. up 1
+else if order=2 then up 1. think 0
+else if order=3 then think 0 || up 1
+else if order=4 then think 0. down 2
+else if order=5 then down 2. think 0
+else if order=6 then think 0 || down 2
+else if order=7 then think 0. eat 2
+else if order=8 then eat 2. think 0
+else think 0 || eat 2 fi fi fi fi fi fi fi fi
 ```
 
 Run:
@@ -316,9 +316,9 @@ Program (s09.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then up(0). up(1)
-else if order=2 then up(0) || up(1)
-else up(1) || up(1) fi fi
+if order=1 then up 0. up 1
+else if order=2 then up 0 || up 1
+else up 1 || up 1 fi fi
 ```
 
 Run:
@@ -359,9 +359,9 @@ Program (s10.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then up(0). down(2)
-else if order=2 then down(2). up(0)
-else up(0) || down(2) fi fi
+if order=1 then up 0. down 2
+else if order=2 then down 2. up 0
+else up 0 || down 2 fi fi
 ```
 
 Run:
@@ -402,8 +402,8 @@ Program (s11.aptop, after the definitions):
 
 ```
 chopstick:= [⊤;⊤;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then down(0). down(1)
-else down(0) || down(1) fi
+if order=1 then down 0. down 1
+else down 0 || down 1 fi
 ```
 
 Run:
@@ -442,14 +442,14 @@ Program (s12.aptop, after the definitions):
 
 ```
 chopstick:= [⊤;⊤;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then eat(0). up(3)
-else if order=2 then up(3). eat(0)
-else if order=3 then eat(0) || up(3)
-else if order=4 then eat(0). down(4)
-else if order=5 then down(4). eat(0)
-else if order=6 then eat(0) || down(4)
-else if order=7 then down(1). up(1). eat(0)
-else down(1). eat(0). up(1) fi fi fi fi fi fi fi
+if order=1 then eat 0. up 3
+else if order=2 then up 3. eat 0
+else if order=3 then eat 0 || up 3
+else if order=4 then eat 0. down 4
+else if order=5 then down 4. eat 0
+else if order=6 then eat 0 || down 4
+else if order=7 then down 1. up 1. eat 0
+else down 1. eat 0. up 1 fi fi fi fi fi fi fi
 ```
 
 Run:
@@ -519,8 +519,8 @@ Program (s13.aptop, after the definitions):
 
 ```
 chopstick:= [⊤;⊤;⊤;⊤;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then eat(0). eat(2)
-else eat(0) || eat(2) fi
+if order=1 then eat 0. eat 2
+else eat 0 || eat 2 fi
 ```
 
 Run:
@@ -560,9 +560,9 @@ Program (s14.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-(think(0) || think(2)).
-up(0). up(1). eat(0). down(0). down(1).
-up(2). up(3). eat(2). down(2). down(3)
+(think 0 || think 2).
+up 0. up 1. eat 0. down 0. down 1.
+up 2. up 3. eat 2. down 2. down 3
 ```
 
 Run:
@@ -582,9 +582,9 @@ Program (s15.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-(think(0) || think(2)).
-(up(0) || up(1)). eat(0). (down(0) || down(1)).
-(up(2) || up(3)). eat(2). (down(2) || down(3))
+(think 0 || think 2).
+(up 0 || up 1). eat 0. (down 0 || down 1).
+(up 2 || up 3). eat 2. (down 2 || down 3)
 ```
 
 Run:
@@ -604,10 +604,10 @@ Program (s16.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-(think(0) || think(2)).
-(up(0) || up(1) || up(2) || up(3)).
-eat(0). (down(0) || down(1)).
-eat(2). (down(2) || down(3))
+(think 0 || think 2).
+(up 0 || up 1 || up 2 || up 3).
+eat 0. (down 0 || down 1).
+eat 2. (down 2 || down 3)
 ```
 
 Run:
@@ -627,10 +627,10 @@ Program (s17.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-(think(0) || think(2)).
-(up(0) || up(1) || up(2) || up(3)).
-(eat(0) || eat(2)).
-(down(0) || down(1) || down(2) || down(3))
+(think 0 || think 2).
+(up 0 || up 1 || up 2 || up 3).
+(eat 0 || eat 2).
+(down 0 || down 1 || down 2 || down 3)
 ```
 
 Run:
@@ -650,8 +650,8 @@ Program (s18.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-if order=1 then P(0). P(1)
-else (think(0) || think(1)). (up(0) || up(1) || up(2)). eat(0). (down(0) || down(1)). up(1). eat(1). (down(1) || down(2)) fi
+if order=1 then P 0. P 1
+else (think 0 || think 1). (up 0 || up 1 || up 2). eat 0. (down 0 || down 1). up 1. eat 1. (down 1 || down 2) fi
 ```
 
 Run:
@@ -673,7 +673,7 @@ Program (s19.aptop, after the definitions):
 
 ```
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-(P(0) || P(2)). (P(1) || P(3)). P(4)
+(P 0 || P 2). (P 1 || P 3). P 4
 ```
 
 Run:
@@ -748,7 +748,7 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 
 ## Not exactly as on the slides
 
-- `P i` is written `P(i)`, and `i⊕1` is written `(i+1) mod 5` (#76).
+- A definition starts `P(i) ⇐`, not `P i =`. Calls are as on the slides: `P i`. The line `⊕ mod 5` says what `⊕` is.
 - `life` goes on forever. Ours stops after a number of rounds, so that it has a final state to print.
 - `i = 0` in a run is the parameter `i`, outside its scope.
 
@@ -761,5 +761,4 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 | Ampheck has no law for `⊥: bin`, and no Lean translation of `∃` over `bin` | #73 |
 | Ampheck needs much time when the state has many variables, so each calculation has only those that it uses | #74 |
 | The interpreter cannot leave `think` and `eat` open | #75 |
-| The interpreter does not read `P i` as a call, or `⊕` | #76 |
 | Two processes that assign items of one array do not work with `--b4` or in a network | #77 |

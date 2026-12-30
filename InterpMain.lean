@@ -68,6 +68,7 @@ usage: interp [options] [file]
                      listSum, exitLoop, deepExit, forLoop, gcd, swap, sort,
                      specs, subset, even,
                      channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp,
+                     dining,
                      and the networks sendRecv, buffer, deadlock, doubler,
                      pipeline, poll
   --NAME=EXP         the initial value of variable NAME, an expression such as
@@ -108,7 +109,7 @@ exit status: 0 success, 1 bad usage or parse error, 2 no poststate,
 
 /-- The grammar of the concrete syntax. -/
 def grammarText : String :=
-"file      := (name params? '⇐' program | spec '⇐' program | program)*
+"file      := ('⊕' 'mod' integer '.'?)? (name params? '⇐' program | spec '⇐' program | program)*   -- '⊕ mod n' declares ⊕
 spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
 program   := par ('.' par)* '.'?
@@ -118,6 +119,7 @@ statement := 'ok' | 'tick'
            | name atom* ':=' exp
            | name (',' name)* ':=' exp (',' exp)*   -- simultaneous
            | name ('(' exp (',' exp)* ')')?         -- a call
+           | name atom                              -- a call with one argument
            | spec                                   -- a call
            | name '!' exp | name '?'                -- output, input
            | 'if' exp 'then' program ('else' program)? 'fi'   -- 'if a/b then': a choice
@@ -140,7 +142,7 @@ disj      := conj ('∨' conj)*
 conj      := neg (('∧' | 'and') neg)*
 neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
-sum       := prod (('+' | '-') prod)*
+sum       := prod (('+' | '-' | '⊕') prod)*
 prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' is exact: 1/3, and 4/2 = 2
 unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow   -- even x is x mod 2 = 0
 pow       := app ('^' unary)?
@@ -166,6 +168,7 @@ that each call of one ends in a state that satisfies it. 'do ... od' is the exit
 'exit n when b' leaves n loops. 'for i:= m;..n do P od' runs i from m to n-1.
 A specification with parameters, P(x, y) ⇐ ..., is called as P(e, f); the
 arguments are computed first and bound as locals, which the body may not assign.
+With one parameter, P i is P(i): the argument is the one atom after the name.
 P || Q is concurrent composition: it binds tighter than '.' and looser than
 'or'; each process owns the variables it may assign, may not assign the
 other's, and sees the other's only at their initial values. On the clock it
@@ -193,7 +196,8 @@ assigned is 0. '.' is sequential composition and binds loosest, so
 is the choice followed by the ensure, as in Section 5.4.0. Juxtaposition is
 indexing: A i is item i of list A, counting from 0, and A i:= e is the book's
 A:= i→e | A. '+' adds numbers and catenates lists; #L is the length of L.
-ASCII spellings: <== => \\/ /\\ != <= >= * true false; ⧧ is accepted for ≠.
+a⊕b is (a+b) mod n, for a program that begins with its n, such as ⊕ mod 5.
+ASCII spellings: <== => \\/ /\\ != <= >= * (+) true false; ⧧ is accepted for ≠.
 ¬ binds tightest, as in the book; the word 'not' binds looser than a
 comparison. Numbers are exact rationals, printed as fractions: 1.5 is 3/2. log x is
 the binary logarithm, a rounded number (IEEE single; 0 when x is not positive), and so
@@ -290,6 +294,7 @@ def demoSrc : String → Option String
   | "probEx2" => some Lang.Demo.probEx2Src
   | "rand" => some Lang.Demo.randSrc
   | "fastExp" => some Lang.Demo.fastExpSrc
+  | "dining" => some Lang.Demo.diningSrc
   | "sendRecv" => some Lang.Demo.sendRecvSrc
   | "buffer" => some Lang.Demo.bufferSrc
   | "deadlock" => some Lang.Demo.deadlockSrc
@@ -563,6 +568,7 @@ def runSelfTest : IO UInt32 := do
      ("fastExp", ["x", "y"], Lang.Demo.fastExpToks, given [(0, 2), (1, 13)]),
      ("parity", ["y"], Lang.Demo.parityToks, given [(0, 7)]),
      ("specs", ["x", "y"], Lang.Demo.specsToks, given [(0, 3), (1, 4)]),
+     ("dining", [], Lang.Demo.diningToks, given []),
      ("sort", ["n", "A"], Lang.Demo.sortToks, Function.update (given [(0, 6)]) 1
        (.list ([5, 3, 9, 1, 4, 2].map .int)))]
   -- The allocator: read from its source, it is the statement proved (Alloc.alloc_sEval).
@@ -857,7 +863,7 @@ def main (args : List String) : IO UInt32 := do
       | some name =>
         match demoSrc name with
         | some src => pure (Except.ok src)
-        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, specs, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp, sendRecv, buffer, deadlock, doubler or pipeline)")
+        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, specs, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp, dining, sendRecv, buffer, deadlock, doubler or pipeline)")
       | none => readSource o
     let o := match o.demo with
       | some name =>

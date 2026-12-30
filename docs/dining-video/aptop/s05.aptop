@@ -1,11 +1,12 @@
 -- Chopstick i is left of philosopher i, and chopstick i+1 is on the right. ⊤ means picked up.
 -- Each action takes time 1. That is our choice, so that we can see what runs concurrently.
+⊕ mod 5
 up(i)    ⇐ chopstick i:= ⊤. tick
 down(i)  ⇐ chopstick i:= ⊥. tick
 -- Hehner leaves think and eat open. These two are only stand-ins.
 think(i) ⇐ thoughts i:= thoughts i + 1. tick
-eat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick((i+1) mod 5) then 1 else 0 fi). tick
-P(i)     ⇐ think(i). up(i). up((i+1) mod 5). eat(i). down(i). down((i+1) mod 5)
+eat(i)   ⇐ meals i:= meals i + (if chopstick i ∧ chopstick(i⊕1) then 1 else 0 fi). tick
+P(i)     ⇐ think i. up i. up(i⊕1). eat i. down i. down(i⊕1)
 
 chopstick:= [⊥;⊥;⊥;⊥;⊥]. thoughts:= [0;0;0;0;0]. meals:= [0;0;0;0;0].
-who:= rand 5. P(who)
+who:= rand 5. P who
