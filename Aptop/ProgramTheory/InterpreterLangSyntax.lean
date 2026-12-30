@@ -2807,11 +2807,16 @@ private def outcome (src : String) : Except String (Option String) :=
 
 -- A specification may use it, also as the first thing after the declaration.
 #guard ["\n", ". ", " "].all fun sep =>
-  outcome s!"⊕ mod 5{sep}x′ = y⊕1 ⇐ x:= y⊕1\ny:= 4. x' = y (+) 1. x:= x⊕3" = .ok (some "x = 3, y = 4")
+  outcome s!"⊕ mod 5{sep}x′ = y⊕1 ⇐ x:= y⊕1. ok\ny:= 4. x' = y (+) 1. x:= x⊕3" = .ok (some "x = 3, y = 4")
 #guard outcome "⊕ mod 5\nx = 0. y:= 4⊕2\nx = 0 ⇐ ok" = .ok (some "y = 1")
 #guard (outcome "x′ = y⊕1 ⇐ x:= 1") matches .error _
 -- Lines do not matter to a declaration or a call, and a name with no refinement is reported.
 #guard outcome "-- five\n⊕ mod 5\nP(k) ⇐ r:= k\nP 3\n" = .ok (some "k = 0, r = 3")
+-- A line break does not end an expression, so after `1⊕1` a name on the next line is an index.
+-- The argument of `P 1` is one atom, so after it the next line is the main program.
+#guard (outcome "⊕ mod 5\nx:= 1⊕1\ny:= 2").toOption.isNone
+#guard outcome "⊕ mod 5\nQ ⇐ x:= 1⊕1. ok\ny:= 2. Q" = .ok (some "x = 2, y = 2")
+#guard outcome "P(k) ⇐ r:= k\nQ ⇐ P 1\ns:= 2. Q" = .ok (some "k = 0, r = 1, s = 2")
 #guard ["P 2", "x:= 1. P x. ok", "P x || ok", "P x or ok"].all fun src => outcome src = .error (unrefined "P")
 
 /-! #### Logarithm and floor
