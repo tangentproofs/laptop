@@ -30,6 +30,7 @@ into rational arithmetic. The operators become their Lean counterparts:
 | `x: nat`, `x: int`, `x: rat` | `0 ≤ x`, `True`, `True` | |
 | `∀x: rat· b`, `∃x: rat· b` | `∀ x : Rat, b`, `∃ x : Rat, b` | |
 | `a/b`, `a div b` | | rational division, integer quotient |
+| `P || Q` | what `Prog.parBody` says it is | |
 
 A margin `⇒` between two lines becomes `Ampheck.Calc.Imp`, which is `→`, a `⇐`
 becomes `Ampheck.Calc.Rimp`, the converse, and a boolean `=` becomes `↔`; number
@@ -244,6 +245,11 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       match seqChain (.bin .seq a b) with
       | (a', some b') => seqTerm sc a' b'
       | (_, none) => seqTerm sc a b
+  | .bin .par a b => do
+      -- What the rule writes for it, so that the rule's step is definitional.
+      match sc.prog.parBody a b with
+      | .ok e => term sc .boolean e
+      | .error e => throwError s!"Ampheck: {e}"
   | .bin o l r => do
       let lt := operandTyIn sc.env ty o l r
       if o == .mem then
@@ -386,7 +392,8 @@ From that the translation builds the step's Lean proof without any search:
 
 A rule's step (`Ampheck.Program`) is proved the same way with the rule's tactic
 (`ampheck_rule`) at the leaf; `ok`, assignment, sequential composition and the
-definition of a specification are definitional in the translation. A step that
+definition of a specification are definitional in the translation, and so is
+concurrent composition. A step that
 none of this covers — a law without a twin, a context fact, a hint that names
 no law — is proved by `ampheck_step`, and the command says which steps those were.
 -/
@@ -1288,7 +1295,16 @@ def stepProof (name : Ident) (args : Array Ident)
     -- Automation's own failure is a real error, and is left to be reported.
     let _ ← defineStep name bs rel pf
     return (use, How.auto why)
-  let certs := match sc with
+  -- A decision may be made inside a process of `||`. It is made again on the lines
+  -- with each `||` replaced by its definition: they are the same Lean terms.
+  let redo (cs : List Cert) : Expr × Expr × List Cert := Option.getD (dflt := (a, b, cs)) do
+    let r ← (← cs.head?).sugg.rule
+    _root_.guard ((r == .arith || r == .binAlg) && cs.all (·.ctx.isSome))
+    let a' ← (p.expandPar a).toOption
+    let b' ← (p.expandPar b).toOption
+    if a' == a && b' == b then none
+    return (a', b', ← Proof.decide p r a' b')
+  let (a, b, certs) := redo <| match sc with
     | .law _ cs => cs
     | .lawIf _ _ cs => cs
     | .lean _ => []

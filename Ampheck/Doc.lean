@@ -1247,9 +1247,10 @@ def reopensOn (d : Doc) (i : Nat) : Bool := !d.inOpenLevel i && d.canFocus i
 /-- Run one command. Every change a user can make to a proof is one of these,
 and this is the only way a `Doc` changes. -/
 def step (d : Doc) : Cmd → Except String Doc
-  | .start ty dir e =>
-      if !d.prog.numericWellFormed [] e then .error Prog.illFormed
-      else if d.stack.isEmpty then
+  | .start ty dir e => do
+      if !d.prog.numericWellFormed [] e then throw Prog.illFormed
+      d.prog.checkPar e
+      if d.stack.isEmpty then
         .ok { d with
           lines := #[{ depth := 0, expr := e, ty := some ty, dir := some dir }]
           stack := [{ ty := ty, dir := dir, start := 0 }]
@@ -1287,6 +1288,7 @@ def step (d : Doc) : Cmd → Except String Doc
       if !(f.dir.allows f.ty op) then
         throw s!"the direction {f.dir.symbol f.ty} does not allow ‘{op.symbol}’"
       if !d.prog.numericWellFormed d.scope e then throw Prog.illFormed
+      d.prog.checkPar e
       let fl ← orElseError "the proof has not been started" d.focusLine?
       let hasNext := (d.nextAtLevel d.focus).isSome
       let line : Line :=

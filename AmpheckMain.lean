@@ -1335,6 +1335,110 @@ def declareTest : IO Bool := do
     (!(loadText (old 1)).toOption.isSome && !(loadText "{\"doc\": {}}").toOption.isSome)
   return !(← bad.get)
 
+/-- Check what concurrent composition may do: how `||` is read and written, which
+process owns a variable, and what is refused. `Ampheck/Proofs/concurrent.calc` has the
+calculations that must pass. -/
+def concurrentTest : IO Bool := do
+  let bad ← IO.mkRef false
+  let expect (what : String) (held : Bool) : IO Unit := do
+    if held then IO.println s!"concurrent: {what}"
+    else bad.set true; IO.eprintln s!"concurrent: FAILED: {what}"
+  let e (s : String) : Expr := (Parser.expr s).toOption.getD (.var s!"no parse: {s}")
+  -- Reading and writing.
+  expect "‘||’ binds more tightly than ‘.’ and less tightly than ‘:=’ and ‘⇒’"
+    (e "P. Q || R" == e "P. (Q || R)" && e "P || Q. R" == e "(P || Q). R"
+      && e "x:= a ⇒ b || y:= c" == e "(x:= (a ⇒ b)) || (y:= c)"
+      && e "P || Q == R" == e "(P || Q) == R" && e "P || Q || R" == e "(P || Q) || R")
+  expect "a line with ‘||’ is written and read back unchanged"
+    (["P. Q || R", "(P. Q) || R", "P || (Q || R)", "¬(P || Q) ∧ R", "(∀v: int· v = 0) || x:= 1"].all
+      fun s => Parser.expr (e s).render |>.toOption |>.any (· == e s))
+  expect "half of a ‘||’ is not read" (["P ||", "|| P", "P | Q", "P || || Q"].all
+    fun s => !(Parser.expr s).toOption.isSome)
+  -- Who owns what. `p` has the state x, y: int and n: nat.
+  let int := Expr.var "int"
+  let p : Prog := { state := [("x", int), ("y", int), ("n", .var "nat")] }
+  let writes (p : Prog) (s t : String) : Bool := p.apply [] .par (e s) == [e t]
+  let refuses (p : Prog) (s why : String) : Bool :=
+    p.apply [] .par (e s) == [] && match p.checkPar (e s) with
+      | .error m => (m.splitOn why).length > 1
+      | .ok _ => false
+  expect "each process is read on the variables it owns"
+    (writes p "x:= y || y:= x" "x′ = y ∧ y′ = x ∧ n′ = n"
+      && writes p "ok || ok" "x′ = x ∧ y′ = y ∧ n′ = n"
+      && writes p "(x:= 1. y:= x) || n:= x"
+        "(∃x″: int· ∃y″: int· (x″ = 1 ∧ y″ = y) ∧ (x′ = x″ ∧ y′ = x″)) ∧ n′ = x")
+  expect "a variable that both processes assign is refused"
+    (refuses p "x:= 1 || x:= 2" "assign x" && refuses p "x:= 1 || x:= 1" "assign x"
+      && refuses p "(x:= 1. y:= 2) || (n:= 0. y:= 3)" "assign y"
+      && refuses p "x:= 1 || if n = 0 then x:= 2 else ok fi" "assign x"
+      && refuses p "x:= 1 || y:= 2 || x:= 3" "assign x"
+      && refuses p "x:= 1 || (y:= 2 || y:= 3)" "assign y")
+  expect "a process may not speak of the final value of the other one's variable"
+    (refuses p "x:= 1 || y′ = x′" "assign x" && refuses p "x:= 1 || y:= x′" "assign x")
+  expect "a variable that is not in the state is refused" (refuses p "x:= 1 || z:= 2" "‘z’")
+  expect "a variable of no process is refused beside a specification, and stays beside programs"
+    (refuses p "x′ > x || y:= 1" "what happens to n"
+      && writes p "x′ > x || (y:= 1. n:= n)"
+        "x′ > x ∧ (∃y″: int· ∃n″: nat· (y″ = 1 ∧ n″ = n) ∧ (y′ = y″ ∧ n′ = n″))"
+      && writes p "x:= 1 || y:= 1" "x′ = 1 ∧ y′ = 1 ∧ n′ = n")
+  expect "a name that a quantifier binds is not a final value"
+    (writes p "(∃x′: int· x′ = y) || x′ = 1 ∧ y′ = 1 ∧ n′ = 1"
+        "(∃x′: int· x′ = y) ∧ (x′ = 1 ∧ y′ = 1 ∧ n′ = 1)"
+      && refuses p "(∃x′: int· x′ = y) || x:= 1" "what happens to y")
+  let q : Prog := { p with specs := [("A", e "x′ = 1"), ("B", e "A ∧ n′ = n")] }
+  expect "a specification owns what its body speaks of, through the names in it"
+    (writes q "B || y′ = x" "x′ = 1 ∧ n′ = n ∧ y′ = x" && refuses q "B || (x:= 2. y:= 1)" "assign x")
+  expect "with no state there is no rule" (({} : Prog).apply [] .par (e "a || b") == [])
+  -- No step is made inside a process, where `ok` and `x:= e` are not about the whole state.
+  let inside := e "ok || x:= 1"
+  expect "a process is not a place to work in"
+    (inside.operands == [] && inside.replaceOperand 0 .top == none && (Doc.parts inside).all (!·.zoomable)
+      && !p.isPlain inside)
+  let file (t : String) : Except String Unit := do
+    let _ ← Proof.checkFile ("state x, y: int\nlaws boolean\n" ++ t)
+  let says (t why : String) : Bool := match file t with
+    | .error m => (m.splitOn why).length > 1
+    | .ok _ => false
+  expect "a rule is not used inside a process"
+    (says "theorem t: (x:= 1 || y′ = y) ≡ (x′ = 1 || y′ = y)\n  x:= 1 || y′ = y    assignment\n  = x′ = 1 || y′ = y\n"
+      "assignment does not apply")
+  expect "a theorem about the whole state is not used inside a process"
+    (says ("theorem t: (x:= 1) ≡ x′ = 1 ∧ y′ = y\n  x:= 1    assignment\n  = x′ = 1 ∧ y′ = y\n"
+      ++ "theorem u: (x:= 1 || y:= 2) ≡ ⊥\n  x:= 1 || y:= 2    t\n  = ⊥\n") "t does not apply")
+  expect "a line with a ‘||’ that has no meaning is refused, whatever its hint"
+    (says "theorem t: (x:= 1 || x:= 2) ≡ ⊥\n  x:= 1 || x:= 2    magic\n  = ⊥\n" "assign x"
+      && says "theorem t: ⊥ ⇒ (x:= 1 || x:= 2)\n  ⊥    magic\n  ⇒ x:= 1 || x:= 2\n" "assign x")
+  expect "a specification is refused when its ‘||’ has no meaning, or loses it to a new variable"
+    (says "spec S = x:= 1 || x:= 2\n" "assign x" && (file "spec S = x′ = 1 || y′ = 2\n").toOption.isSome
+      && says "spec S = x′ = 1 || y′ = 2\nstate z: int\n" "what happens to z")
+  -- A refinement may assign more than its specification speaks of.
+  let refined (up : String) : String :=
+    "spec Up = x′ = x+1\nspec Both = x′ = x+1 ∧ y′ = x\n"
+      ++ "refine Both ⇐ (Up || y:= x)\n  Both ⇐ (Up || y:= x)    concurrent composition\n"
+      ++ "  = Both ⇐ x′ = x+1 ∧ y′ = x    definition of Both\n  = Both ⇐ Both    reflexive\n  = ⊤\n"
+      ++ "refine Up ⇐ (" ++ up ++ ")\n  Up ⇐ (" ++ up ++ ")    by Lean\n  = ⊤\n"
+  expect "a concurrent program may call specifications that programs refine"
+    ((file (refined "x:= x+1")).toOption.isSome)
+  expect "a refinement that assigns the other process's variable is refused"
+    (says (refined "x:= x+1. y:= 0") "assign y")
+  -- The request service: the pane offers the rule, and a proof is saved and loaded.
+  let run (s : Session) (args : List String) : Session × Bool :=
+    args.foldl (fun (s, ok) a =>
+      let (s', r) := Api.respond s { op := "cmd", arg := a }
+      (s', ok && r.ok)) (s, true)
+  let fresh : Session := { doc := { laws := Laws.boolean } }
+  let (s, ok) := run fresh ["state x, y: int", "start = (x:= y || y:= x)",
+    "apply concurrent composition : = x′ = y ∧ y′ = x"]
+  expect "a session takes the step" ok
+  expect "a proof with ‘||’ is saved and loaded unchanged"
+    ((loadText (saveText s.doc)).toOption.any (· == s.doc))
+  expect "a session refuses a line with no meaning, and stays as it was"
+    (let (a, _) := run fresh ["state x, y: int"]
+     let (a', r) := run a ["start = (x:= 1 || x:= 2)"]
+     let (s', r') := run s ["direct = (x:= 1 || x:= 2)"]
+     !r && a'.doc == a.doc && !r' && s'.doc == s.doc)
+  return !(← bad.get)
+
 /-- A law list without its twins' names, which a law file does not write: the
 compiled lists carry them (`Law.twin`), and a list read back from its file does
 not. -/
@@ -1468,6 +1572,7 @@ def selftest : IO Bool := do
   if !(← siteTest) then ok := false
   if !(← apiTest) then ok := false
   if !(← declareTest) then ok := false
+  if !(← concurrentTest) then ok := false
   return ok
 
 /-- Answer JSON requests until standard input ends: one request per line in,

@@ -441,6 +441,11 @@ def check (t : PTheorem) : Except String Checked := do
   | some l => if l.conn.isSome then
       throw s!"line {l.lineNo}: the first line of a calculation has no connective"
   | none => pure ()
+  -- A `||` that has no meaning is refused wherever it is written, so that no step
+  -- into it or out of it is made, whatever the hint.
+  (t.cx.prog.checkPar t.claim).mapError (s!"theorem {t.name}: " ++ ·)
+  for l in t.lines do
+    (t.cx.prog.checkPar l.expr).mapError (s!"line {l.lineNo}: " ++ ·)
   let steps ← go t.lines
   let (op, proved) ← proves ty t.lines
   let first := (t.lines.head?.map (·.expr)).getD .top
@@ -556,13 +561,13 @@ def stateLine (n : Nat) (rest : String) : Except String (List (String × Expr)) 
       return ns.map (·, d)
   | _ => throw s!"line {n}: write ‘state x, y: int’"
 
-/-- Whether an expression is a program: built from `ok`, assignments, `.`,
+/-- Whether an expression is a program: built from `ok`, assignments, `.`, `||`,
 `if … then … else … fi` with a plain condition, and named specifications —
 what the right side of a refinement may be. -/
 def isProgram (p : Prog) : Expr → Bool
   | .var n => n == "ok" || p.specs.any (·.1 == n)
   | .bin .assign (.var _) e => p.isPlain e
-  | .bin .seq a b => isProgram p a && isProgram p b
+  | .bin .seq a b | .bin .par a b => isProgram p a && isProgram p b
   | .cond c a b => p.isPlain c && isProgram p a && isProgram p b
   | _ => false
 
@@ -627,7 +632,7 @@ def file (init : Ctx) (text : String) : Except String PFile := do
             throw s!"line {n}: ‘{spec}’ is not a specification; name it with ‘spec’ first"
           if !isProgram cx.prog prog then
             throw s!"line {n}: the right side of a refinement must be a program — \
-              ok, assignments, ‘.’, if … fi and specifications — not {prog.render}"
+              ok, assignments, ‘.’, ‘||’, if … fi and specifications — not {prog.render}"
           let k := (done.filter (·.refines == some spec)).length + 1
           cur := some { name := s!"{spec} refinement {k}", claim := e, lines := [],
                         cx := cx, refines := some spec, lineNo := n }
@@ -659,10 +664,48 @@ def unrefined (f : PFile) : List String :=
     else []
   (f.cx.inherited ++ called).eraseDups.filter (!refined.contains ·)
 
+/-- The refinements in force at the end of a file, its parents' among them: each
+specification and a program that refines it. -/
+def refinements (cx : Ctx) : List (String × Expr) :=
+  cx.laws.filterMap fun l => match l.stmt with
+    | .bin .rimp (.var s) prog =>
+        if l.name.startsWith s!"{s} refinement " && isProgram cx.prog prog then some (s, prog)
+        else none
+    | _ => none
+
+/-- The variables a program assigns when it runs: the ones it assigns itself, and the
+ones the specifications it calls assign. A call runs the refinements of the
+specification, and what its own body speaks of when it has none. Each pass follows
+the calls one level more. -/
+def runAssigns (cx : Ctx) : Expr → List String :=
+  let refs := refinements cx
+  let direct (e : Expr) : List String := (Prog.assigned cx.prog.state e).map (·.1)
+  let calls (env : List (String × List String)) (e : Expr) : List String :=
+    (direct e ++ env.flatMap fun (s, vs) => if e.occurs s then vs else []).eraseDups
+  let init := cx.prog.specs.map fun (s, body) =>
+    (s, if refs.any (·.1 == s) then [] else direct (cx.prog.unfoldSpecs body))
+  let env := cx.prog.specs.foldl (fun env _ => env.map fun (s, vs) =>
+    (s, (vs ++ (refs.filter (·.1 == s)).flatMap (calls env ·.2)).eraseDups)) init
+  calls env
+
+/-- A variable that both processes of some `||` of a program assign when it runs.
+`Prog.parBody` divides the variables by what the specifications say; a program that
+refines one may assign more, and then the two processes cannot run together. -/
+def runClash (assigns : Expr → List String) : Expr → Option String
+  | .bin .par a b => ((assigns a).find? (assigns b).contains).or
+      ((runClash assigns a).or (runClash assigns b))
+  | .bin _ a b | .cond _ a b => (runClash assigns a).or (runClash assigns b)
+  | _ => none
+
 /-- Check every theorem of a parsed file, and that an implementation refines
-everything it owes. -/
+everything it owes with programs whose processes can run together. -/
 def checkParsed (f : PFile) : Except String (List Checked) := do
   let cs ← f.theorems.mapM check
+  let assigns := runAssigns f.cx
+  for (s, prog) in refinements f.cx do
+    if let some x := runClash assigns prog then
+      throw s!"{s} ⇐ {prog.render}: both processes of ‘||’ assign {x} when the \
+        specifications they call are replaced by the programs that refine them"
   match unrefined f with
   | [] => return cs
   | us => throw s!"not refined: {String.intercalate ", " us} — an implementation \

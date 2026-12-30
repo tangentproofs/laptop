@@ -4,7 +4,7 @@ import Ampheck.Expr
 # Programming notation: the rules the kernel computes
 
 aPToP's programming notation is boolean expressions about a prestate `x, y, …`
-and a poststate `x′, y′, …`. Four of its definitions cannot be written as a law
+and a poststate `x′, y′, …`. Five of its definitions cannot be written as a law
 of a law file, because a law of a law file rewrites by matching and these
 rewrite by *substitution*, or mention every state variable:
 
@@ -15,7 +15,9 @@ rewrite by *substitution*, or mention every state variable:
   `x, y, …`;
 * **substitution law** — `x:= e. P = P` with `e` for `x`; over `nat`, when
   `e` may not be a natural number, `x:= e. P = e: nat ∧ P` with `e` for `x`,
-  since the assignment then has no final state.
+  since the assignment then has no final state;
+* **concurrent composition** — `P || Q = P ∧ Q`, each process on the variables it
+  owns.
 
 and one law of the quantifier theory needs substitution too:
 
@@ -49,6 +51,27 @@ one of them would be wrong: the substitution law's `P` and sequential
 composition's `P` and `Q` must be free of all of them (`Prog.isPlain`). A
 calculation expands them first — by **assignment**, **ok**, or the definition of
 a specification — which is how the book proceeds as well.
+
+## Which process owns a variable
+
+Section 8.0 of the book gives each state variable of `P || Q` to one of the two
+processes, and then `P || Q` is `P ∧ Q`. A process sees a variable of the other one
+as a constant: its initial value. The book leaves the choice to the reader where it
+is clear. Here it is decided by what is written (`Prog.assigned`):
+
+* A process owns `x` when it has an assignment `x:= e`, or says something about `x′`.
+* Nobody may own a variable twice: then `P || Q` has no meaning, and is refused.
+* A variable that neither process owns stays as it is, `x′ = x`, when both are
+  programs: that is what they say whichever of them it is given to. When one of them
+  is another kind of specification the answer depends on the choice, so it is
+  refused, and the writer must say what happens to the variable.
+
+Inside a process `ok`, `x:= e` and `A. B` are about its own variables only. So the
+rule expands them all in one step, and no step is made inside a process
+(`Expr.operands`). A named specification stands for its body there.
+
+The book does not divide the time variable between the processes. That is not here:
+a state variable `t` that both processes assign is refused like any other.
 -/
 
 namespace Ampheck
@@ -66,6 +89,7 @@ inductive Rule
   /-- `ok`. -/ | ok
   /-- `x:= e`. -/ | assignment
   /-- `P. Q`. -/ | seq
+  /-- `P || Q`. -/ | par
   /-- `x:= e. P`. -/ | substitution
   /-- `∃v: d· v = e ∧ b`. -/ | onePoint
   /-- `∃v: d· b` with `v` not in `b`. -/ | vacuous
@@ -141,7 +165,7 @@ def isPlain (p : Prog) : Expr → Bool
   | .var n => n != "ok" && !(p.specs.any (·.1 == n))
   | .neg a => p.isPlain a
   | .app _ a => p.isPlain a
-  | .bin o l r => o != .assign && o != .seq && p.isPlain l && p.isPlain r
+  | .bin o l r => o != .assign && o != .seq && o != .par && p.isPlain l && p.isPlain r
   | .cond c x y => p.isPlain c && p.isPlain x && p.isPlain y
   | .quant _ _ d b => p.isPlain d && p.isPlain b
   | _ => true
@@ -204,57 +228,6 @@ def numericWellFormed (p : Prog) (bound : List (String × Expr)) : Expr → Bool
 def illFormed : String :=
   "a rational expression cannot be used as an integer, exponent or parity argument"
 
-/-- Declare state variables. This and `declareSpec` are the only ways a
-declaration is added, for a proof session and a calculation file alike.
-
-Adding a variable changes what `ok`, `x:= e`, `P. Q` and a named specification
-*say*: with `y` in the state, `ok` says `y′ = y` too. So it is refused once a
-statement in force (`known`: the laws, and the theorems proved so far) is written
-in programming notation, because that statement was made about the smaller
-state. -/
-def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
-    Except String Prog := do
-  if known.any (!p.isPlain ·) then
-    throw "a law or theorem in force is already about the state; declare every \
-      state variable before it"
-  let mut p := p
-  for (v, d) in vs do
-    -- A domain the translation does not know would be read as `int`, and the Lean
-    -- theorem would not say what the calculation says.
-    if !domains.contains d then
-      throw s!"‘{d.render}’ is not a domain Ampheck knows; it knows int, rat, nat, bin and bool"
-    if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
-      throw s!"‘{v}’ cannot be a state variable"
-    if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
-    -- A theorem in force that uses the name without a declaration is about an integer,
-    -- and need not hold of a rational.
-    if d == .var "rat" && known.any (fun e => e.occurs v || e.occurs (prime v)) then
-      throw s!"a theorem in force uses ‘{v}’ as an integer; declare it before that theorem"
-    if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
-    p := { p with state := p.state ++ [(v, d)] }
-  -- A specification may use a name before its declaration, as an integer.
-  if p.specs.any fun (_, e) => !p.numericWellFormed [] e then throw illFormed
-  return p
-
-/-- Name a specification. The name must be new to everything in force: a
-statement that used it as a plain identifier would change its meaning, and a body
-that mentions it — its own, or an earlier one — would make the definition
-circular, which could equate a specification with its own negation. -/
-def declareSpec (p : Prog) (known : List Expr) (name : String) (body : Expr) :
-    Except String Prog := do
-  if name.isEmpty || reserved.contains name then
-    throw s!"‘{name}’ cannot name a specification"
-  if p.specs.any (·.1 == name) then throw s!"‘{name}’ is already a specification"
-  if p.state.any (fun (v, _) => v == name || prime v == name) then
-    throw s!"‘{name}’ is already a state variable"
-  if known.any (·.occurs name) then
-    throw s!"a law or theorem in force already uses ‘{name}’; name the \
-      specification before it"
-  if body.occurs name || p.specs.any (·.2.occurs name) then
-    throw s!"the definition of ‘{name}’ would be circular"
-  if !p.numericWellFormed [] body then throw illFormed
-  return { p with specs := p.specs ++ [(name, body)] }
-
 /-- The state variables and then their primes: the parameters of a named
 specification. -/
 def params (p : Prog) : List String :=
@@ -298,6 +271,155 @@ def seqBody (p : Prog) (a b : Expr) : Expr :=
   let a' := a.subst (mids.map fun (y, _, m) => (prime y, .var m))
   let b' := b.subst (mids.map fun (y, _, m) => (y, .var m))
   mids.foldr (fun (_, d, m) acc => .quant .ex [m] d acc) (.bin .and a' b')
+
+/-- An expression with the named specifications in it replaced by their bodies, as
+the rule **definition** replaces one. -/
+def unfoldOnce (p : Prog) : Expr → Expr
+  | .var n => (p.specs.lookup n).getD (.var n)
+  | .neg a => .neg (unfoldOnce p a)
+  | .app f a => .app f (unfoldOnce p a)
+  | .bin o l r => .bin o (unfoldOnce p l) (unfoldOnce p r)
+  | .cond c x y => .cond (unfoldOnce p c) (unfoldOnce p x) (unfoldOnce p y)
+  | .quant k ids d b => .quant k ids (unfoldOnce p d) (unfoldOnce p b)
+  | e => e
+
+/-- An expression with no named specification left in it. A body names only
+specifications that were named before it, so one pass for each is enough. -/
+def unfoldSpecs (p : Prog) (e : Expr) : Expr := p.specs.foldl (fun e _ => p.unfoldOnce e) e
+
+/-- Whether an assignment to `x` is written anywhere in `e`. -/
+def assignsTo (x : String) : Expr → Bool
+  | .bin .assign (.var y) _ => x == y
+  | .bin _ l r => assignsTo x l || assignsTo x r
+  | .neg a | .app _ a => assignsTo x a
+  | .cond c a b => assignsTo x c || assignsTo x a || assignsTo x b
+  | .quant _ _ d b => assignsTo x d || assignsTo x b
+  | _ => false
+
+/-- The variables of the state `st` that a process may change: the ones it assigns,
+and the ones whose final value it speaks of. The named specifications are unfolded
+already. -/
+def assigned (st : List (String × Expr)) (e : Expr) : List (String × Expr) :=
+  st.filter fun (x, _) => assignsTo x e || e.occurs (prime x)
+
+/-- Whether an expression is a program with its named specifications unfolded: `ok`,
+assignments, `.`, `||` and `if … fi` with a plain condition. A program leaves every
+variable it does not assign as it is. -/
+def isProcess (p : Prog) : Expr → Bool
+  | .var n => n == "ok"
+  | .bin .assign (.var _) e => p.isPlain e
+  | .bin .seq a b | .bin .par a b => isProcess p a && isProcess p b
+  | .cond c a b => p.isPlain c && isProcess p a && isProcess p b
+  | _ => false
+
+/-- An expression without programming notation, said by a process that owns the
+variables `st`: `ok`, assignment and both compositions are about those only. The
+error says why some `||` in it has no meaning. The named specifications are unfolded
+already. -/
+def onState (p : Prog) (st : List (String × Expr)) : Expr → Except String Expr
+  | .var n => .ok (if n == "ok" && !p.state.isEmpty then okBody { state := st } else .var n)
+  | .neg a => return .neg (← onState p st a)
+  | .app f a => return .app f (← onState p st a)
+  | .bin .assign (.var x) e =>
+      if !st.any (·.1 == x) then .error s!"‘{x}’ is not a state variable"
+      else if !p.isPlain e then .error s!"{e.render} cannot be assigned"
+      else .ok (assignBody { state := st } x e)
+  | .bin .seq a b => return seqBody { state := st } (← onState p st a) (← onState p st b)
+  | .bin .par a b => do
+      let mine := assigned st a
+      let yours := assigned st b
+      if let some (x, _) := mine.find? yours.contains then
+        throw s!"both processes of ‘||’ assign {x}"
+      let rest := st.filter fun v => !mine.contains v && !yours.contains v
+      if let some (x, _) := rest.head? then
+        for q in [a, b] do
+          if !p.isProcess q then
+            throw s!"neither process of ‘||’ says what happens to {x}, and {q.render} \
+              is not a program, which would leave it as it is"
+      let a' ← onState p mine a
+      let b' ← onState p yours b
+      -- A process that owns nothing and does nothing says nothing.
+      let said := [a', b'].filter (· != .top)
+      return Expr.conj (said ++ if rest.isEmpty then [] else [okBody { state := rest }])
+  | .bin o l r => return .bin o (← onState p st l) (← onState p st r)
+  | .cond c x y => return .cond (← onState p st c) (← onState p st x) (← onState p st y)
+  | .quant k ids d b => return .quant k ids (← onState p st d) (← onState p st b)
+  | e => .ok e
+
+/-- What `a || b` is defined to be (Section 8.0): `a ∧ b`, each on the variables it
+owns, or why it has no meaning. -/
+def parBody (p : Prog) (a b : Expr) : Except String Expr :=
+  p.onState p.state (p.unfoldSpecs (.bin .par a b))
+
+/-- An expression with every `||` replaced by what it is defined to be, or why one of
+them has no meaning. The rest of it stays as it is written. -/
+def expandPar (p : Prog) : Expr → Except String Expr
+  | .bin .par a b => p.parBody a b
+  | .bin o l r => return .bin o (← expandPar p l) (← expandPar p r)
+  | .neg a => return .neg (← expandPar p a)
+  | .app f a => return .app f (← expandPar p a)
+  | .cond c x y => return .cond (← expandPar p c) (← expandPar p x) (← expandPar p y)
+  | .quant k ids d b => return .quant k ids (← expandPar p d) (← expandPar p b)
+  | e => .ok e
+
+/-- Refuse a line that holds a `||` with no meaning. -/
+def checkPar (p : Prog) (e : Expr) : Except String Unit := do
+  let _ ← p.expandPar e
+
+/-- Declare state variables. This and `declareSpec` are the only ways a
+declaration is added, for a proof session and a calculation file alike.
+
+Adding a variable changes what `ok`, `x:= e`, `P. Q` and a named specification
+*say*: with `y` in the state, `ok` says `y′ = y` too. So it is refused once a
+statement in force (`known`: the laws, and the theorems proved so far) is written
+in programming notation, because that statement was made about the smaller
+state. -/
+def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
+    Except String Prog := do
+  if known.any (!p.isPlain ·) then
+    throw "a law or theorem in force is already about the state; declare every \
+      state variable before it"
+  let mut p := p
+  for (v, d) in vs do
+    -- A domain the translation does not know would be read as `int`, and the Lean
+    -- theorem would not say what the calculation says.
+    if !domains.contains d then
+      throw s!"‘{d.render}’ is not a domain Ampheck knows; it knows int, rat, nat, bin and bool"
+    if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
+      throw s!"‘{v}’ cannot be a state variable"
+    if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
+    -- A theorem in force that uses the name without a declaration is about an integer,
+    -- and need not hold of a rational.
+    if d == .var "rat" && known.any (fun e => e.occurs v || e.occurs (prime v)) then
+      throw s!"a theorem in force uses ‘{v}’ as an integer; declare it before that theorem"
+    if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
+    p := { p with state := p.state ++ [(v, d)] }
+  -- A specification may use a name before its declaration, as an integer.
+  if p.specs.any fun (_, e) => !p.numericWellFormed [] e then throw illFormed
+  -- A larger state may leave a `||` of a specification with a variable of no process.
+  for (n, body) in p.specs do
+    (p.checkPar body).mapError (s!"the definition of ‘{n}’: " ++ ·)
+  return p
+
+/-- Name a specification. The name must be new to everything in force: a
+statement that used it as a plain identifier would change its meaning, and a body
+that mentions it — its own, or an earlier one — would make the definition
+circular, which could equate a specification with its own negation. -/
+def declareSpec (p : Prog) (known : List Expr) (name : String) (body : Expr) :
+    Except String Prog := do
+  if name.isEmpty || reserved.contains name then
+    throw s!"‘{name}’ cannot name a specification"
+  if p.specs.any (·.1 == name) then throw s!"‘{name}’ is already a specification"
+  if p.state.any (fun (v, _) => v == name || prime v == name) then
+    throw s!"‘{name}’ is already a state variable"
+  if known.any (·.occurs name) then
+    throw s!"a law or theorem in force already uses ‘{name}’; name the \
+      specification before it"
+  if body.occurs name || p.specs.any (·.2.occurs name) then
+    throw s!"the definition of ‘{name}’ would be circular"
+  if !p.numericWellFormed [] body then throw illFormed
+  (p.checkPar body).mapError (s!"the definition of ‘{name}’: " ++ ·)
+  return { p with specs := p.specs ++ [(name, body)] }
 
 /-- The run of existential quantifiers at the front of an expression, outermost
 first, and what they quantify. -/
@@ -344,6 +466,7 @@ def ruleName : Rule → String
   | .ok => "ok"
   | .assignment => "assignment"
   | .seq => "sequential composition"
+  | .par => "concurrent composition"
   | .substitution => "substitution law"
   | .onePoint => "one point"
   | .vacuous => "vacuous quantifier"
@@ -352,12 +475,12 @@ def ruleName : Rule → String
   | .arith => "arithmetic"
   | .binAlg => "binary algebra"
 
-/-- The rules in force: the five when there is a state, and a definition per
+/-- The rules in force: the ones about programs when there is a state, and a definition per
 named specification. -/
 def rules (p : Prog) : List Rule :=
   -- A proof that declares no state is not about programs, and is offered what
   -- it always was.
-  (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .substitution, .onePoint, .vacuous, .domain])
+  (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .par, .substitution, .onePoint, .vacuous, .domain])
     ++ p.specs.map (.definition ·.1)
 
 /-- What a rule may replace the expression `e` with, at a place where `bound` are
@@ -369,6 +492,8 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
       if p.state.any (·.1 == x) && p.numericWellFormed bound (.bin .assign (.var x) v) then [p.assignBody x v] else []
   | .seq, .bin .seq a b =>
       if p.isPlain a && p.isPlain b && !p.state.isEmpty then [p.seqBody a b] else []
+  | .par, .bin .par a b =>
+      if p.state.isEmpty then [] else (p.parBody a b).toOption.toList
   | .substitution, .bin .seq (.bin .assign (.var x) v) b =>
       match p.state.lookup x with
       | some d =>

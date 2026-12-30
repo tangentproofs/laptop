@@ -1,0 +1,117 @@
+# Concurrent composition, P || Q (aPToP 8.0): each step is proved again in Lean by
+# Ampheck.Replay.Concurrent.
+
+state x, y: int
+state n: nat
+
+laws boolean
+
+# --- The examples of Section 8.0 ----------------------------------------------
+
+theorem increments: (x:= x+1 || y:= y+2) ≡ x′ = x+1 ∧ y′ = y+2 ∧ n′ = n
+    x:= x+1 || y:= y+2                              concurrent composition
+=   x′ = x+1 ∧ y′ = y+2 ∧ n′ = n
+
+theorem swap: (x:= y || y:= x) ≡ x′ = y ∧ y′ = x ∧ n′ = n
+    x:= y || y:= x                                  concurrent composition
+=   x′ = y ∧ y′ = x ∧ n′ = n
+
+# The right process does not see the values between the two steps of the left one.
+theorem local steps: ((x:= x+1. x:= x–1) || y:= x) ≡ x′ = x ∧ y′ = x ∧ n′ = n
+    (x:= x+1. x:= x–1) || y:= x                     concurrent composition
+=   (∃x″: int· x″ = x+1 ∧ x′ = x″–1) ∧ y′ = x ∧ n′ = n        one point
+=   x′ = x+1–1 ∧ y′ = x ∧ n′ = n                    arithmetic
+=   x′ = x ∧ y′ = x ∧ n′ = n
+
+# --- Two orders and both at once: what the dining philosophers need -----------
+
+theorem one after the other: (x:= x+1. y:= y+1) ≡ x′ = x+1 ∧ y′ = y+1 ∧ n′ = n
+    x:= x+1. y:= y+1                                assignment
+=   x:= x+1. x′ = x ∧ y′ = y+1 ∧ n′ = n             substitution law
+=   x′ = x+1 ∧ y′ = y+1 ∧ n′ = n
+
+theorem at once: (x:= x+1 || y:= y+1) ≡ x′ = x+1 ∧ y′ = y+1 ∧ n′ = n
+    x:= x+1 || y:= y+1                              concurrent composition
+=   x′ = x+1 ∧ y′ = y+1 ∧ n′ = n
+
+theorem sequential to concurrent: (x:= x+1. y:= y+1) ≡ (x:= x+1 || y:= y+1)
+    x:= x+1. y:= y+1                                one after the other
+=   x′ = x+1 ∧ y′ = y+1 ∧ n′ = n                    at once
+=   x:= x+1 || y:= y+1
+
+# --- Three processes, `ok`, `if`, and specifications ----------------------------
+
+theorem three: (x:= n || y:= x || n:= n+1) ≡ x′ = n ∧ y′ = x ∧ n′ = n+1
+    x:= n || y:= x || n:= n+1                       concurrent composition
+=   x′ = n ∧ y′ = x ∧ n′ = n+1
+
+theorem three to the right: (x:= n || (y:= x || n:= n+1)) ≡ x′ = n ∧ y′ = x ∧ n′ = n+1
+    x:= n || (y:= x || n:= n+1)                     concurrent composition
+=   x′ = n ∧ y′ = x ∧ n′ = n+1
+
+theorem beside ok: (ok || x:= 1) ≡ x′ = 1 ∧ y′ = y ∧ n′ = n
+    ok || x:= 1                                     concurrent composition
+=   x′ = 1 ∧ y′ = y ∧ n′ = n
+
+theorem a condition: (if y > 0 then x:= 1 else ok fi || y:= 0) ≡ if y > 0 then x′ = 1 else x′ = x fi ∧ y′ = 0 ∧ n′ = n
+    if y > 0 then x:= 1 else ok fi || y:= 0         concurrent composition
+=   if y > 0 then x′ = 1 else x′ = x fi ∧ y′ = 0 ∧ n′ = n
+
+theorem specifications: (x′ > x ∧ n′ = n || y′ > x) ≡ x′ > x ∧ n′ = n ∧ y′ > x
+    x′ > x ∧ n′ = n || y′ > x                       concurrent composition
+=   x′ > x ∧ n′ = n ∧ y′ > x
+
+theorem natural steps: ((n:= n+1. n:= n×2) || x:= n) ≡ (∃n″: nat· n″ = n+1 ∧ n′ = n″×2) ∧ x′ = n ∧ y′ = y
+    (n:= n+1. n:= n×2) || x:= n                     concurrent composition
+=   (∃n″: nat· n″ = n+1 ∧ n′ = n″×2) ∧ x′ = n ∧ y′ = y
+
+# --- Inside other forms ---------------------------------------------------------
+
+# `||` binds more tightly than `.`, and its variables are divided anew at each stage.
+theorem two stages: (x:= y || y:= x. x:= y || y:= x) ≡ x′ = x ∧ y′ = y ∧ n′ = n
+    x:= y || y:= x. x:= y || y:= x                  concurrent composition
+=   x′ = y ∧ y′ = x ∧ n′ = n. x:= y || y:= x        concurrent composition
+=   x′ = y ∧ y′ = x ∧ n′ = n. x′ = y ∧ y′ = x ∧ n′ = n    sequential composition
+=   ∃x″: int· ∃y″: int· ∃n″: nat· x″ = y ∧ y″ = x ∧ n″ = n ∧ x′ = y″ ∧ y′ = x″ ∧ n′ = n″    one point
+=   ∃y″: int· ∃n″: nat· y″ = x ∧ n″ = n ∧ x′ = y″ ∧ y′ = y ∧ n′ = n″    one point
+=   ∃n″: nat· n″ = n ∧ x′ = x ∧ y′ = y ∧ n′ = n″    one point
+=   n: nat ∧ x′ = x ∧ y′ = y ∧ n′ = n               domain
+=   ⊤ ∧ x′ = x ∧ y′ = y ∧ n′ = n                    identity
+=   x′ = x ∧ y′ = y ∧ n′ = n
+
+theorem under a negation: (¬(x:= 1 || y:= 2)) ≡ ¬(x′ = 1 ∧ y′ = 2 ∧ n′ = n)
+    ¬(x:= 1 || y:= 2)                               concurrent composition
+=   ¬(x′ = 1 ∧ y′ = 2 ∧ n′ = n)
+
+# Arithmetic does not change what a process means, so it may be used inside one.
+theorem arithmetic inside: ((x:= x+1+1. x:= x+0) || y:= 2×3) ≡ ((x:= x+2. x:= x) || y:= 6)
+    (x:= x+1+1. x:= x+0) || y:= 2×3                 arithmetic
+=   (x:= x+2. x:= x) || y:= 6
+
+# --- Named specifications, and refinement by a concurrent program ---------------
+
+spec Up = x′ = x+1
+spec Rest = y′ = x ∧ n′ = n
+spec Both = x′ = x+1 ∧ y′ = x ∧ n′ = n
+
+theorem named: (Up || Rest) ≡ x′ = x+1 ∧ y′ = x ∧ n′ = n
+    Up || Rest                                      concurrent composition
+=   x′ = x+1 ∧ y′ = x ∧ n′ = n
+
+refine Both ⇐ (Up || Rest)
+    Both ⇐ (Up || Rest)                             concurrent composition
+=   Both ⇐ x′ = x+1 ∧ y′ = x ∧ n′ = n               definition of Both
+=   Both ⇐ Both                                     reflexive
+=   ⊤
+
+refine Up ⇐ (x:= x+1)
+    Up ⇐ (x:= x+1)                                  assignment
+=   Up ⇐ x′ = x+1 ∧ y′ = y ∧ n′ = n                 definition of Up
+=   x′ = x+1 ⇐ x′ = x+1 ∧ y′ = y ∧ n′ = n           mirror, specialization
+=   ⊤
+
+refine Rest ⇐ (y:= x)
+    Rest ⇐ (y:= x)                                  assignment
+=   Rest ⇐ x′ = x ∧ y′ = x ∧ n′ = n                 definition of Rest
+=   y′ = x ∧ n′ = n ⇐ x′ = x ∧ y′ = x ∧ n′ = n      mirror, specialization
+=   ⊤
