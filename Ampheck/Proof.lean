@@ -388,7 +388,7 @@ lines differ, each shown by the decision, as certificates. -/
 def decide (p : Prog) (r : Rule) (a b : Expr) : Option (List Cert) := do
   let ok : List (String × Expr) → Expr → Expr → Bool := match r with
     | .arith => fun bound s t =>
-        (if p.rationalAt bound s || p.rationalAt bound t then Arith.rational s t else Arith.arith s t).isSome
+        (if p.rationalArith bound s || p.rationalArith bound t then Arith.rational s t else Arith.arith s t).isSome
     | _ => fun _ s t => Arith.taut s t
   let ds ← Arith.diffs ok a b
   if ds.isEmpty then none
@@ -404,8 +404,10 @@ def check (t : PTheorem) : Except String Checked := do
   if t.cx.prog.specs.any (fun (_, e) => !t.cx.prog.numericWellFormed [] e) ||
       !(t.cx.prog.numericWellFormed [] t.claim) ||
       t.lines.any (fun l => !t.cx.prog.numericWellFormed [] l.expr) then
-    throw s!"theorem {t.name}: a rational expression cannot be used as an integer, exponent or parity argument"
-  let ty := lineTy t.lines
+    throw s!"theorem {t.name}: {Prog.illFormed}"
+  -- One rational line makes the calculation one of rationals: `x^0 = 1` with `x: rat`.
+  let ty := if t.lines.any fun l => t.cx.prog.rationalAt [] l.expr then .rational
+    else lineTy t.lines
   let rec go : List PLine → Except String (List StepCheck)
     | a :: b :: rest => do
         let op ← orElseError s!"line {b.lineNo}: a line after the first needs a connective"

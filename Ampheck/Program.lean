@@ -153,6 +153,57 @@ def reserved : List String :=
 /-- The domains the kernel and its Lean translation know. -/
 def domains : List Expr := [.var "rat", .var "int", .var "nat", .var "bin", .var "bool"]
 
+/-- The domain of a state variable, initial or final, at a place where `bound` are rebound, innermost first. -/
+def domainAt (p : Prog) (bound : List (String × Expr)) (x : String) : Option Expr :=
+  (bound.lookup x).or (p.state.findSome? fun (y, d) => if y == x || prime y == x then some d else none)
+
+/-- Whether the value of an expression is a rational number: it is built by `/`, or
+from a variable whose declared domain is `rat`. An identifier that has no declared
+domain is an integer, here and in the Lean translation (`ToLean.note`). A comparison
+of rationals is a boolean, so it is not rational itself (`rationalArith`); a power
+has the domain of its base; and `div`, `log` give integers. -/
+def rationalAt (p : Prog) (bound : List (String × Expr)) : Expr → Bool
+  | .var x => p.domainAt bound x == some (.var "rat")
+  | .bin .rdiv _ _ => true
+  | .bin .pow a _ => p.rationalAt bound a
+  | .bin .add a b | .bin .sub a b | .bin .mul a b | .cond _ a b =>
+      p.rationalAt bound a || p.rationalAt bound b
+  | _ => false
+
+/-- Whether arithmetic on `e` is arithmetic of rationals: `e` is a rational number,
+or a comparison with one. The kernel and the Lean translation both ask this, so that
+they use the same decision for a step. -/
+def rationalArith (p : Prog) (bound : List (String × Expr)) (e : Expr) : Bool :=
+  p.rationalAt bound e || match e with
+    | .bin .lt a b | .bin .gt a b | .bin .le a b | .bin .ge a b | .bin .eq a b
+    | .bin .ne a b => p.rationalAt bound a || p.rationalAt bound b
+    | _ => false
+
+/-- Whole-number operations and exponents cannot consume rational expressions.
+Coercion from integers to rationals is allowed; the reverse requires an explicit
+integrality theory, which is not part of this language. -/
+def numericWellFormed (p : Prog) (bound : List (String × Expr)) : Expr → Bool
+  | .bin .pow a b =>
+      !p.rationalAt bound b && p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .bin .div a b =>
+      !p.rationalAt bound a && !p.rationalAt bound b &&
+      p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .app _ a => !p.rationalAt bound a && p.numericWellFormed bound a
+  | .bin .assign (.var x) a =>
+      (p.domainAt bound x == some (.var "rat") || !p.rationalAt bound a) &&
+      p.numericWellFormed bound a
+  | .bin .mem a (.var d) =>
+      (d == "rat" || !p.rationalAt bound a) && p.numericWellFormed bound a
+  | .bin _ a b => p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .neg a => p.numericWellFormed bound a
+  | .cond c a b => p.numericWellFormed bound c && p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .quant _ ids d b => p.numericWellFormed (ids.map (·, d) ++ bound) b
+  | _ => true
+
+/-- What is said of an expression that is not `numericWellFormed`. -/
+def illFormed : String :=
+  "a rational expression cannot be used as an integer, exponent or parity argument"
+
 /-- Declare state variables. This and `declareSpec` are the only ways a
 declaration is added, for a proof session and a calculation file alike.
 
@@ -175,6 +226,10 @@ def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
     if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
       throw s!"‘{v}’ cannot be a state variable"
     if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
+    -- A theorem in force that uses the name without a declaration is about an integer,
+    -- and need not hold of a rational.
+    if d == .var "rat" && known.any (fun e => e.occurs v || e.occurs (prime v)) then
+      throw s!"a theorem in force uses ‘{v}’ as an integer; declare it before that theorem"
     if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
     p := { p with state := p.state ++ [(v, d)] }
   return p
@@ -195,6 +250,7 @@ def declareSpec (p : Prog) (known : List Expr) (name : String) (body : Expr) :
       specification before it"
   if body.occurs name || p.specs.any (·.2.occurs name) then
     throw s!"the definition of ‘{name}’ would be circular"
+  if !p.numericWellFormed [] body then throw illFormed
   return { p with specs := p.specs ++ [(name, body)] }
 
 /-- The state variables and then their primes: the parameters of a named
@@ -207,44 +263,6 @@ a binder of theirs, or in a part of a sequential composition, which renames the
 state. Programming notation is about the whole state. -/
 def saysPast (p : Prog) (names : List String) (e : Expr) : Bool :=
   !e.vars.any names.contains && (p.isPlain e || !p.params.any names.contains)
-
-/-- The domain of a state variable, initial or final, at a place where `bound` are rebound, innermost first. -/
-def domainAt (p : Prog) (bound : List (String × Expr)) (x : String) : Option Expr :=
-  (bound.lookup x).or (p.state.findSome? fun (y, d) => if y == x || prime y == x then some d else none)
-
-/-- Whether a numeric expression uses rational operations or rational variables.
-The exponent and whole-number operations retain their integer domain. -/
-def rationalAt (p : Prog) (bound : List (String × Expr)) : Expr → Bool
-  | .var x => p.domainAt bound x == some (.var "rat")
-  | .bin .rdiv _ _ => true
-  | .bin .pow a _ => p.rationalAt bound a
-  | .bin .div _ _ | .app _ _ => false
-  | .bin _ a b => p.rationalAt bound a || p.rationalAt bound b
-  | .neg a => p.rationalAt bound a
-  | .cond _ a b => p.rationalAt bound a || p.rationalAt bound b
-  | .quant _ ids d b => p.rationalAt (ids.map (·, d) ++ bound) b
-  | _ => false
-
-/-- Whole-number operations and exponents cannot consume rational expressions.
-Coercion from integers to rationals is allowed; the reverse requires an explicit
-integrality theory, which is not part of this language. -/
-def numericWellFormed (p : Prog) (bound : List (String × Expr)) : Expr → Bool
-  | .bin .pow a b =>
-      !p.rationalAt bound b && p.numericWellFormed bound a && p.numericWellFormed bound b
-  | .bin .div a b =>
-      !p.rationalAt bound a && !p.rationalAt bound b &&
-      p.numericWellFormed bound a && p.numericWellFormed bound b
-  | .app _ a => !p.rationalAt bound a && p.numericWellFormed bound a
-  | .bin .assign (.var x) a =>
-      (p.domainAt bound x == some (.var "rat") || !p.rationalAt bound a) &&
-      p.numericWellFormed bound a
-  | .bin .mem a (.var d) =>
-      (d == "rat" || !p.rationalAt bound a) && p.numericWellFormed bound a
-  | .bin _ a b => p.numericWellFormed bound a && p.numericWellFormed bound b
-  | .neg a => p.numericWellFormed bound a
-  | .cond c a b => p.numericWellFormed bound c && p.numericWellFormed bound a && p.numericWellFormed bound b
-  | .quant _ ids d b => p.numericWellFormed (ids.map (·, d) ++ bound) b
-  | _ => true
 
 /-- Whether an expression is certainly an element of a domain: rational
 expressions may stay in `rat`, while an

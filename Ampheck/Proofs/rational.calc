@@ -70,3 +70,83 @@ theorem integer powers lifted: y^2/2+y^2/2 = y^2
 theorem integer quotients lifted: (y div 2)/2+(y div 2)/2 = y div 2
     (y div 2)/2+(y div 2)/2 = y div 2    arithmetic
 =   ⊤
+
+# An identifier with no declared domain is an integer, whichever occurrence comes
+# first; `/` and an equation with a rational lift it and do not change its domain.
+theorem undeclared after: ((q/2 = q/2) ∧ q < 1) ≡ ((q/2 = q/2) ∧ q+1 ≤ 1)
+    (q/2 = q/2) ∧ q < 1    arithmetic
+=   (q/2 = q/2) ∧ q+1 ≤ 1
+
+theorem undeclared before: (q < 1 ∧ (q/2 = q/2)) ≡ (q+1 ≤ 1 ∧ (q/2 = q/2))
+    q < 1 ∧ (q/2 = q/2)    arithmetic
+=   q+1 ≤ 1 ∧ (q/2 = q/2)
+
+theorem undeclared equation: (x = q ∧ q < 1) ≡ (x = q ∧ q+1 ≤ 1)
+    x = q ∧ q < 1    arithmetic
+=   x = q ∧ q+1 ≤ 1
+
+# An integer place in a rational line.
+theorem integer place: x+(y+y) = x+2×y
+    x+(y+y)    arithmetic
+=   x+2×y
+
+theorem integer law place: x×y^0 < z ≡ x×1 < z
+    x×y^0 < z    power zero
+=   x×1 < z
+
+theorem rational power zero: x^0 = 1
+    x^0    power zero
+=   1
+
+theorem rational place becomes integer: x^0 < y ≡ 1 < y
+    x^0 < y    power zero
+=   1 < y
+
+theorem variables cancel: x-x < 1 ≡ 0 < 1
+    x-x < 1    arithmetic
+=   0 < 1
+
+theorem integer claim: y+1-1 = y
+    y+1-1    arithmetic
+=   y+x-x    arithmetic
+=   y
+
+# A place that uses a fact of its context, beside rationals.
+theorem context: (y > 0 ∧ z×(x×x^(y-1)) = 1) ≡ (y > 0 ∧ z×x^y = 1)
+    y > 0 ∧ z×(x×x^(y-1)) = 1    power
+=   y > 0 ∧ z×x^y = 1
+
+theorem integer power in context: (y > 0 ∧ z×(y×y^(y-1)) = 1) ≡ (y > 0 ∧ z×y^y = 1)
+    y > 0 ∧ z×(y×y^(y-1)) = 1    power
+=   y > 0 ∧ z×y^y = 1
+
+# The laws of the logarithm between rationals.
+theorem rational log: x ≤ z + log (y-1) ⇒ x ≤ z + log y
+    x ≤ z + log (y-1)    log monotonic
+⇒   x ≤ z + log y
+
+theorem mixed log: x ≤ y + log (y-1) ⇒ x ≤ y + log y
+    x ≤ y + log (y-1)    log monotonic
+⇒   x ≤ y + log y
+
+# One point over `rat`, with a rational, a numeral and an integer as the point.
+theorem point rational: (∃q: rat· q = x/2 ∧ q < z) ≡ x/2 < z
+    ∃q: rat· q = x/2 ∧ q < z    one point
+=   x/2 < z
+
+theorem point numeral: (∃q: rat· q = 1 ∧ q < z) ≡ 1 < z
+    ∃q: rat· q = 1 ∧ q < z    one point
+=   1 < z
+
+theorem point integer: (∃q: rat· q = y ∧ q < 1) ≡ y < 1
+    ∃q: rat· q = y ∧ q < 1    one point
+=   y < 1
+
+# Programs that move an integer into a rational variable.
+theorem lift by assignment: (x:= y. x < 1) ≡ y < 1
+    x:= y. x < 1    substitution law
+=   y < 1
+
+theorem halve: (x:= x/2. x < z) ≡ x/2 < z
+    x:= x/2. x < z    substitution law
+=   x/2 < z

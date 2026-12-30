@@ -795,6 +795,9 @@ def lawsAt (d : Doc) (inner : List (String × Expr)) : List Law :=
   let bound := inner ++ d.scope
   let changed := (d.prog.state.flatMap fun (v, dom) => [(v, dom), (prime v, dom)]).filterMap
     fun (v, dom) => if (bound.lookup v).getD dom == dom then none else some v
+  -- An identifier the state does not declare is an integer in an earlier theorem.
+  let changed := changed ++ (bound.map (·.1)).filter fun v =>
+    bound.lookup v == some (.var "rat") && (d.prog.domainAt [] v).isNone
   d.contextAt inner ++ if changed.isEmpty then d.laws else
     d.laws.filter fun l => !l.vars.isEmpty || d.prog.saysPast changed l.stmt
 
@@ -1000,6 +1003,8 @@ def applySuggestion (d : Doc) (s : Suggestion) (bind : Subst := []) : Except Str
       throw s!"this suggestion has no unconstrained variable ‘{n}’\
         {if s.holes.isEmpty then "" else s!"; it leaves {String.intercalate ", " s.holes}"}"
   let result := s.result.instantiate bind
+  -- A binding is written by hand, so it may put a rational in an integer place.
+  if !bind.isEmpty && !d.prog.numericWellFormed d.scope result then throw Prog.illFormed
   -- A premise is asked again after the bindings, because supplying a variable can
   -- turn a premise the laws in force could not settle into one they can.
   let premise := (s.premise.map (·.instantiate bind)).bind fun q =>
@@ -1243,7 +1248,8 @@ def reopensOn (d : Doc) (i : Nat) : Bool := !d.inOpenLevel i && d.canFocus i
 and this is the only way a `Doc` changes. -/
 def step (d : Doc) : Cmd → Except String Doc
   | .start ty dir e =>
-      if d.stack.isEmpty then
+      if !d.prog.numericWellFormed [] e then .error Prog.illFormed
+      else if d.stack.isEmpty then
         .ok { d with
           lines := #[{ depth := 0, expr := e, ty := some ty, dir := some dir }]
           stack := [{ ty := ty, dir := dir, start := 0 }]
@@ -1280,6 +1286,7 @@ def step (d : Doc) : Cmd → Except String Doc
       let f ← orElseError "the proof has not been started" d.frame?
       if !(f.dir.allows f.ty op) then
         throw s!"the direction {f.dir.symbol f.ty} does not allow ‘{op.symbol}’"
+      if !d.prog.numericWellFormed d.scope e then throw Prog.illFormed
       let fl ← orElseError "the proof has not been started" d.focusLine?
       let hasNext := (d.nextAtLevel d.focus).isSome
       let line : Line :=

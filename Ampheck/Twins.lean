@@ -47,6 +47,8 @@ where
 /-- `ampheck_twins boolean` states and proves the twin of every law of a shipped
 law list. -/
 syntax (name := ampheckTwins) "ampheck_twins " ident : command
+/-- `ampheck_rat_twins power` does the same with the law variables that may stand for a
+rational (`rationalVars`) over `Rat`. -/
 syntax (name := ampheckRatTwins) "ampheck_rat_twins " ident : command
 
 open _root_.Lean Elab Command in
@@ -55,7 +57,7 @@ open _root_.Lean Elab Command in
   let some laws := Proof.shipped list | throwError s!"no shipped law list ‘{list}’"
   for l in laws do
     if !twinnable l then continue
-    let st ← twinStatement l (if stx.getKind == ``ampheckRatTwins then (if list == "power" then ["x"] else l.vars) else [])
+    let st ← twinStatement l (if stx.getKind == ``ampheckRatTwins then (rationalVars l.vars [l.stmt]) else [])
     let nm := mkIdent (Name.mkSimple ((l.twin.splitOn ".").getLast!))
     let doc := mkNode ``Lean.Parser.Command.docComment
       #[mkAtom "/--", mkAtom s!"{l.name}: {l.stmt.render} -/"]
@@ -114,9 +116,7 @@ open _root_.Lean Elab Tactic in
   if laws.isEmpty then throwError s!"there is no law ‘{name}’ with a Lean twin"
   let mut alts : Array (TSyntax `tactic) := #[]
   for l in laws do
-    let names := [l.twin] ++
-      (if l.twin.startsWith "Ampheck.Twin.number." then [l.twin.replace "Ampheck.Twin.number." "Ampheck.Twin.rationalNumber."]
-       else if l.twin.startsWith "Ampheck.Twin.power." then [l.twin.replace "Ampheck.Twin.power." "Ampheck.Twin.rationalPower."] else [])
+    let names := l.twin :: (rationalTwin? l.twin).toList
     for name in names do
       let id := mkIdent name.toName
       alts := alts ++ #[

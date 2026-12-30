@@ -209,6 +209,36 @@ theorem log_mono (a b y : Int) (h : a ≤ b + (((y - 1).toNat.log2 : Nat) : Int)
   have := log2_mono (show (y - 1).toNat ≤ y.toNat by omega)
   omega
 
+theorem rat_log_mono (a b : Rat) (y : Int)
+    (h : a ≤ b + (((y - 1).toNat.log2 : Nat) : Int)) :
+    a ≤ b + ((y.toNat.log2 : Nat) : Int) := by
+  have h1 := log2_mono (show (y - 1).toNat ≤ y.toNat by omega)
+  have h2 := Rat.intCast_le_intCast.mpr (Int.ofNat_le.mpr h1)
+  exact Rat.le_trans h (Rat.add_le_add_left.mpr h2)
+
+theorem rat_log_bound (a b : Rat) (y : Int)
+    (h : (y = 0 → a = b) ∧ (¬y = 0 → a ≤ b + ((y.toNat.log2 : Nat) : Int))) :
+    a ≤ b + ((y.toNat.log2 : Nat) : Int) := by
+  by_cases hy : y = 0
+  · have h0 : ((y.toNat.log2 : Nat) : Int) = 0 := by subst hy; simp
+    rw [h0, h.1 hy, Rat.intCast_zero, Rat.add_zero]
+    exact Rat.le_refl
+  · exact h.2 hy
+
+theorem rat_le_of_eq {a b : Rat} (h : a = b) : a ≤ b := h ▸ Rat.le_refl
+
+theorem rat_intCast_ite (c : Prop) [Decidable c] (a b : Int) :
+    (((if c then a else b) : Int) : Rat) = if c then (a : Rat) else (b : Rat) := by
+  split <;> rfl
+
+instance : Trans (α := Rat) (β := Rat) (γ := Rat) (· ≤ ·) (· ≤ ·) (· ≤ ·) := ⟨Rat.le_trans⟩
+instance : Trans (α := Rat) (β := Rat) (γ := Rat) (· < ·) (· ≤ ·) (· < ·) :=
+  ⟨fun h k => by grind⟩
+instance : Trans (α := Rat) (β := Rat) (γ := Rat) (· ≤ ·) (· < ·) (· < ·) :=
+  ⟨fun h k => by grind⟩
+instance : Trans (α := Rat) (β := Rat) (γ := Rat) (· < ·) (· < ·) (· < ·) :=
+  ⟨fun h k => by grind⟩
+
 theorem rat_add_left_comm (a b c : Rat) : a + (b + c) = b + (a + c) := by
   rw [← Rat.add_assoc, Rat.add_comm a b, Rat.add_assoc]
 
@@ -236,11 +266,24 @@ macro "ampheck_power" : tactic =>
     | exact Ampheck.Calc.rat_pow_zero _
     | exact Ampheck.Calc.rat_pow_pred _ _ (by assumption)
     | exact Ampheck.Calc.rat_pow_half _ _ (by assumption)
+    | exact Ampheck.Calc.rat_log_mono _ _ _ (by assumption)
+    | exact Ampheck.Calc.rat_log_bound _ _ _ (by assumption)
     | exact Ampheck.Calc.pow_zero _
     | exact Ampheck.Calc.pow_pred _ _ (by assumption)
     | exact Ampheck.Calc.pow_half _ _ (by assumption)
     | exact Ampheck.Calc.log_half _ (by assumption)
     | exact Ampheck.Calc.log_mono _ _ _ (by assumption))
+
+/-- Prove that two formulas differ only by where integers are lifted to rationals: a
+comparison of integers is that of the lifted sides, and lifting goes through sums,
+products, powers and `if`. -/
+macro "ampheck_cast" : tactic =>
+  `(tactic| first
+    | rfl
+    | (simp only [ge_iff_le, gt_iff_lt, ne_eq, ← Rat.intCast_le_intCast, ← Rat.intCast_lt_intCast,
+        ← Rat.intCast_inj, Rat.intCast_add, Rat.intCast_sub, Rat.intCast_mul, Rat.intCast_neg,
+        Rat.intCast_pow, Rat.intCast_zero, Rat.intCast_one, Rat.intCast_ofNat,
+        Ampheck.Calc.rat_intCast_ite]; done))
 
 /-- Prove that two formulas differ only by association, symmetry and units. -/
 macro "ampheck_ac" : tactic =>
@@ -253,7 +296,8 @@ macro "ampheck_ac" : tactic =>
         Int.mul_assoc, Int.mul_comm, Int.mul_left_comm, Int.add_zero, Int.zero_add,
         Int.mul_one, Int.one_mul, Rat.add_assoc, Rat.add_comm, Ampheck.Calc.rat_add_left_comm,
         Rat.mul_assoc, Rat.mul_comm, Ampheck.Calc.rat_mul_left_comm, Rat.add_zero, Rat.zero_add,
-        Rat.mul_one, Rat.one_mul]; done))
+        Rat.mul_one, Rat.one_mul]; done)
+    | ampheck_cast)
 
 /-- Prove a rule's step: eliminate the intermediate states the step pins, by the
 one-point rule, and the ones nothing mentions. -/

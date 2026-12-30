@@ -388,7 +388,8 @@ A state may mix domains: `state x, z: rat` and `state y, t: nat` translate
 Rational `/` is distinct from the integer quotient `div`. `arithmetic` clears
 literal denominators and proves polynomial identities by reflection; rational
 strict inequalities keep their strictness. Parity, logarithms, whole-number
-quotients, and power exponents require integers. The power and number laws have
+quotients, and power exponents require integers. An identifier that is not
+declared is an integer, and is lifted where it stands beside a rational. The power and number laws have
 integer and rational Lean twins. `Ampheck/Proofs/fastexp.calc` now checks over
 rationals, and its Lean module enforces `ampheck.requireNoAutomation`.
 
