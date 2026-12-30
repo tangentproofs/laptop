@@ -159,7 +159,9 @@ z' (or z′) is the final value of z, and has a meaning only there. Two
 specifications are the same when their texts are, up to spaces and the ASCII
 spellings. Begin one on a line of its own, or after '.' or '⇐' or a word such as
 'then'; it ends with its line, unless the line ends or the next begins with an
-operator. A specification that is called must have a refinement. --check tests
+operator. A call with no primed name needs a '.' before it when the line before
+ends in an expression. An 'if' as a statement is a program, unless its condition has
+a primed name or it is refined as a whole. A specification that is called must have a refinement. --check tests
 that each call of one ends in a state that satisfies it. 'do ... od' is the exit-loop:
 'exit n when b' leaves n loops. 'for i:= m;..n do P od' runs i from m to n-1.
 A specification with parameters, P(x, y) ⇐ ..., is called as P(e, f); the

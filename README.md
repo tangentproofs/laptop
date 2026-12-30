@@ -89,7 +89,11 @@ echo "z:= 1. z' = z*x^y" | lake exe interp
 Two specifications are the same when their texts are, up to spaces and the ASCII
 spellings of the symbols. Begin one on a line of its own, or after `.`, `⇐` or a word
 such as `then`. It ends with its line, unless the line ends or the next one begins
-with an operator. A specification or a name that is called must have a refinement.
+with an operator. A call with no final value in it, such as `x = 0`, needs a `.` before
+it when the line before ends in an expression, because `x:= 1` and then `(⊤)` is the
+index `1 (⊤)`. An `if` as a statement is a
+program, unless its condition has a final value or a refinement in the file has the
+whole `if` on its left. A specification or a name that is called must have a refinement.
 
 `--check` tests that each call of such a specification, in the runs that end, leaves a
 state that satisfies it; if one does not, it shows the values and the exit status is 4.

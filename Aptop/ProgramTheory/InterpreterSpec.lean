@@ -257,6 +257,23 @@ def specsOf (src : String) : Except String (List String) := (readToks src).map s
 #guard specsOf "(¬(x = 0)) ⇐ ok" == .ok ["¬ ( x = 0 )"]
 #guard ["if a then x = 0 else y = 0 fi ⇐ ok", "(if a then x = 0 else y = 0 fi) ⇐ ok"].all fun src =>
   specsOf src == .ok ["if a then x = 0 else y = 0 fi"]
+-- An `if` that is called is a specification when its condition has a final value, or when it
+-- is refined as a whole; its refinement may come before or after.
+#guard ["\nif x′ = 0 then ⊤ else ⊥ fi ⇐ x:= 0", ". y:= 1\nif x' = 0 then true else false fi <== x:= 0", ""].all fun rest =>
+  specsOf ("if x′ = 0 then ⊤ else ⊥ fi" ++ rest) == .ok ["if x′ = 0 then ⊤ else ⊥ fi"]
+#guard ["if x′ = 0 then ⊤ else ⊥ fi", "(if x′ = 0 then ⊤ else ⊥ fi)", "P ⇐ y:= 1\nif x′ = 0 then ⊤ else ⊥ fi",
+    "ok. if x′ = 0 then ⊤ else ⊥ fi. ok", "if y = 0 then if x′ = 0 then ⊤ else ⊥ fi else ok fi",
+    "do exit when y = 0. if x′ = 0 then ⊤ else ⊥ fi od"].all fun main =>
+  let src := main ++ "\nif x′ = 0 then ⊤ else ⊥ fi ⇐ x:= 0"
+  specsOf src == .ok ["if x′ = 0 then ⊤ else ⊥ fi"] && (parseProgram src).toOption.isSome
+#guard specsOf "if y=0 then z′=1 else z′=2 fi\nif y=0 then z′=1 else z′=2 fi ⇐ z:= 1" ==
+  .ok ["if y = 0 then z′ = 1 else z′ = 2 fi"]
+#guard specsOf "if y=0 then z′=1 else z′=2 fi\nif y=1 then z′=1 else z′=2 fi ⇐ z:= 1" ==
+  .ok ["z′ = 1", "z′ = 2", "if y = 1 then z′ = 1 else z′ = 2 fi"]
+#guard specsOf "(if x′ = 0 then 1 else 2 fi) = y ⇐ ok" == .ok ["( if x′ = 0 then 1 else 2 fi ) = y"]
+#guard (readToks "if x′ = 0 then y:= 1 else ok fi").toOption.isNone
+#guard failureIn "x:= 5. if x′ = 0 then ⊤ else ⊥ fi\nif x′ = 0 then ⊤ else ⊥ fi ⇐ ok" ==
+  some "a call of 'if x′ = 0 then ⊤ else ⊥ fi' does not satisfy it: x′ = 5"
 -- A constant is a specification too, refined or called.
 #guard ["⊤ ⇐ ok", "true <== ok", "(⊤) ⇐ ok", "x:= 1. ⊤", "if a then ⊤ else ok fi", "P ⇐ y:= x\n⊤ ⇐ ok"].all
   fun src => specsOf src == .ok ["⊤"]
@@ -265,6 +282,9 @@ def specsOf (src : String) : Except String (List String) := (readToks src).map s
   ((parseProgram src).toOption.bind fun p => p.run 20 init).map (· 0) == some (.int 1)
 #guard failureIn "⊤ ⇐ x:= 1" == none
 #guard failureIn "⊥ ⇐ x:= 1" == some "a call of '⊥' does not satisfy it"
+-- After an expression, a new line begins a call only if it has a final value: this is an index.
+#guard ["x:= 1\n(⊤)", "b:= A\n(x = 0)"].all fun src => specsOf src == .ok []
+#guard ["x:= 1.\n(⊤)", "x:= 1\n⊤ ⇐ ok"].all fun src => specsOf src == .ok ["⊤"]
 -- So is `even y`, unless the program uses the word as a name.
 #guard ["even y ⇐ ok", "(even y) ⇐ ok", "y:= 2. even y", "even (y) ⇐ ok. x:= 1"].map specsOf ==
   [.ok ["even y"], .ok ["even y"], .ok ["even y"], .ok []]
