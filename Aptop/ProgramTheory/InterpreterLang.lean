@@ -2,6 +2,7 @@ import Aptop.ProgramTheory.InterpreterTime
 import Aptop.ProgramTheory.InterpreterProb
 import Aptop.ProgramTheory.InterpreterFast
 import Mathlib.Data.Nat.Log
+import Mathlib.Data.Rat.Floor
 
 /-!
 # The interpreter's language: names, values, and the book's operators
@@ -20,7 +21,8 @@ keeps a table from numbers to the names written in the source. Numbers rather
 than strings are the variables because the kernel compares them instantly, which
 keeps the demonstrations below proofs by reduction.
 
-`Value` has three kinds: `int`, `bool`, and `list`. "In program theory, an array
+`Value` has the kinds `int`, `bool` and `list`, `rat` for an exact rational that is
+not an integer, and `real` for a rounded number. "In program theory, an array
 is a list variable, and array element assignment assigns the list variable to a
 new list that is like the old list but differs in one item" (Section 5.1.0), so
 there is no separate array type: `A i:= e` is *defined* as the book's rewriting
@@ -36,15 +38,20 @@ kind it expects (`Value.toInt`, `toBool`, `toList`), so `3 + ⊤` is `3` rather
 than an error. Where the book leaves a value undefined — division by `0`, an
 index outside a list — this language gives a fixed one (`0`, and no change for an
 assignment outside the list), and `log x` is `0` when `x` is not positive. The book's types,
-bunches, sets, strings and records are not here, and reals are single-precision
-numbers, which round.
+bunches, sets, strings and records are not here.
+
+Rationals are exact: `1.5` and `1/3` are the book's numbers, and `+ – × /`, `^` and the
+comparisons do not round. A logarithm may be irrational, so `log x` is a
+single-precision number, and so is what is computed from one. On b4 every number that
+is not an integer is a single-precision number, so the parser has a second reading
+(`PS.float`), in which literals and `/` are; the b4 compiler and its checks use it.
 -/
 
 namespace Aptop.ProgramTheory.Interpreter.Lang
 
 /-! ### Values -/
 
-/-- A value: an integer, a binary, or a list of values. -/
+/-- A value: a number, a binary, or a list of values. -/
 inductive Value where
   /-- An integer. -/
   | int (k : ℤ)
@@ -56,6 +63,9 @@ inductive Value where
   (`Float32.ofBits`). Keeping the bits, not the float, gives values a decidable
   equality and the compiler a definition to meet. -/
   | real (bits : UInt32)
+  /-- An exact rational that is not an integer. The operators make one only with
+  `Value.ofRat`, which gives an integer as `int`, so equal numbers are equal values. -/
+  | rat (q : ℚ)
   deriving Repr
 
 mutual
@@ -72,9 +82,14 @@ def Value.decEq : (a b : Value) → Decidable (a = b)
     | isFalse h => isFalse fun e => h (Value.list.inj e)
   | .real a, .real b =>
     if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Value.real.inj e)
+  | .rat a, .rat b =>
+    if h : a = b then isTrue (h ▸ rfl) else isFalse fun e => h (Value.rat.inj e)
   | .int _, .bool _ | .int _, .list _ | .bool _, .int _ | .bool _, .list _
   | .list _, .int _ | .list _, .bool _ | .int _, .real _ | .bool _, .real _ | .list _, .real _
-  | .real _, .int _ | .real _, .bool _ | .real _, .list _ => isFalse Value.noConfusion
+  | .real _, .int _ | .real _, .bool _ | .real _, .list _
+  | .rat _, .int _ | .rat _, .bool _ | .rat _, .list _ | .rat _, .real _
+  | .int _, .rat _ | .bool _, .rat _ | .list _, .rat _ | .real _, .rat _ =>
+    isFalse Value.noConfusion
 
 /-- Equality of lists of values is decidable. -/
 def Value.decEqList : (as bs : List Value) → Decidable (as = bs)
@@ -96,8 +111,8 @@ instance : Inhabited Value := ⟨.int 0⟩
 
 /-! ### Reals
 
-The book's reals are kept as IEEE 754 single-precision numbers, as b4's float
-instructions compute them (`B4.f32op`): each operation is `Float32`'s on the
+A number that is rounded, a logarithm or any real on b4, is kept as an IEEE 754
+single-precision number, as b4's float instructions compute it (`B4.f32op`): each operation is `Float32`'s on the
 numbers the bits stand for. -/
 
 /-- `x + y` on the numbers the bits stand for. -/
@@ -177,6 +192,29 @@ def Real32.floor (x : UInt32) : ℤ :=
   | some (m, e) => if 0 ≤ e then m * 2 ^ e.toNat else m / 2 ^ (-e).toNat
   | none => 0
 
+/-- The number the bits stand for, exactly; nothing for an infinity or a NaN. -/
+def Real32.toRat? (x : UInt32) : Option ℚ :=
+  (Real32.parts x).map fun (m, e) =>
+    if 0 ≤ e then ((m * 2 ^ e.toNat : ℤ) : ℚ) else mkRat m (2 ^ (-e).toNat)
+
+/-- The leading 53 or 54 bits of a positive rational, as `(m, e)` for `m × 2^e`, and
+whether that is less than `q`. As only bits after the leading 53 are cut, `m × 2^e`
+has the same `floor (log q)`. -/
+def Real32.leading (q : ℚ) : ℕ × ℤ × Bool :=
+  let n := q.num.toNat
+  let s : ℤ := 53 - ((Nat.log2 n : ℤ) - Nat.log2 q.den)
+  let a := n * 2 ^ s.toNat
+  let b := q.den * 2 ^ (-s).toNat
+  (a / b, -s, a % b != 0)
+
+/-- The single-precision number nearest to a rational. The last bit of `2 × m + 1`
+says that bits were cut, so that a number is not mistaken for a tie. -/
+def Real32.ofRat (q : ℚ) : UInt32 :=
+  if q = 0 then 0 else
+  let (m, e, cut) := Real32.leading |q|
+  let x := ((2 * m + if cut then 1 else 0).toUInt64.toFloat32.scaleB (e - 1)).toBits
+  if q < 0 then Real32.neg x else x
+
 /-- The real just below the integer `n`. -/
 def Real32.below (n : ℤ) : UInt32 :=
   if 0 < n then Real32.ofInt n - 1 else if n < 0 then Real32.ofInt n + 1 else 0x80000001
@@ -206,9 +244,50 @@ def isReal : Value → Bool
 @[simp] theorem isReal_list (vs : List Value) : (list vs).isReal = false := rfl
 @[simp] theorem isReal_real (x : UInt32) : (real x).isReal = true := rfl
 
-/-- The value read as a real: an integer is converted; `0` if it is neither. -/
+/-- Whether the value is an exact rational that is not an integer. -/
+def isRat : Value → Bool
+  | .rat _ => true
+  | _ => false
+
+@[simp] theorem isRat_int (k : ℤ) : (int k).isRat = false := rfl
+@[simp] theorem isRat_bool (b : Bool) : (bool b).isRat = false := rfl
+@[simp] theorem isRat_list (vs : List Value) : (list vs).isRat = false := rfl
+@[simp] theorem isRat_real (x : UInt32) : (real x).isRat = false := rfl
+@[simp] theorem isRat_rat (q : ℚ) : (rat q).isRat = true := rfl
+@[simp] theorem isReal_rat (q : ℚ) : (rat q).isReal = false := rfl
+
+/-- A rational as a value: an integer when it is one. -/
+def ofRat (q : ℚ) : Value := if q.den = 1 then .int q.num else .rat q
+
+/-- The value read as an exact number, a real as the number its bits stand for; nothing
+for an infinity or a NaN, and `0` for what is not a number. -/
+def toRat? : Value → Option ℚ
+  | .int k => some k
+  | .rat q => some q
+  | .real x => Real32.toRat? x
+  | _ => some 0
+
+/-- The value read as an exact number; `0` if it is not one. -/
+def toRat (v : Value) : ℚ := v.toRat?.getD 0
+
+@[simp] theorem toRat_int (k : ℤ) : (int k).toRat = k := rfl
+@[simp] theorem toRat_rat (q : ℚ) : (rat q).toRat = q := rfl
+
+@[simp] theorem isReal_ofRat (q : ℚ) : (ofRat q).isReal = false := by
+  unfold ofRat; split <;> rfl
+
+/-- `ofRat` keeps the number. -/
+@[simp] theorem toRat_ofRat (q : ℚ) : (ofRat q).toRat = q := by
+  unfold ofRat
+  split
+  · rename_i h; exact Rat.coe_int_num_of_den_eq_one h
+  · rfl
+
+/-- The value read as a real: an integer or a rational is converted; `0` if it is no
+number. -/
 def toReal : Value → UInt32
   | .real x => x
+  | .rat q => Real32.ofRat q
   | .int k => Real32.ofInt k
   | _ => 0
 
@@ -225,12 +304,16 @@ def wholeInt : Value → ℤ
 
 mutual
 
-/-- The value with each real that is a whole number, also inside a list, written as
-that integer: two values are `=` when these are the same, so `5.0 = 5`. -/
+/-- The value with each real, also inside a list, written as the integer or the exact
+rational it is: two values are `=` when these are the same, so `log 32 = 5` and
+`log 8 / 2 = 1.5`. -/
 def whole : Value → Value
   | .real x => match Real32.whole? x with
     | some k => .int k
-    | none => .real x
+    | none => match Real32.toRat? x with
+      | some q => ofRat q
+      | none => .real x
+  | .rat q => ofRat q
   | .list vs => .list (wholes vs)
   | .int k => .int k
   | .bool b => .bool b
@@ -247,18 +330,21 @@ def toBool : Value → Bool
   | .bool b => b
   | _ => false
 
-/-- A positive number as `m × 2^e`, with `m` positive; nothing for any other value. -/
+/-- A positive number as `m × 2^e`, with `m` positive; nothing for any other value. A
+rational is cut to its leading bits, which is all its logarithm needs. -/
 def posParts : Value → Option (ℕ × ℤ)
   | .int k => if 0 < k then some (k.toNat, 0) else none
   | .real x =>
     match Real32.parts x with
     | some (m, e) => if 0 < m then some (m.toNat, e) else none
     | none => none
+  | .rat q => if 0 < q then let (m, e, _) := Real32.leading q; some (m, e) else none
   | _ => none
 
-/-- `floor v`: a real rounded down to an integer, and an integer itself. -/
+/-- `floor v`: a number rounded down to an integer, and an integer itself. -/
 def floor : Value → ℤ
   | .real x => Real32.floor x
+  | .rat q => ⌊q⌋
   | v => v.toInt
 
 /-- `log v`, the binary logarithm, a real; `0` when `v` is not a positive number. -/
@@ -294,12 +380,26 @@ def update : Value → List ℤ → Value → Value
   | v, _ :: _, _ => v
 
 /-- A value, written as the book writes it: `⊤` and `⊥` for the binaries and
-`[a; b; c]` for a list. -/
+`[a; b; c]` for a list. An exact rational is a fraction, `1/3`; a number with a point
+is a rounded one. -/
 def render : Value → String
   | .int k => toString k
   | .bool b => if b then "⊤" else "⊥"
   | .list vs => "[" ++ "; ".intercalate (vs.map render) ++ "]"
   | .real x => (Float32.ofBits x).toString
+  | .rat q => s!"{q.num}/{q.den}"
+
+/-- `a < b`: exact, unless an operand is a real and none is a rational; then integers
+are converted to reals, as b4 does. -/
+def ltB (a b : Value) : Bool :=
+  if a.isRat || b.isRat then
+    match a.toRat?, b.toRat? with
+    | some p, some q => decide (p < q)
+    | _, _ => Real32.lt a.toReal b.toReal
+  else if a.isReal || b.isReal then Real32.lt a.toReal b.toReal
+  else decide (a.toInt < b.toInt)
+
+@[simp] theorem ltB_int (a b : ℤ) : (int a).ltB (int b) = decide (a < b) := rfl
 
 @[simp] theorem toInt_int (k : ℤ) : (int k).toInt = k := rfl
 @[simp] theorem wholeInt_int (k : ℤ) : (int k).wholeInt = k := rfl
@@ -348,8 +448,10 @@ inductive BinOp where
   | add | sub | mul | div | mod | pow
   | eq | ne | lt | le | gt | ge
   | and | or | imp
-  /-- `x / y`, always a real. -/
+  /-- `x / y` on b4, always a real. -/
   | rdiv
+  /-- `x / y`, exact: an integer or a rational; `0` when `y` is `0`. -/
+  | qdiv
   /-- `+ – × <` on reals only, which the b4 compiler uses once it knows the
   operands are reals. -/
   | radd | rsub | rmul | rlt
@@ -357,7 +459,8 @@ inductive BinOp where
 
 /-- What a unary operator does. -/
 def UnOp.apply : UnOp → Value → Value
-  | .neg, v => if v.isReal then .real (Real32.neg v.toReal) else .int (-v.toInt)
+  | .neg, v => if v.isReal then .real (Real32.neg v.toReal)
+      else if v.isRat then .rat (-v.toRat) else .int (-v.toInt)
   | .toReal, v => .real v.toReal
   | .rneg, v => .real (Real32.neg v.toReal)
   | .not, v => .bool (!v.toBool)
@@ -368,34 +471,37 @@ def UnOp.apply : UnOp → Value → Value
 
 /-- What a binary operator does. `div` and `mod` are the book's floor division and
 its remainder; `mod` takes a real that is a whole number as that integer, and `=`
-and `≠` do too, so `y:= y/2` for an even `y` leaves a `y` they are right on. `+ – × < ≤ > ≥` are on reals when an operand is one, and `/` always
-is; on reals, `a ≤ b` is `¬(b < a)` (which differs from IEEE 754 only for NaN). -/
+and `≠` compare the numbers. `+ – ×` and `/` are on reals when an operand is one, and
+are exact otherwise; b4's `/` (`rdiv`) is always on reals. On reals, `a ≤ b` is
+`¬(b < a)` (which differs from IEEE 754 only for NaN). -/
 def BinOp.apply : BinOp → Value → Value → Value
   | .add, .list a, .list b => .list (a ++ b)
   | .add, a, b => if a.isReal || b.isReal then .real (Real32.add a.toReal b.toReal)
+      else if a.isRat || b.isRat then .ofRat (a.toRat + b.toRat)
       else .int (a.toInt + b.toInt)
   | .sub, a, b => if a.isReal || b.isReal then .real (Real32.sub a.toReal b.toReal)
+      else if a.isRat || b.isRat then .ofRat (a.toRat - b.toRat)
       else .int (a.toInt - b.toInt)
   | .mul, a, b => if a.isReal || b.isReal then .real (Real32.mul a.toReal b.toReal)
+      else if a.isRat || b.isRat then .ofRat (a.toRat * b.toRat)
       else .int (a.toInt * b.toInt)
   | .div, a, b => .int (a.toInt.fdiv b.toInt)
   | .mod, a, b => .int (a.wholeInt.fmod b.wholeInt)
   | .pow, a, b => if a.isReal && 0 < b.toInt then .real (Real32.pow a.toReal b.toInt.toNat)
+      else if a.isRat && 0 < b.toInt then .ofRat (a.toRat ^ b.toInt.toNat)
       else .int (if 0 ≤ b.toInt then a.toInt ^ b.toInt.toNat else 0)
   | .eq, a, b => .bool (decide (a.whole = b.whole))
   | .ne, a, b => .bool (!decide (a.whole = b.whole))
-  | .lt, a, b => if a.isReal || b.isReal then .bool (Real32.lt a.toReal b.toReal)
-      else .bool (decide (a.toInt < b.toInt))
-  | .le, a, b => if a.isReal || b.isReal then .bool (!Real32.lt b.toReal a.toReal)
-      else .bool (decide (a.toInt ≤ b.toInt))
-  | .gt, a, b => if a.isReal || b.isReal then .bool (Real32.lt b.toReal a.toReal)
-      else .bool (decide (b.toInt < a.toInt))
-  | .ge, a, b => if a.isReal || b.isReal then .bool (!Real32.lt a.toReal b.toReal)
-      else .bool (decide (b.toInt ≤ a.toInt))
+  | .lt, a, b => .bool (a.ltB b)
+  | .le, a, b => .bool (!b.ltB a)
+  | .gt, a, b => .bool (b.ltB a)
+  | .ge, a, b => .bool (!a.ltB b)
   | .and, a, b => .bool (a.toBool && b.toBool)
   | .or, a, b => .bool (a.toBool || b.toBool)
   | .imp, a, b => .bool (!a.toBool || b.toBool)
   | .rdiv, a, b => .real (Real32.div a.toReal b.toReal)
+  | .qdiv, a, b => if a.isReal || b.isReal then .real (Real32.div a.toReal b.toReal)
+      else .ofRat (a.toRat / b.toRat)
   | .radd, a, b => .real (Real32.add a.toReal b.toReal)
   | .rsub, a, b => .real (Real32.sub a.toReal b.toReal)
   | .rmul, a, b => .real (Real32.mul a.toReal b.toReal)

@@ -458,7 +458,7 @@ theorem merge_runs {L : Layout} {cap : ℕ} (c : Ctx L cap) {d : ℕ} : ∀ (bs 
       rw [e]
       refine .loopT (fits_var c (by decide)) (by simp [hg]) ?_
         (.loopF (fits_var c (by decide)) (by simp))
-      refine .condF hlt (by simp [BinOp.apply]; exact decide_eq_false (by omega)) ?_
+      refine .condF hlt (by simp [BinOp.apply]; omega) ?_
       refine .condF heq (by simp [BinOp.apply, qu]) ?_
       exact sev_assign c (by decide) (by decide) fits_bool (by simp)
     · -- a free block: absorb it
@@ -493,7 +493,7 @@ theorem merge_runs {L : Layout} {cap : ℕ} (c : Ctx L cap) {d : ℕ} : ∀ (bs 
         by rw [ha]; exact hS', by rw [ha, ← l₂]; exact hb', by rw [ha]; exact hp',
         by rw [ha]; exact hch'⟩
       refine .loopT (fits_var c (by decide)) (by simp [hg]) ?_ run'
-      refine .condF hlt (by simp [BinOp.apply]; exact decide_eq_false (by omega)) ?_
+      refine .condF hlt (by simp [BinOp.apply]; omega) ?_
       refine .condT heq (by simp [BinOp.apply, qu]) ?_
       have lit1 : Fits L h.st (lit 1) := fits_lit (inR (by norm_num) (by norm_num))
       have fp1 : Fits L h.st (add (.var vp) (lit 1)) := fits_add fp lit1 rfl rfl

@@ -1312,8 +1312,8 @@ x = 256, y = 0, z = 1024, t = 3, time = 0
 - **Proved by Lean, not by Ampheck:** the last step, s34, which joins the result and the time. Ampheck has no calculation for it yet.
 - **Tested, not proved:** the script that writes the program from the refinements in Lean, and that finds the calculation for each refinement.
 - **Only run:** every number in a `run`, and the time table and exact time in s29.
-- The interpreter has integers and single-precision reals. The runs with 1.5 are exact, but in general a real run is rounded.
-- The slide's `y/2` is `y div 2` in the program, because `/` always gives a real in the interpreter. For even `y` they are equal.
+- The interpreter has exact rationals, and prints them as fractions: `x = 1.5` is `3/2`. On b4 a number that is not an integer is a rounded single-precision real.
+- The slide's `y/2` is `y div 2` in the program, because on b4 `/` always gives a real. For even `y` they are equal.
 - `log y` is rounded down in the program's comments and in the calculations, with `log 0 = 0`. Slide 56 has the real logarithm. For whole-number times the two bounds are the same, but this repo does not prove that.
 - A correct refinement does not have to be executable or stop. The runs show that this program does, for the inputs shown.
 - The b4 code is for whole numbers. With `x = 1.5` the compiler makes other code, with operations for reals.

@@ -76,6 +76,8 @@ def Exp.toB4 : Exp → Except String Exp
     | .gt => .ok (.bin .lt b a)
     | .ge => .ok (.un .not (.bin .lt a b))
     | .imp => .ok (.bin .or (.un .not a) b)
+    -- the parser makes `rdiv` for b4 (`PS.float`)
+    | .qdiv => .error "b4 has no exact division"
     | .pow =>
       match b with
       | .lit (.int n) =>
@@ -143,6 +145,13 @@ theorem powB4_eval (a : Exp) (st : St) : ∀ n : ℕ,
     | int k => simp [BinOp.apply, pow_succ]; omega
     | bool b => simp [BinOp.apply, Value.toInt]
     | list l => simp [BinOp.apply, Value.toInt]
+    | rat q =>
+      cases n with
+      | zero => simp [BinOp.apply]
+      | succ n =>
+        have h1 : ((n : ℤ) + 1 + 1).toNat = n + 1 + 1 := by omega
+        simp [BinOp.apply, h1, pow_succ, show (0 : ℤ) < (n : ℤ) + 1 by omega,
+          show (0 : ℤ) < (n : ℤ) + 1 + 1 by omega, show ((n : ℤ) + 1).toNat = n + 1 by omega]
 
 theorem floorLogB4_count (a : Exp) (st : St) {k : ℤ} (ha : a.eval st = .int k) : ∀ n : ℕ,
     (a.floorLogB4 n).eval st = .int (min n (Nat.log 2 k.toNat) : ℕ)
@@ -156,8 +165,7 @@ theorem floorLogB4_count (a : Exp) (st : St) {k : ℤ} (ha : a.eval st = .int k)
       · rw [Nat.log_lt_iff_lt_pow (by norm_num) h0]; omega
     have hc : (Exp.cond (.bin .lt a (.lit (.int (2 ^ (n + 1))))) (.lit (.int 0)) (.lit (.int 1))).eval st =
         .int (if Nat.log 2 k.toNat < n + 1 then 0 else 1) := by
-      simp only [Exp.eval, ha, BinOp.apply, Value.isReal_int, Bool.or_false, Bool.false_eq_true,
-        ite_false, Value.toInt_int, Value.toBool_bool, decide_eq_true_eq, key]
+      simp only [Exp.eval, ha, BinOp.apply, Value.ltB_int, Value.toBool_bool, decide_eq_true_eq, key]
       split_ifs <;> rfl
     have hs : ∀ x y : ℤ, BinOp.apply .add (.int x) (.int y) = .int (x + y) := fun _ _ => rfl
     show BinOp.apply .add ((a.floorLogB4 n).eval st) (Exp.eval _ st) = _
@@ -257,13 +265,11 @@ theorem Exp.toB4_eval : ∀ (e e' : Exp), e.toB4 = .ok e' → ∀ st, e'.eval st
         case mod => subst h; rw [divB4_eval _ (.inr rfl)]; simp [Exp.eval, ea, eb]
         case ne => subst h; simp [Exp.eval, ea, eb, UnOp.apply, BinOp.apply]
         case le =>
-          subst h; simp only [Exp.eval, ea, eb, UnOp.apply, BinOp.apply, Bool.or_comm (b.eval st).isReal]
-          split <;> (try simp) <;> (try rw [← decide_not]) <;> (try simp only [Int.not_le])
+          subst h; simp only [Exp.eval, ea, eb, UnOp.apply, BinOp.apply, Value.toBool_bool]
         case gt =>
-          subst h; simp only [Exp.eval, ea, eb, BinOp.apply, Bool.or_comm (b.eval st).isReal]
+          subst h; simp only [Exp.eval, ea, eb, BinOp.apply]
         case ge =>
-          subst h; simp only [Exp.eval, ea, eb, UnOp.apply, BinOp.apply]
-          split <;> (try simp) <;> (try rw [← decide_not]) <;> (try simp only [Int.not_le])
+          subst h; simp only [Exp.eval, ea, eb, UnOp.apply, BinOp.apply, Value.toBool_bool]
         case imp => subst h; simp [Exp.eval, ea, eb, UnOp.apply, BinOp.apply]
         case pow =>
           split at h
@@ -574,7 +580,7 @@ structure B4Program where
 language's own parser (`parseToksShadow`), after checking it as the interpreter
 does. -/
 def parseB4 (names : List String) (ts : Toks) : Except String B4Program := do
-  let _ ← parseToksMode true names ts
+  let _ ← parseToksMode true names ts true
   let sh ← parseToksShadow names ts
   let procs ← sh.procs.mapM Stmt.toB4
   let defs ← sh.defs.mapM fun (k, p) => do .ok (k, ← p.toB4)
@@ -1169,6 +1175,7 @@ def Value.b4Int : Value → ℤ
   | .bool b => if b then -1 else 0
   | .list _ => 0
   | .real x => toInt32 x
+  | .rat q => toInt32 (Real32.ofRat q)
 
 /-- Run a program that backtracks: on one machine, with as many choice points
 as fit above the cells (`CompileBT`). -/
@@ -1306,7 +1313,7 @@ private def sameOnB4 (src : String) (k : ℤ) : Bool :=
   match tokenize (src.length + 1) src.toList with
   | .error _ => false
   | .ok ts =>
-    match (parseToksWith ["y"] ts), b4Outcome ["y"] ts st 100000 with
+    match (parseToksWith ["y"] ts true), b4Outcome ["y"] ts st 100000 with
     | .ok prog, .ok b => (prog.run 100 st).any (b.agreesWith prog.names ·)
     | _, _ => false
 
@@ -1331,6 +1338,13 @@ private def b4Error (src : String) (y : Value := .int 8) : String :=
   let run := fun k => b4Outcome ["y", "A"] ts (initWith [(0, .int k), (1, .list [.int 3, .int 9])]) 1000
   (run 1).toOption.any (fun b => b.status == .halted && b.vars == [("y", 1), ("a", 3)]) &&
     (run 2).toOption.any (·.status == .fault)
+
+-- On b4 numbers are rounded, and are checked against the interpreters' rounded reading:
+-- a third is not exact there, and a tenth ten times over is not `1`.
+#guard ["a:= 1/3. b:= 1.5 × a", "a:= y/3. t:= a × 3", "while t < 10 do a:= a + 0.1. t:= t+1 od"].all
+  fun src => sameOnB4 src 8
+#guard ((tokenize 100 "a:= 1/3".toList).toOption.bind fun ts =>
+  (b4Outcome [] ts init 100).toOption.map (·.vars)) = some [("a", 0x3EAAAAAB)]
 
 -- What b4 cannot do it names: a logarithm that is not rounded, and the floor of a real.
 #guard ((b4Error "a:= log y").splitOn "takes log only as floor (log e)").length = 2

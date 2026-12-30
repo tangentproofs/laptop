@@ -3,6 +3,6 @@ x = 2, y = 10, z = 1024
 $ interp --x=3 --y=5 s12.aptop
 x = 3, y = 5, z = 243
 $ interp --x=1.5 --y=4 s12.aptop
-x = 1.500000, y = 4, z = 5.062500
+x = 3/2, y = 4, z = 81/16
 $ interp --x=7 --y=0 s12.aptop
 x = 7, y = 0, z = 1

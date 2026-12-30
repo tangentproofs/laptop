@@ -67,7 +67,7 @@ def specTest (names procs chans parity : List String) (k : ℕ) (text : String) 
       if procs.contains w then throw s!"'{w}' is a specification"
       if chans.contains w then throw s!"'{w}' is a channel"
       if !names.contains w then throw s!"the program has no variable '{w}'"
-  let (e, st) ← parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parity⟩
+  let (e, st) ← parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parity, false⟩
   let finals := (st.names.drop names.length).map fun w => names.idxOf (w.dropEnd 1).toString
   .ok ⟨k, e, names.length, finals, (e.vars.filter (· < names.length)).eraseDups⟩
 
@@ -197,6 +197,12 @@ def failureIn (src : String) : Option String :=
 #guard ["z′ = 1 || x′ = 1", "x′ = 1 || z′ = 1", "x′ = 1 || (z′ = 1 || y:= 2)"].all fun main =>
   failureIn (main ++ "\nz′ = 1 ⇐ z:= 2\nx′ = 1 ⇐ x:= 1") ==
     some "a call of 'z′ = 1' does not satisfy it: z′ = 2"
+
+-- A run and its tests have the same exact rationals.
+#guard ["1/3", "0.1 + 0.2 + 1/30", "0.3"].map (fun e => failureIn s!"x′ = 1/3 ⇐ x:= {e}") ==
+  [none, none, some "a call of 'x′ = 1 / 3' does not satisfy it: x′ = 3/10"]
+#guard failureIn "x:= 1/2. x′ = x + 0.5\nx′ = x + 0.5 ⇐ x:= x + 1/4" ==
+  some "a call of 'x′ = x + 0.5' does not satisfy it: x = 1/2, x′ = 3/4"
 
 -- The time bound of fast exponentiation, by the logarithm.
 #guard ["t+1", "t+9"].map (fun e => failureIn s!"y:= 8. t′ ≤ t + floor (log y)\nt′ ≤ t + floor (log y) ⇐ t:= {e}") ==

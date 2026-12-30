@@ -46,6 +46,7 @@ def enc : Value → UInt32
   | .bool b => if b then 0xFFFFFFFF else 0
   | .list _ => 0
   | .real x => x
+  | .rat q => Real32.ofRat q
 
 /-- The little-endian bytes of a word, as b4 lays it out. -/
 def le4 (v : UInt32) : List UInt8 :=
@@ -421,7 +422,7 @@ theorem enc_lt {a b : ℤ} (ha : InRange a) (hb : InRange b) :
     (if toInt32 (fromInt32 a) < toInt32 (fromInt32 b) then (0xFFFFFFFF : UInt32) else 0) =
       enc (BinOp.apply .lt (.int a) (.int b)) := by
   rw [toInt32_fromInt32 ha, toInt32_fromInt32 hb]
-  simp only [BinOp.apply, enc, Value.toInt_int]
+  simp only [BinOp.apply, enc, Value.ltB_int]
   by_cases h : a < b <;> simp [h]
 
 theorem enc_neg {a : ℤ} (ha : InRange a) :

@@ -141,11 +141,11 @@ conj      := neg (('∧' | 'and') neg)*
 neg       := 'not' neg | cmp
 cmp       := sum (('=' | '≠' | '<' | '≤' | '>' | '≥') sum)?
 sum       := prod (('+' | '-') prod)*
-prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' gives a real; 5.0 = 5, and 5.0 mod 2 is 1
+prod      := unary (('×' | '*' | '/' | 'div' | 'mod') unary)*   -- '/' is exact: 1/3, and 4/2 = 2
 unary     := ('-' | '¬' | '#' | 'even' | 'odd') unary | pow   -- even x is x mod 2 = 0
 pow       := app ('^' unary)?
 app       := ('log' | 'floor') app | atom atom*
-atom      := integer | real | '⊤' | '⊥' | name | '(' exp ')'   -- real: 1.5, IEEE single
+atom      := integer | real | '⊤' | '⊥' | name | '(' exp ')'   -- real: 1.5, which is 3/2
            | '[' ']' | '[' exp (';' exp)* ']'
            | 'if' exp 'then' exp 'else' exp 'fi'
            | '√' name
@@ -187,15 +187,17 @@ the final variables, the time, and each channel's messages with the times they
 were sent; when every unfinished process waits for input that never comes, it
 is a deadlock, and the time is ∞.
 
-Values are integers, binaries (⊤, ⊥) and lists ([3; 1; 2]); a variable never
+Values are rationals, binaries (⊤, ⊥) and lists ([3; 1; 2]); a variable never
 assigned is 0. '.' is sequential composition and binds loosest, so
   s:= 0 or s:= 1. ensure s = 1
 is the choice followed by the ensure, as in Section 5.4.0. Juxtaposition is
 indexing: A i is item i of list A, counting from 0, and A i:= e is the book's
-A:= i→e | A. '+' adds integers and catenates lists; #L is the length of L.
+A:= i→e | A. '+' adds numbers and catenates lists; #L is the length of L.
 ASCII spellings: <== => \\/ /\\ != <= >= * true false; ⧧ is accepted for ≠.
 ¬ binds tightest, as in the book; the word 'not' binds looser than a
-comparison. log x is the binary logarithm, a real (0 when x is not positive), and
+comparison. Numbers are exact rationals, printed as fractions: 1.5 is 3/2. log x is
+the binary logarithm, a rounded number (IEEE single; 0 when x is not positive), and so
+is what is computed from it. With --b4 every number that is not an integer is one.
 floor x rounds down to an integer; floor (log x) does not round first, so it is
 exact. log and floor cannot name variables.
 even x and odd x are x mod 2 = 0 and x mod 2 = 1, unless the program uses
@@ -307,14 +309,15 @@ def readSource (o : Options) : IO (Except String String) := do
   | none => return .ok (← (← IO.getStdin).readToEnd)
 
 /-- The initial state: the names given on the command line are the first in the
-table, so they print first, and each is set to the value of its expression. -/
-def initialState (names : List String) (sets : List (String × String)) :
+table, so they print first, and each is set to the value of its expression. With
+`float`, numbers are b4's. -/
+def initialState (names : List String) (sets : List (String × String)) (float : Bool := false) :
     Except String (List String × St) := do
   let mut names := names
   let mut s := init
   for (w, src) in sets do
     let (x, ns) := intern w names
-    let (e, ns) ← (parseExpression ns src).mapError fun m => s!"the value of {w}: {m}"
+    let (e, ns) ← (parseExpression ns src float).mapError fun m => s!"the value of {w}: {m}"
     names := ns
     s := Function.update s x (e.eval s)
   return (names, s)
@@ -495,6 +498,22 @@ def checkTests : List (String × Options × String × Report) :=
      "x′ = 1 ⇐ x:= 1. x′ = w\nx′ = w ⇐ ok",
      ⟨["x = 1", fine], ["interp: --check cannot test 'x′ = w': the program has no variable 'w'"], 0⟩)]
 
+/-- Programs with rationals, and what each mode prints. -/
+def ratTests : List (String × Options × String × Report) :=
+  let line := fun out => (⟨[out], [], 0⟩ : Report)
+  [("a third", {}, "x:= 1/3", line "x = 1/3"),
+   ("rationals", {}, "x:= 7 / 2. y:= x * 1.5. z:= x + 0.5. w:= [x; -x]",
+     line "x = 7/2, y = 21/4, z = 4, w = [7/2; -7/2]"),
+   ("a rational input", { sets := [("x", "1/3")] }, "b:= x + x + x = 1", line "x = 1/3, b = ⊤"),
+   ("rationals, --timed", { timed := true }, "x:= 0.1 + 0.2. tick", line "x = 3/10, time = 1"),
+   ("rationals, --all", { all := true }, "x:= 1/2 or x:= 2/3 or x:= 2/2",
+     ⟨["x = 1/2", "x = 2/3", "x = 1"], [], 0⟩),
+   ("rationals, --dist", { dist := true }, "if 1/3 then x:= 1/2 else x:= 0.5 fi", line "1: x = 1/2"),
+    ("rationals, --check", { check := true }, "x′ = 1/3 ⇐ x:= 1/3",
+      ⟨["x = 1/3", "check: no call in this run breaks its specification"], [], 0⟩),
+    ("rationals, --check, wrong", { check := true }, "x′ = 1/3 ⇐ x:= 0.3",
+      ⟨["x = 3/10"], ["interp: a call of 'x′ = 1 / 3' does not satisfy it: x′ = 3/10"], 4⟩)]
+
 /-- Check that the tokenizer takes each demonstration source to the token list
 the parser theorems are stated of. Those theorems (`parseToks_sumTo` and its
 fellows) prove that the parser turns those tokens into the Lean programs, so
@@ -512,25 +531,26 @@ def runSelfTest : IO UInt32 := do
     | .error e =>
       IO.eprintln s!"FAIL  {name}: {e}"
       bad := bad + 1
-  -- `=`, `≠` and `mod` after `y:= y/2`, which leaves a real: right when it is a whole
-  -- number. `e` and `o` are what `even y` and `odd y` mean. `Float32` runs only here:
-  -- the kernel proves the same rules on the bits (`Demo.eq_real`, `Demo.mod_real`).
+  -- `=`, `≠` and `mod` after `y:= y/2`, which is an integer for an even `y`, also when
+  -- numbers are b4's. `e` and `o` are what `even y` and `odd y` mean. `Float32` runs only
+  -- here: the kernel proves the same rules on the bits (`Demo.eq_real`, `Demo.mod_real`).
   let halfSrc := "y:= y/2. b:= y = 5. n:= y ≠ 5. e:= y mod 2 = 0. o:= y mod 2 = 1. l:= [y] = [5]"
   let halfTests : List (Int × List Bool) :=
     [(10, [true, false, false, true, true]), (12, [false, true, true, false, false]),
      (-10, [false, true, false, true, false]), (0, [false, true, true, false, false])]
-  for (y, want) in halfTests do
+  for (float, y, want) in [false, true].flatMap fun f => halfTests.map (f, ·) do
+    let kind := if float then "single-precision" else "exact"
     let got := do
-      let prog ← parseToksWith ["y"] (← tokenize (halfSrc.length + 1) halfSrc.toList)
+      let prog ← parseToksWith ["y"] (← tokenize (halfSrc.length + 1) halfSrc.toList) float
       let some r := prog.runFast 1000 (Array.ofFn (n := prog.names.length) fun i =>
         if i.1 == 0 then Value.int y else .int 0) | throw "no poststate"
       return ["b", "n", "e", "o", "l"].map fun w => (prog.names.idxOf? w).map (toFun r)
     match got with
     | .ok vs =>
       if vs == want.map (some <| .bool ·) then
-        IO.println s!"ok    half of {y}: =, ≠ and mod are right on a real that is a whole number"
-      else IO.eprintln s!"FAIL  half of {y}: b, n, e, o, l = {reprStr vs}"; bad := bad + 1
-    | .error e => IO.eprintln s!"FAIL  half of {y}: {e}"; bad := bad + 1
+        IO.println s!"ok    half of {y}, {kind}: =, ≠ and mod are right on a whole number"
+      else IO.eprintln s!"FAIL  half of {y}, {kind}: b, n, e, o, l = {reprStr vs}"; bad := bad + 1
+    | .error e => IO.eprintln s!"FAIL  half of {y}, {kind}: {e}"; bad := bad + 1
   -- The b4 compiler against the interpreters, on the demonstrations it takes.
   let given : List (ℕ × ℤ) → St := fun l x => .int (((l.lookup x).getD 0))
   let b4Tests : List (String × List String × Toks × St) :=
@@ -596,7 +616,7 @@ def runSelfTest : IO UInt32 := do
      ("subset (19)", ["n", "t", "A", "X"], Lang.Demo.subsetToks, subsetStart 19),
      ("subset (none)", ["n", "t", "A", "X"], Lang.Demo.subsetToks, subsetStart 100)]
   for (name, names, toks, start) in btTests do
-    match parseToksWith names toks, b4Outcome names toks start 100000 with
+    match parseToksWith names toks true, b4Outcome names toks start 100000 with
     | .ok prog, .ok b =>
       let ok := match b.status, prog.runAll 1000 start with
         | .failed, [] => true
@@ -641,7 +661,7 @@ def runSelfTest : IO UInt32 := do
         ({(ls.map (·.2)).sum} bytes)"
     | .error e => IO.eprintln s!"FAIL  {name}: b4 listing: {e}"; bad := bad + 1
   for (name, names, toks, start) in b4Tests do
-    match parseToksWith names toks, b4Outcome names toks start 100000 with
+    match parseToksWith names toks true, b4Outcome names toks start 100000 with
     | .ok prog, .ok b =>
       let arr : Array Value := Array.ofFn (n := prog.names.length) fun i => start i.1
       match prog.runFast 100000 arr with
@@ -654,12 +674,12 @@ def runSelfTest : IO UInt32 := do
   for (name, _, toks) in Lang.Demo.netSelfTests do
     let start : St := if name == "doubler" then Function.update init 0 (.list [.int 1, .int 2, .int 5]) else init
     if name == "doubler" then continue
-    match netOutcome false [] toks start 1000 1000, b4Outcome [] toks start 10000 with
+    match netOutcome false [] toks start 1000 1000 true, b4Outcome [] toks start 10000 with
     | .ok o, .ok b =>
       if b.agrees o then IO.println s!"ok    {name}: the b4 swarm computes what the network machine does"
       else IO.eprintln s!"FAIL  {name}: the b4 swarm and the network machine differ"; bad := bad + 1
     | _, _ => IO.eprintln s!"FAIL  {name}: does not run on both"; bad := bad + 1
-  for (name, o, src, want) in clashTests ++ checkTests do
+  for (name, o, src, want) in clashTests ++ checkTests ++ ratTests do
     match reportSource o src with
     | .ok got =>
       if got == want then IO.println s!"ok    {name}: prints what it must"
@@ -713,7 +733,7 @@ def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 :=
 def listB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
   let listed := do
     let bp ← parseB4 setNames ts
-    let (names, st) ← initialState bp.names o.sets
+    let (names, st) ← initialState bp.names o.sets true
     B4Listing.ofToks setNames ts { bp with names := names } st
   match listed with
   | .error e =>
@@ -729,7 +749,7 @@ def listB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
 def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
   let parsed := do
     let bp ← parseB4 setNames ts
-    let (names, st) ← initialState bp.names o.sets
+    let (names, st) ← initialState bp.names o.sets true
     let bp := { bp with names := names }
     return (bp, st)
   let seed ← match o.seed with
@@ -749,7 +769,7 @@ def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
     let agrees : Bool :=
       if out.status == .running || out.status == .fault then true
       else if bp.procs.length == 1 && bp.chans.isEmpty then
-        match parseToksMode false setNames ts with
+        match parseToksMode false setNames ts true with
         | .ok prog =>
           if bp.names.contains "#seed" then
             -- a probabilistic choice: one of the outcomes the program may have
@@ -768,7 +788,7 @@ def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
           | none => true
         | .error _ => true
       else
-        match netOutcome true setNames ts st o.fuel o.fuel with
+        match netOutcome true setNames ts st o.fuel o.fuel true with
         | .ok n => n.status == .running || out.status == .running || out.agrees n
         | .error _ => true
     if !agrees then

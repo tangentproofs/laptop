@@ -1299,8 +1299,8 @@ untimed reading, where it has no behaviour at all.
 The interpreter's own language. The syntax of {uses "interpreter_cli"}[] ran the
 demonstrations over three integer variables with fixed names; this is the
 language the command line now runs. Programs are still the core syntax of
-{uses "interpreter"}[], with variables numbered and values that are integers,
-binaries or lists, so every theorem of {uses "interpreter_soundness"}[],
+{uses "interpreter"}[], with variables numbered and values that are
+rationals, binaries or lists, so every theorem of {uses "interpreter_soundness"}[],
 {uses "interpreter_partial_correctness"}[] and {uses "interpreter_time"}[] applies
 to a parsed program unchanged. The parser keeps a table from numbers to the names
 written in the source. Numbers, not strings, are the variables because the kernel
@@ -1309,15 +1309,14 @@ compares them instantly, which keeps the demonstrations proofs by reduction.
 Expressions have the book's operators: arithmetic with floor $`\mathrm{div}` and
 $`\mathrm{mod}`, comparisons, $`\lnot`, $`\land`, $`\lor`, $`\Rightarrow`,
 list literals $`[a; b; c]`, catenation $`+`, length $`\#`, indexing by
-juxtaposition, and $`\mathbf{if}` in expressions. Reals are written `1.5`, and
-$`/` divides to a real. A real is kept as an IEEE 754 single-precision number,
-the 32 bits of a `Float32`. The operators $`+ - \times < \le > \ge` are on reals
-when an operand is one, and an integer meeting a real is converted. The book's
-reals are exact; these round. $`a \le b` on reals is $`\lnot(b < a)`, which
-differs from IEEE 754 only for NaN. For $`=`, $`\ne` and $`\mathrm{mod}` a real that
-is a whole number is that integer, so after $`y := y/2` for an even $`y` they are
-right on $`y`.
-$`\log x` is the binary logarithm, a real, and
+juxtaposition, and $`\mathbf{if}` in expressions. Rationals are exact: `1.5` is
+$`3/2`, and $`1/3` is $`1/3`. A quotient that is a whole number is that integer, so
+$`y := y/2` for an even $`y` leaves an integer, and equal numbers are equal values.
+Division by $`0` gives $`0`.
+$`\log x` is the binary logarithm. It may be irrational, so it is kept as an IEEE 754
+single-precision number, the 32 bits of a `Float32`, and arithmetic with such a number
+is rounded too. $`a \le b` is then $`\lnot(b < a)`, which differs from IEEE 754 only
+for NaN. On b4 every number that is not an integer is kept so.
 $`\mathit{floor}\ x` rounds down to an integer; $`\mathit{floor}\ (\log x)` is computed
 on whole numbers, so it is exact, and on an integer it is `Nat.log 2`
 (`Value.floorLog_int`). $`\mathbf{if}\ a/b\ \mathbf{then}` is the
@@ -1364,7 +1363,8 @@ Honest scope. The language is untyped: each operator reads its operands at the
 kind it expects, so an ill-typed expression has a value rather than an error, and
 where the book leaves a value undefined — division by zero, an index outside the
 list — a fixed one is chosen. The book's types, bunches, sets, strings and
-records are not here, and its reals are approximated by single-precision floats. As before, the parser theorems are stated of token lists;
+records are not here, and of its reals only the rationals are exact: a logarithm is a
+single-precision number. As before, the parser theorems are stated of token lists;
 the kernel checks that the tokenizer takes each demonstration's source text,
 programs and networks, to its list (`Lang.Demo.selfTests_tokenize`). The
 tokenizer is checked on these texts, not proved for every text.
@@ -1733,7 +1733,8 @@ A real is kept in a cell as its IEEE 754 single-precision bits, and the language
 operations on reals are defined as `Float32`'s on the numbers those bits stand
 for, which is what b4's float instructions `fa fs fm fd fl` compute. So the
 compiler is proved correct for reals relative to single-precision floats, not to
-the book's exact reals. An integer meeting a real is converted with `fi`, and a
+the exact rationals of a run without b4: for `--b4` the parser reads `1.5` and $`/` as
+single-precision numbers, and so do the interpreters its result is checked against. An integer meeting a real is converted with `fi`, and a
 real is negated by flipping its sign bit (`li $80000000 xr`). Before compiling,
 `interp --b4` works out which variables and arrays hold reals, from their initial
 values and what is assigned to them, and makes each operator on reals explicit.

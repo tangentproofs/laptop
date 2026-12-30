@@ -139,7 +139,7 @@ def ofToks (names : List String) (ts : Demo.Toks) (bp : B4Program) (s : St) :
     Except String (List (String × ℕ)) := do
   if (bp.procs ++ bp.defs.map (·.2)).any (·.backtracks) then
     throw "the code of a program that backtracks ('or', 'ensure') is not listed"
-  let (_, st) ← parseToksRaw true names ts
+  let (_, st) ← parseToksRaw true names ts (float := true)
   let (bp, s, _, _) ← bp.prepare s
   let L := bp.layout s
   let specs := ts.filterMap fun | .spec w => some w | _ => none
