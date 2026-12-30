@@ -27,14 +27,14 @@ source text of each demonstration, programs and networks, to the token list its
 parser theorems are stated of. -/
 theorem Lang.Demo.selfTests_tokenize :
     ∀ x ∈ Lang.Demo.selfTests ++ Lang.Demo.netSelfTests,
-      Lang.tokenize (x.2.1.length + 1) x.2.1.toList = .ok x.2.2 := by
+      Lang.readToks x.2.1 = .ok x.2.2 := by
   decide +kernel
 
 /-- **The allocator's source is the allocator proved**: tokenized and read by
 `interp --b4`'s parser, `Alloc.allocSrc` is `Alloc.allocStmt`, the statement of
 `Alloc.alloc_sEval` and `Alloc.alloc_on_b4`. -/
 theorem Lang.allocSrc_reads :
-    (Lang.tokenize (Alloc.allocSrc.length + 1) Alloc.allocSrc.toList >>= Lang.parseB4 ["n", "M"]).map
+    (Lang.readToks Alloc.allocSrc >>= Lang.parseB4 ["n", "M"]).map
       (·.procs) = .ok [Alloc.allocStmt] := by
   decide +kernel
 

@@ -14,7 +14,8 @@ with its definitions, and means its `denote`.
 ## The grammar
 
 ```
-file      := (name params? '⇐' program | program)*
+file      := (name params? '⇐' program | spec '⇐' program | program)*
+spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
 program   := par ('.' par)* '.'?
 par       := choice ('||' choice)*
@@ -23,6 +24,7 @@ statement := 'ok' | 'tick'
            | name atom* ':=' exp
            | name (',' name)* ':=' exp (',' exp)*   -- simultaneous
            | name ('(' exp (',' exp)* ')')?         -- a call
+           | spec                                   -- a call
            | name '!' exp | name '?'                -- output, input
            | 'if' exp ('/' exp)? 'then' program ('else' program)? 'fi'
            | name ':=' 'rand' atom
@@ -58,6 +60,13 @@ A file is a list of refinements `P ⇐ ...`, as the book develops a program
 (Section 4.1.1), and a main program; with no main program the first
 specification is run. A name on the right of a refinement is a call, and may be
 the name being refined: that is recursion.
+
+A specification may stand for itself, with no name: `y>0 ⇒ z′ = z×x^y ⇐ ...`
+refines it, and `z′ = z×x^y` as a statement calls it. A primed name, `z'` or `z′`,
+is a final value, and has a meaning only there. `readToks` finds the
+specifications and makes each one token, its text, so two are the same when their
+texts are, however they are spaced and whether they use the book's symbols or the
+ASCII ones. A specification that is called must have a refinement.
 
 `do body od` is the exit-loop of Section 5.2.1, and is compiled to exactly the
 refinement the book says it abbreviates: `do A. exit when b. C od` becomes a
@@ -184,7 +193,11 @@ def tokenize : ℕ → List Char → Except String Toks
     else if isWordStart c then
       let ws := (c :: cs).takeWhile isWordChar
       let rest := (c :: cs).dropWhile isWordChar
-      do let ts ← tokenize f rest; .ok (.word (String.ofList ws) :: ts)
+      match rest with
+      -- a final value, `z'` or `z′`
+      | '\'' :: rest | '′' :: rest =>
+        do let ts ← tokenize f rest; .ok (.word (String.ofList (ws ++ ['\''])) :: ts)
+      | _ => do let ts ← tokenize f rest; .ok (.word (String.ofList ws) :: ts)
     else
       match c, cs with
       | '-', '-' :: '>' :: rest => do let ts ← tokenize f rest; .ok (.sym "-->" :: ts)
@@ -250,6 +263,8 @@ def scanDefs : ℕ → Toks → List (String × List String) → List (String ×
     match scanParams ts with
     | some (ps, ts) => scanDefs f ts (if acc.any (·.1 == w) then acc else acc ++ [(w, ps)])
     | none => scanDefs f rest acc
+  | f + 1, .spec w :: .sym "<==" :: ts, acc =>
+    scanDefs f ts (if acc.any (·.1 == w) then acc else acc ++ [(w, [])])
   | f + 1, _ :: ts, acc => scanDefs f ts acc
   | _, [], acc => acc
 
@@ -269,6 +284,7 @@ def startsAtom (procs : List String) : Tok → Bool
   | .num _ | .real _ _ => true
   | .word w => w == "true" || w == "false" || (!isKeyword w && !procs.contains w)
   | .sym s => s == "(" || s == "[" || s == "√"
+  | .spec _ => false
 
 /-- Whether tokens that follow a name are the indices of an assignment's target:
 atoms, up to a `:=`. `depth` counts the brackets and `if`s that are open. -/
@@ -1006,7 +1022,32 @@ private def endsBlock : Toks → Bool
   | .sym ")" :: _ => true
   | .word _ :: .sym "<==" :: _ => true
   | .word _ :: .sym "(" :: ts => (scanParams ts).isSome
+  | .spec _ :: .sym "<==" :: _ => true
   | _ => false
+
+/-- The tokens after a `(` has been read, from its `)` on. -/
+def dropArgs : ℕ → Toks → Toks
+  | _, [] => []
+  | d, .sym "(" :: ts => dropArgs (d + 1) ts
+  | 0, .sym ")" :: ts => ts
+  | d + 1, .sym ")" :: ts => dropArgs d ts
+  | d, _ :: ts => dropArgs d ts
+
+/-- Whether a statement ends here, so that a lone name before is a call. -/
+private def endsStmt (procs : List String) : Toks → Bool
+  | .sym s :: _ => s == "." || s == "||" || s == ")"
+  | .spec _ :: _ => true
+  | .word w :: ts => w == "or" || procs.contains w || endsBlock (.word w :: ts)
+  | ts => ts.isEmpty
+
+/-- Whether what follows a name makes it a call, `P` or `P(e, f)`. -/
+private def endsCall (procs : List String) : Toks → Bool
+  | .sym "(" :: ts => endsStmt procs (dropArgs 0 ts)
+  | ts => endsStmt procs ts
+
+/-- What to say of a call of a specification that nothing refines. -/
+def unrefined (w : String) : String :=
+  s!"the specification '{w}' is called, but it has no refinement: add '{w} ⇐ ...'"
 
 mutual
 
@@ -1226,6 +1267,10 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
       let (p, st) ← parseProg f (st.at ts)
       let st ← expectSym ")" st
       .ok (p, st)
+    | .spec w :: ts =>
+      match st.procs.idxOf? w with
+      | some k => .ok (PB.call k, st.at ts)
+      | none => .error (unrefined w)
     | .word w :: ts =>
       match st.procs.idxOf? w with
       | some k =>
@@ -1242,6 +1287,7 @@ def parseStmt (fuel : ℕ) (st : PS) : Except String (PB × PS) :=
         | ps, _ => .error s!"'{w}' takes {plural ps.length "argument"}"
       | none => do
         let (x, st) ← parseName st
+        if endsCall st.procs st.toks then .error (unrefined w) else
         match st.toks with
         | .sym "," :: ts => do
           let (xs, st) ← parseNames f (st.at ts)
@@ -1283,7 +1329,8 @@ termination_by structural fuel
 
 end
 
-/-- `file := (name '⇐' program | program)*`, with at most one main program. -/
+/-- `file := (name '⇐' program | spec '⇐' program | program)*`, with at most one
+main program. -/
 def parseFile (fuel : ℕ) (main : Option PB) (st : PS) : Except String (Option PB × PS) :=
   match fuel with
   | 0 => .error "program too long"
@@ -1308,6 +1355,14 @@ def parseFile (fuel : ℕ) (main : Option PB) (st : PS) : Except String (Option 
         | none => do
           let (p, st) ← parseProg f st
           parseFile f (some p) st
+    | .spec w :: .sym "<==" :: ts =>
+      match st.procs.idxOf? w with
+      | none => .error (unrefined w)
+      | some k =>
+        if st.bodies.any (·.1 == k) then .error s!"'{w}' is defined twice"
+        else do
+          let (b, st) ← parseProg f (st.at ts)
+          parseFile f main (st.define k b)
     | t :: _ =>
       match main with
       | some _ => .error s!"unexpected '{t.render}' after the end of the program"
@@ -1769,20 +1824,261 @@ def chansOf (names : List String) (ts : Toks) : List (String × ℕ × ℕ) :=
 /-- Parse a whole token list with no names in use. -/
 def parseToks (ts : Toks) : Except String Program := parseToksWith [] ts
 
-/-- Parse a program, given the variable names already in use. -/
-def parseProgramWith (names : List String) (src : String) : Except String Program := do
-  parseToksWith names (← tokenize (src.length + 1) src.toList)
+/-! ### Specifications as statements
 
-/-- Parse a program. -/
-def parseProgram (src : String) : Except String Program := parseProgramWith [] src
+A specification is an expression, and nothing marks where it starts or ends. So it
+is found before the parser runs, from what may stand around it, and becomes one
+token. The parser then treats it as it treats a name, and so do the b4 compiler and
+the networks. A line break counts here, as nowhere else in the language: it ends a
+specification, unless the line ends or the next one begins with an operator. -/
+
+/-- Whether a word is a final value, `z'`. -/
+def isPrimed (w : String) : Bool := w.endsWith "'"
+
+/-- A final value is an error outside a specification. -/
+def noPrime : Tok → Except String Unit
+  | .word w => if isPrimed w then
+      .error s!"'{w.dropEnd 1}′' is a final value, which only a specification may use \
+        (begin a specification on a line of its own, or after '.' or '⇐')"
+    else .ok ()
+  | _ => .ok ()
+
+/-- The operators that make a binary. -/
+private def isTestOp : Tok → Bool
+  | .sym s => ["=", "!=", "<", "<=", ">", ">=", "/\\", "\\/", "=>", "<-", "==", "-->", "<--", "¬"].contains s
+  | .word w => w == "and" || w == "not"
+  | _ => false
+
+/-- The tokens that have an operand on their left, so no line begins with one anew. -/
+private def joinsLeft : Tok → Bool
+  | .sym s => !["(", "[", "¬", "#", "√"].contains s
+  | .word w => ["and", "div", "mod"].contains w
+  | _ => false
+
+/-- The tokens that have an operand on their right, so no line ends after one. -/
+private def joinsRight : Tok → Bool
+  | .sym s => ![")", "]", ".", "?", "||", "<=="].contains s
+  | .word w => ["and", "not", "div", "mod", "ensure", "assert", "if", "while", "when", "rand", "log", "floor"].contains w
+  | _ => false
+
+/-- The tokens after which a statement begins. A `)` or a `fi` is one only when it
+closes a program; those of an expression are read with it. -/
+private def beforeStmt : Tok → Bool
+  | .sym s => [".", "||", "<==", ")"].contains s
+  | .word w => ["or", "then", "else", "do", "in", "fi", "od", "end", "ok", "tick"].contains w
+  | .spec _ => true
+  | _ => false
+
+/-- The tokens that no specification has outside brackets. -/
+private def endsSpec : Tok → Bool
+  | .sym s => [".", "||", "<==", ":=", "!", "?", ",", ";", ";..", ")", "]"].contains s
+  | .word w => w != "if" && isKeyword w && !["and", "not", "div", "mod", "true", "false", "log", "floor"].contains w
+  | .spec _ => true
+  | _ => false
+
+private def opens (t : Tok) : Bool := t == .sym "(" || t == .sym "[" || t == .word "if"
+
+private def closes (t : Tok) : Bool := t == .sym ")" || t == .sym "]" || t == .word "fi"
+
+/-- A token, and whether a new line begins at it. -/
+abbrev LTok := Bool × Tok
+
+/-- Split off the tokens up to the end of the bracket (or `if`) they are in, `d + 1` deep. -/
+private def takeGroup : ℕ → List LTok → List LTok × List LTok
+  | _, [] => ([], [])
+  | d, t :: ts =>
+    if closes t.2 then
+      match d with
+      | 0 => ([t], ts)
+      | d + 1 => let (g, rest) := takeGroup d ts; (t :: g, rest)
+    else let (g, rest) := takeGroup (if opens t.2 then d + 1 else d) ts; (t :: g, rest)
+
+/-- Split off the tokens that can be one specification, `d` brackets deep. `first`
+says that none is taken yet, so a new line does not end it. -/
+private def takeSpec : ℕ → Bool → List LTok → List LTok × List LTok
+  | _, _, [] => ([], [])
+  | d, first, t :: ts =>
+    if d == 0 && (endsSpec t.2 || (t.1 && !first)) then ([], t :: ts)
+    else
+      let d := if opens t.2 then d + 1 else if closes t.2 then d - 1 else d
+      let (g, rest) := takeSpec d false ts
+      (t :: g, rest)
+
+/-- Which of `even` and `odd` are operators in a program, before its specifications are
+read: as `parityOps` has it, but from what the text itself defines. In `even y ⇐ ok`
+the word is an operator, and in `even(y) ⇐ ok` it is the name of a specification. -/
+private def rawParity (ts : Toks) : List String :=
+  let defs := (scanDefs (ts.length + 1) ts []).map (·.1)
+  ["even", "odd"].filter fun w => !defs.contains w && !usedAsName [] w ts
+
+/-- Whether an operator that makes a binary is outside every bracket. `parity` says
+which of `even` and `odd` are operators. -/
+private def hasTestOp (parity : List String) : ℕ → List LTok → Bool
+  | _, [] => false
+  | d, t :: ts => (d == 0 && (isTestOp t.2 || match t.2 with
+      | .word w => parity.contains w
+      | _ => false)) ||
+    hasTestOp parity (if opens t.2 then d + 1 else if closes t.2 then d - 1 else d) ts
+
+/-- Without the parentheses around the whole. -/
+private def stripParens : ℕ → List LTok → List LTok
+  | f + 1, (b, .sym "(") :: ts =>
+    match takeGroup 0 ts with
+    | (g, []) => stripParens f g.dropLast
+    | _ => (b, .sym "(") :: ts
+  | _, ts => ts
+
+/-- Whether an expression can be a binary, so that it can be a specification. -/
+def Exp.mayTest : Exp → Bool
+  | .lit v => (v matches .bool _)
+  | .var _ | .index _ _ => true
+  | .un op _ => (op matches .not)
+  | .bin op _ _ => (op matches .eq | .ne | .lt | .le | .gt | .ge | .and | .or | .imp)
+  | .cond _ a b => a.mayTest && b.mayTest
+  | _ => false
+
+/-- A specification's tokens without the parentheses around the whole, and its text. -/
+private def specText (ts : List LTok) : Toks × String :=
+  let ts := (stripParens ts.length ts).map (·.2)
+  -- the prime as the book has it, which is easier to read inside quotes, and the
+  -- constants too, so that `⊤` alone is not the keyword `true`
+  (ts, " ".intercalate (ts.map fun
+    | .word "true" => "⊤"
+    | .word "false" => "⊥"
+    | .word w => if isPrimed w then (w.dropEnd 1).toString ++ "′" else w
+    | t => t.render))
+
+/-- A specification's tokens as its one token, after a check that they are one. -/
+private def specTok (ts : List LTok) : Except String Tok := do
+  let (ts, text) := specText ts
+  let bad := fun (why : String) => s!"in the specification '{text}': {why}"
+  if let some (.word w) := ts.find? fun | .word w => isPrimed w && isKeyword (w.dropEnd 1).toString | _ => false then
+    throw (bad s!"'{(w.dropEnd 1).toString}' is a keyword")
+  let (e, st) ← (parseExp (8 * ts.length + 32) ⟨ts, [], [], [], [], [], false, [], [], [],
+    parityOps [] [] ts⟩).mapError bad
+  match st.toks with
+  | t :: _ => throw (bad s!"unexpected '{t.render}'")
+  | [] => if e.mayTest then .ok (.spec text) else throw (bad "its value is not a binary")
+
+/-- Whether a condition, `d` brackets deep and up to its `then`, has a final value. -/
+private def condPrimed : ℕ → List LTok → Bool
+  | _, [] => false
+  | 0, (_, .word "then") :: _ => false
+  | d, (_, t) :: ts => (match t with | .word w => isPrimed w | _ => false) ||
+    condPrimed (if opens t then d + 1 else if closes t then d - 1 else d) ts
+
+/-- The `if` that begins here, when it is a specification and not a program: its
+condition has a final value, or it is refined as a whole somewhere (`heads`). -/
+private def ifSpec (heads : List String) : List LTok → Option (List LTok × List LTok)
+  | (b, .word "if") :: ts =>
+    let (g, rest) := takeGroup 0 ts
+    let g := (b, .word "if") :: g
+    if (condPrimed 0 ts && !g.any (·.2 == .sym ":=")) || (!heads.isEmpty && heads.contains (specText g).2)
+    then some (g, rest) else none
+  | _ => none
+
+/-- The specification that begins here, if one does, and what follows it. `stmt`
+says that a statement must begin here; if not, one may, at a new line, and it takes
+a final value or a `⇐` after it to show that one does. -/
+private def specHere (parity heads : List String) (stmt : Bool) (ts : List LTok) : Option (List LTok × List LTok) :=
+  let (g, rest) := takeSpec 0 true ts
+  let next := rest.head?.map (·.2)
+  let refined := next == some (.sym "<==")
+  let primed := g.any fun | (_, .word w) => isPrimed w | _ => false
+  -- `(` and `if` begin a program, unless an operator follows what they enclose
+  let program : Bool := match ts with
+    | (_, t) :: ts => opens t && t != .sym "[" &&
+      match (takeGroup 0 ts).2 with
+      | (new, t) :: _ => t != .sym "<==" && (new || !joinsLeft t || endsSpec t)
+      | [] => true
+    | [] => true
+  let assigned := match next with
+    | some (.sym s) => [":=", ",", "!", "?"].contains s
+    | _ => false
+  -- the parentheses around the whole do not count, and a refined `if` is no program
+  let bare := stripParens g.length g
+  let test := hasTestOp parity 0 bare || (refined && (bare.head?.map (·.2)) == some (.word "if")) ||
+    match bare with
+    | [(_, .word w)] => w == "true" || w == "false"
+    | _ => false
+  if program then ifSpec heads ts else
+  if assigned || !(primed || test) || !(stmt || primed || refined) then none
+  else some (g, rest)
+
+/-- Make each specification that is a statement, or is refined, one token. `prev` is
+the token before, and `stmt` says that a statement begins here. -/
+private def readSpecs (parity heads : List String) : ℕ → Bool → Option Tok → List LTok → Except String Toks
+  | _, _, _, [] => .ok []
+  | 0, _, _, _ => .error "program too long"
+  | f + 1, stmt, prev, (new, t) :: ts =>
+    -- an `if` where no operand is wanted begins a statement
+    let stmt := stmt || (t == .word "if" && !(prev.map joinsRight).getD false)
+    match if stmt || new then specHere parity heads stmt ((new, t) :: ts) else none with
+    | some (g, rest) => do
+      let s ← specTok g
+      .ok (s :: (← readSpecs parity heads f true (some s) rest))
+    | none =>
+      if !stmt && opens t then do
+        -- a part of an expression
+        let (g, rest) := takeGroup 0 ts
+        let g := t :: g.map (·.2)
+        g.forM noPrime
+        .ok (g ++ (← readSpecs parity heads f false g.getLast? rest))
+      else do
+        noPrime t
+        .ok (t :: (← readSpecs parity heads f ((stmt && t == .sym "(") || beforeStmt t) (some t) ts))
+
+/-- Tokenize each line, and mark the tokens at which a new line begins. A line that
+goes on with the expression of the line before is not a new one. -/
+private def lineToks (prev : Option Tok) : List (List Char) → Except String (List LTok)
+  | [] => .ok []
+  | cs :: lines => do
+    match ← tokenize (cs.length + 1) cs with
+    | [] => lineToks prev lines
+    | t :: ts =>
+      let new := !joinsLeft t && !(prev.map joinsRight).getD false
+      .ok ((new, t) :: ts.map (false, ·) ++ (← lineToks (t :: ts).getLast? lines))
+
+/-- The lines of a text. -/
+private def splitLines : List Char → List (List Char)
+  | [] => [[]]
+  | '\n' :: cs => [] :: splitLines cs
+  | c :: cs => match splitLines cs with
+    | l :: ls => (c :: l) :: ls
+    | [] => [[c]]
+
+/-- The specifications that are refined, of those that are an `if`. -/
+private def ifHeads : Toks → List String
+  | .spec w :: ts => (if (ts.head? == some (.sym "<==")) && w.startsWith "if " then [w] else []) ++ ifHeads ts
+  | _ :: ts => ifHeads ts
+  | [] => []
+
+/-- The tokens of a program's text, each specification one token: what the parser
+is given. -/
+def readToks (src : String) : Except String Toks := do
+  let ts ← lineToks none (splitLines src.toList)
+  let read := fun heads => readSpecs (rawParity (ts.map (·.2))) heads (ts.length + 1) true none ts
+  let first ← read []
+  -- an `if` that is refined as a whole is a specification where it is called too
+  match ifHeads first with
+  | [] => .ok first
+  | heads => read heads
 
 /-- Parse a lone expression, given the variable names in use. -/
 def parseExpression (names : List String) (src : String) : Except String (Exp × List String) := do
   let ts ← tokenize (src.length + 1) src.toList
+  ts.forM noPrime
   match parseExp (8 * ts.length + 32) ⟨ts, names, [], [], [], [], false, [], [], [], parityOps names [] ts⟩ with
   | .ok (e, ⟨[], names, _, _, _, _, _, _, _, _, _⟩) => .ok (e, names)
   | .ok (_, ⟨t :: _, _, _, _, _, _, _, _, _, _, _⟩) => .error s!"unexpected '{t.render}' after the end of the expression"
   | .error e => .error e
+
+/-- Parse a program, given the variable names already in use. -/
+def parseProgramWith (names : List String) (src : String) : Except String Program := do
+  parseToksWith names (← readToks src)
+
+/-- Parse a program. -/
+def parseProgram (src : String) : Except String Program := parseProgramWith [] src
 
 /-! ### States -/
 
@@ -1979,6 +2275,39 @@ def gcdToks : Toks :=
    .word "else", .word "Gcd", .sym "(", .word "b", .sym ",", .word "a", .word "mod",
    .word "b", .sym ")", .word "fi", .word "Gcd", .sym "(", .word "x", .sym ",", .word "y",
    .sym ")"]
+
+/-! #### Specifications as names -/
+
+/-- The slow exponentiation of the fast exponentiation lecture, each specification
+standing for itself: the second refinement is the one of its slides. -/
+def specsSrc : String :=
+  "z′ = x^y ⇐ z:= 1. z′ = z×x^y\n\
+  z' = z*x^y <== if y=0 then ok else y>0 => z'=z*x^y fi\n\
+  y>0 ⇒ z′ = z×x^y ⇐ z:= z×x. y:= y-1. z′ = z×x^y"
+
+/-- Its tokens: a specification is one, however it is spelled. -/
+def specsToks : Toks :=
+  [.spec "z′ = x ^ y", .sym "<==", .word "z", .sym ":=", .num 1, .sym ".", .spec "z′ = z * x ^ y",
+   .spec "z′ = z * x ^ y", .sym "<==", .word "if", .word "y", .sym "=", .num 0, .word "then",
+     .word "ok", .word "else", .spec "y > 0 => z′ = z * x ^ y", .word "fi",
+   .spec "y > 0 => z′ = z * x ^ y", .sym "<==", .word "z", .sym ":=", .word "z", .sym "*",
+     .word "x", .sym ".", .word "y", .sym ":=", .word "y", .sym "-", .num 1, .sym ".",
+     .spec "z′ = z * x ^ y"]
+
+/-- `3^4 = 81`. -/
+theorem specs_run :
+    ((parseToksWith ["x", "y", "z"] specsToks).toOption.bind fun prog =>
+      prog.run 50 (initWith [(0, .int 3), (1, .int 4)])).map (fun s => (s 0, s 1, s 2)) =
+      some (.int 3, .int 0, .int 81) := by decide +kernel
+
+/-- Without its last refinement, the program calls a specification that has none,
+and that is what the parser says. A lone name is such a call too. -/
+theorem unrefined_calls :
+    [specsToks.take 18, [.word "z", .sym ":=", .num 1, .sym ".", .word "P"],
+      [.word "P", .sym "(", .num 2, .sym ")", .word "or", .word "ok"]].map
+        (fun ts => (parseToks ts).map (·.procs)) =
+      [.error (unrefined "y > 0 => z′ = z * x ^ y"), .error (unrefined "P"),
+       .error (unrefined "P")] := by decide +kernel
 
 /-- Insertion sort of an array `A` of `n` items, item by item: a program the b4
 compiler takes, arrays and all. -/
@@ -2417,7 +2746,7 @@ def selfTests : List (String × String × Toks) :=
   [("sumTo", sumToSrc, sumToToks), ("backtrack", backtrackSrc, backtrackToks),
    ("arrays", arraysSrc, arraysToks), ("listSum", listSumSrc, listSumToks),
    ("exitLoop", exitLoopSrc, exitLoopToks), ("deepExit", deepExitSrc, deepExitToks),
-   ("forLoop", forLoopSrc, forLoopToks), ("gcd", gcdSrc, gcdToks), ("swap", swapSrc, swapToks),
+   ("forLoop", forLoopSrc, forLoopToks), ("gcd", gcdSrc, gcdToks), ("swap", swapSrc, swapToks), ("specs", specsSrc, specsToks),
    ("sort", sortSrc, sortToks), ("subset", subsetSrc, subsetToks),
    ("even", evenSrc, evenToks), ("parity", paritySrc, parityToks), ("channel", channelSrc, channelToks),
    ("parSwap", parSwapSrc, parSwapToks), ("seqPar", seqParSrc, seqParToks),

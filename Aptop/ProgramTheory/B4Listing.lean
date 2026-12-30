@@ -67,6 +67,13 @@ def varLabel (w : String) : String :=
   let code := w == "main" || w.startsWith "_" || (w.startsWith "L" && (w.drop 1).all Char.isDigit)
   if code || (Asm.regNum? w).isSome || (Asm.unhex? w).isSome then "%" ++ w else w
 
+/-- The label of the named statement `k`: `_` and its name. A specification that stands
+for itself, such as `z′ = x ^ y`, is no word of b4a, so its label is `_spec#k`, and a
+comment says what it is. No name of the language has a `#`. -/
+def procLabel (specs procs : List String) (k : ℕ) : String :=
+  let w := procs.getD k (toString k)
+  if specs.contains w then s!"_spec#{k}" else "_" ++ w
+
 /-- The instructions as lines of b4a: `vars` and `labels` name addresses. A line ends
 after a store, a jump, a call, a return and the final `hl`, and before a label. -/
 partial def lines (vars labels : List (ℕ × String)) : List Instr → List String → List String
@@ -104,21 +111,23 @@ partial def lines (vars labels : List (ℕ × String)) : List Instr → List Str
     else flush ++ lines vars labels rest (word :: cur)
 
 /-- **The listing** of the code of `p` under the layout `L`: the variables of `names`
-by name (`varLabel`), the named statement `k` as `_` and its name (b4a would read `P` as a
+by name (`varLabel`), the named statement `k` by `procLabel`, as `_` and its name (b4a would read `P` as a
 register and `EvenP` as a hex digit), the main program as `main`. An error, unless b4's
 assembler makes the compiler's bytes from it again. -/
-def listing (L : Layout) (names procs : List String) (p : Stmt) : Except String String := do
+def listing (L : Layout) (names procs specs : List String) (p : Stmt) : Except String String := do
   let bytes := CompileB4.compile L p
   let is ← instrs 0x100 bytes
   let vars := (names.zipIdx.filter fun (_, k) => L.arrayAt k == none).map fun (w, k) =>
     (L.addr k, varLabel w)
-  let entries := L.keys.map fun k => (L.entry k, "_" ++ procs.getD k (toString k))
+  let entries := L.keys.map fun k => (L.entry k, procLabel specs procs k)
   let known := entries ++ [(L.start, "main")]
   let jumps := (is.filterMap fun i => if i.op == 0x9A then i.arg else none).eraseDups.filter
     fun a => (known.lookup a).isNone && is.any (·.at_ == a)
   let labels := known ++ (jumps.mergeSort (· ≤ ·)).zipIdx.map fun (a, k) => (a, s!"L{k + 1}")
   let cells := vars.map fun (a, x) => s!":{hex 4 a} :{x}"
-  let text := "\n".intercalate (":0100" :: lines vars labels is [] ++ cells) ++ "\n"
+  let notes := (L.keys.filter fun k => specs.contains (procs.getD k "")).map fun k =>
+    s!"# {procLabel specs procs k} is {procs.getD k ""}"
+  let text := "\n".intercalate (notes ++ ":0100" :: lines vars labels is [] ++ cells) ++ "\n"
   let again ← Asm.assemble text
   if again.org != 0x100 || again.code != bytes then
     throw "the listing does not assemble to the compiler's code"
@@ -133,6 +142,7 @@ def ofToks (names : List String) (ts : Demo.Toks) (bp : B4Program) (s : St) :
   let (_, st) ← parseToksRaw true names ts
   let (bp, s, _, _) ← bp.prepare s
   let L := bp.layout s
-  bp.procs.mapM fun p => do .ok (← listing L bp.names st.procs p, (CompileB4.compile L p).length)
+  let specs := ts.filterMap fun | .spec w => some w | _ => none
+  bp.procs.mapM fun p => do .ok (← listing L bp.names st.procs specs p, (CompileB4.compile L p).length)
 
 end Aptop.ProgramTheory.Interpreter.Lang.B4Listing

@@ -1,6 +1,7 @@
 import Aptop.ProgramTheory.B4Lang
 import Aptop.ProgramTheory.Alloc
 import Aptop.ProgramTheory.B4Listing
+import Aptop.ProgramTheory.InterpreterSpec
 
 /-!
 # `interp`: running programs of the aPToP interpreter from a shell
@@ -44,6 +45,8 @@ structure Options where
   b4 : Bool := false
   /-- Print the b4 code the program compiles to instead of running it. -/
   b4Code : Bool := false
+  /-- Test each call of a specification that is an expression. -/
+  check : Bool := false
   /-- Check the tokenizer against the token lists the parser theorems use. -/
   selftest : Bool := false
   /-- Print the grammar. -/
@@ -63,7 +66,7 @@ usage: interp [options] [file]
   --demo=NAME        run a demonstration program (with sample inputs, which
                      --NAME=EXP overrides): sumTo, backtrack, arrays,
                      listSum, exitLoop, deepExit, forLoop, gcd, swap, sort,
-                     subset, even,
+                     specs, subset, even,
                      channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp,
                      and the networks sendRecv, buffer, deadlock, doubler,
                      pipeline, poll
@@ -93,16 +96,20 @@ usage: interp [options] [file]
                      as is done anyway when the program has channels and a ||:
                      each process has its own variables, communicates only on
                      channels, and a message takes one unit of time
+  --check            test the run: each call of a specification such as
+                     z' = z*x^y must end in a state that satisfies it (not for
+                     a network, and not with --b4 or --b4-code)
   --selftest         check the tokenizer against the proved token lists
   --grammar          print the grammar of the concrete syntax
   --help             print this message
 
 exit status: 0 success, 1 bad usage or parse error, 2 no poststate,
-3 self-test failure."
+3 self-test failure, 4 a call that does not satisfy its specification."
 
 /-- The grammar of the concrete syntax. -/
 def grammarText : String :=
-"file      := (name params? '⇐' program | program)*
+"file      := (name params? '⇐' program | spec '⇐' program | program)*
+spec      := exp                                    -- names may be primed: z'
 params    := '(' name (',' name)* ')'
 program   := par ('.' par)* '.'?
 par       := choice ('||' choice)*
@@ -111,6 +118,7 @@ statement := 'ok' | 'tick'
            | name atom* ':=' exp
            | name (',' name)* ':=' exp (',' exp)*   -- simultaneous
            | name ('(' exp (',' exp)* ')')?         -- a call
+           | spec                                   -- a call
            | name '!' exp | name '?'                -- output, input
            | 'if' exp 'then' program ('else' program)? 'fi'   -- 'if a/b then': a choice
                                                             -- taken with probability a/b
@@ -144,7 +152,17 @@ atom      := integer | real | '⊤' | '⊥' | name | '(' exp ')'   -- real: 1.5,
 
 A file is a list of refinements P ⇐ ... and a main program; with no main
 program the first specification is run. A specification's name on the right of
-a refinement is a call, and may be recursive. 'do ... od' is the exit-loop:
+a refinement is a call, and may be recursive. A specification may
+stand for itself, with no name, on the left of ⇐ and as a call:
+  y>0 ⇒ z' = z×x^y ⇐ z:= z×x. y:= y-1. z' = z×x^y
+z' (or z′) is the final value of z, and has a meaning only there. Two
+specifications are the same when their texts are, up to spaces and the ASCII
+spellings. Begin one on a line of its own, or after '.' or '⇐' or a word such as
+'then'; it ends with its line, unless the line ends or the next begins with an
+operator. A call with no primed name needs a '.' before it when the line before
+ends in an expression. An 'if' as a statement is a program, unless its condition has
+a primed name or it is refined as a whole. A specification that is called must have a refinement. --check tests
+that each call of one ends in a state that satisfies it. 'do ... od' is the exit-loop:
 'exit n when b' leaves n loops. 'for i:= m;..n do P od' runs i from m to n-1.
 A specification with parameters, P(x, y) ⇐ ..., is called as P(e, f); the
 arguments are computed first and bound as locals, which the body may not assign.
@@ -202,6 +220,7 @@ def parseArgs : List String → Options → Except String Options
     else if a == "--net" then parseArgs rest { o with net := true }
     else if a == "--b4-code" then parseArgs rest { o with b4Code := true }
     else if a == "--b4" then parseArgs rest { o with b4 := true }
+    else if a == "--check" then parseArgs rest { o with check := true }
     else if a == "--selftest" then parseArgs rest { o with selftest := true }
     else if a == "--grammar" then parseArgs rest { o with grammar := true }
     else if a.startsWith "--demo=" then parseArgs rest { o with demo := some (optValue a 7) }
@@ -237,6 +256,7 @@ def demoDefaults : String → List (String × String)
   | "exitLoop" => [("n", "5")]
   | "swap" => [("x", "1"), ("y", "2")]
   | "fastExp" => [("x", "2"), ("y", "13")]
+  | "specs" => [("x", "3"), ("y", "4")]
   | "even" => [("c", "[7]")]
   | "channel" => [("c", "[3;4;5]")]
   | "doubler" => [("c", "[1;2;5]")]
@@ -258,6 +278,7 @@ def demoSrc : String → Option String
   | "forLoop" => some Lang.Demo.forLoopSrc
   | "gcd" => some Lang.Demo.gcdSrc
   | "swap" => some Lang.Demo.swapSrc
+  | "specs" => some Lang.Demo.specsSrc
   | "even" => some Lang.Demo.evenSrc
   | "channel" => some Lang.Demo.channelSrc
   | "parSwap" => some Lang.Demo.parSwapSrc
@@ -307,6 +328,15 @@ def collect (n : ℕ) (d : List (St × ℚ)) : List (St × ℚ) :=
     | some i => acc.modify i fun (t, v) => (t, v + w)
     | none => acc ++ [(s, w)]) []
 
+/-- The final states of a program, run in the mode that `report` runs it in. -/
+def finalStates (o : Options) (names : List String) (st : St) (prog : Program) : List St :=
+  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
+  if o.dist then (prog.runDist o.fuel st).map (·.1)
+  else if o.timed && o.all then (prog.runAllT o.fuel ⟨st, 0⟩).map (·.mem)
+  else if o.all then prog.runAll o.fuel st
+  else if o.timed then ((prog.runTFast o.fuel (arr, 0)).map fun r => toFun r.1).toList
+  else ((prog.runFast o.fuel arr).map toFun).toList
+
 /-- The item of an array that two processes of a `||` both assign, if a run finds
 one. The program is run in the same mode as `report` runs it, but it goes on
 after the clash, so that the final state can say what it was. -/
@@ -314,14 +344,7 @@ def findClash (o : Options) (setNames : List String) (ts : Toks) : Option String
   let prog ← (parseSharing true setNames ts).toOption
   if !prog.names.contains "#clash" then none
   let (names, st) ← (initialState prog.names o.sets).toOption
-  let arr : Array Value := Array.ofFn (n := names.length) fun i => st i.1
-  let finals : List St :=
-    if o.dist then (prog.runDist o.fuel st).map (·.1)
-    else if o.timed && o.all then (prog.runAllT o.fuel ⟨st, 0⟩).map (·.mem)
-    else if o.all then prog.runAll o.fuel st
-    else if o.timed then ((prog.runTFast o.fuel (arr, 0)).map fun r => toFun r.1).toList
-    else ((prog.runFast o.fuel arr).map toFun).toList
-  finals.findSome? (clashIn prog.names)
+  (finalStates o names st prog).findSome? (clashIn prog.names)
 
 /-- What the command line prints for a run, and its exit status. -/
 structure Report where
@@ -379,10 +402,29 @@ def report (o : Options) (names : List String) (st : St) (prog : Program) (clash
     | none => none' "the program has none, the fuel ran out, or the \
         branch the deterministic interpreter chose failed (try --all)"
 
+/-- The report on a run, with what `--check` says of it. The program is run again
+with the tests in it, which stops where the first run stopped for want of fuel. -/
+def addCheck (o : Options) (names : List String) (st : St) (prog : Program) (ts : Toks)
+    (r : Report) : Report :=
+  if !o.check || r.code != 0 then r else
+  let (tests, bad) := specTests prog ((chansOf [] ts).map (·.1)) ts
+  let notes := bad.map fun (w, why) => s!"interp: --check cannot test '{w}': {why}"
+  if tests.isEmpty then
+    { r with err := r.err ++ notes ++ ["interp: --check found no specification to test"], code := 1 }
+  else
+    let checked := prog.checked tests o.fuel
+    -- the names of the command line's values may come after the program's own
+    let names := checked.names ++ names.drop checked.names.length
+    match (finalStates { o with fuel := checkedFuel o.fuel } names st checked).findSome? (unmetIn prog tests) with
+    | some why => { r with err := r.err ++ notes ++ [s!"interp: {why}"], code := 4 }
+    | none => { r with
+        out := r.out ++ ["check: no call in this run breaks its specification"]
+        err := r.err ++ notes }
+
 /-- Run a program and print what it reaches. -/
-def runProgram (o : Options) (names : List String) (st : St) (prog : Program)
+def runProgram (o : Options) (names : List String) (st : St) (prog : Program) (ts : Toks)
     (clash : Option String) : IO UInt32 := do
-  let r := report o names st prog clash
+  let r := addCheck o names st prog ts (report o names st prog clash)
   r.out.forM IO.println
   r.err.forM IO.eprintln
   return r.code
@@ -390,10 +432,10 @@ def runProgram (o : Options) (names : List String) (st : St) (prog : Program)
 /-- The report on a source text, as `main` makes it for a program that is not a network. -/
 def reportSource (o : Options) (src : String) : Except String Report := do
   let setNames := (o.sets.map (·.1)).foldl (fun ns w => (intern w ns).2) []
-  let ts ← tokenize (src.length + 1) src.toList
+  let ts ← readToks src
   let prog ← parseToksWith setNames ts
   let (names, st) ← initialState prog.names o.sets
-  return report o names st prog (findClash o setNames ts)
+  return addCheck o names st prog ts (report o names st prog (findClash o setNames ts))
 
 /-- Programs with a clash in some branches, or in all, and what each mode prints. -/
 def clashTests : List (String × Options × String × Report) :=
@@ -420,6 +462,39 @@ def clashTests : List (String × Options × String × Report) :=
    ("no || in one branch, --dist", { dist := true, sets := [("A", "[1;1]")] },
      "if 1/2 then ok else (A 0:= 1 || A 1:= 1) fi", ⟨["1: A = [1; 1]"], [], 0⟩)]
 
+/-- What `--check` prints, and its exit status, in each mode. -/
+def checkTests : List (String × Options × String × Report) :=
+  let fine := "check: no call in this run breaks its specification"
+  let wrong := "interp: a call of 'x′ = 1' does not satisfy it: x′ = 2"
+  let either := "x′ = 1 ⇐ x:= 1 or x:= 2"
+  let deep := "x′ > x ⇐ x:= x+1. if x < 50 then x′ > x else ok fi"
+  [("check", { check := true }, "x′ = 1 ⇐ x:= 1", ⟨["x = 1", fine], [], 0⟩),
+   ("check, wrong", { check := true }, "x′ = 1 ⇐ x:= 2", ⟨["x = 2"], [wrong], 4⟩),
+   ("check, --timed", { check := true, timed := true }, "x′ = 1 ⇐ x:= 2. tick",
+     ⟨["x = 2, time = 1"], [wrong], 4⟩),
+   ("check, the branch taken", { check := true }, either, ⟨["x = 1", fine], [], 0⟩),
+   ("check, --all", { check := true, all := true }, either, ⟨["x = 1", "x = 2"], [wrong], 4⟩),
+   ("check, --timed --all", { check := true, all := true, timed := true }, either,
+     ⟨["x = 1, time = 0", "x = 2, time = 0"], [wrong], 4⟩),
+   ("check, --dist", { check := true, dist := true }, "x′ = 1 ⇐ if 1/2 then x:= 1 else x:= 2 fi",
+     ⟨["1/2: x = 1", "1/2: x = 2"], [wrong], 4⟩),
+   -- 151 is the least fuel this run takes: the tests must not run out of it.
+   ("check, least fuel", { check := true, fuel := 151 }, deep, ⟨["x = 50", fine], [], 0⟩),
+   -- and a branch that the fuel leaves out is not tested.
+   ("check, a branch out of reach", { check := true, all := true, fuel := 5 },
+     "x′ = 1 ⇐ x:= 1 or (tick. tick. tick. tick. x:= 2)", ⟨["x = 1", fine], [], 0⟩),
+   ("check, a branch in reach", { check := true, all := true, fuel := 7 },
+     "x′ = 1 ⇐ x:= 1 or (tick. tick. tick. tick. x:= 2)", ⟨["x = 1", "x = 2"], [wrong], 4⟩),
+   ("no check", {}, "x′ = 1 ⇐ x:= 2", ⟨["x = 2"], [], 0⟩),
+   ("check, no poststate", { check := true }, "x′ = 1 ⇐ ensure ⊥", ⟨[], ["interp: no poststate — \
+     the program has none, the fuel ran out, or the branch the deterministic interpreter chose \
+     failed (try --all)"], 2⟩),
+   ("check, nothing to test", { check := true }, "x:= 1",
+     ⟨["x = 1"], ["interp: --check found no specification to test"], 1⟩),
+   ("check, one that cannot be tested", { check := true },
+     "x′ = 1 ⇐ x:= 1. x′ = w\nx′ = w ⇐ ok",
+     ⟨["x = 1", fine], ["interp: --check cannot test 'x′ = w': the program has no variable 'w'"], 0⟩)]
+
 /-- Check that the tokenizer takes each demonstration source to the token list
 the parser theorems are stated of. Those theorems (`parseToks_sumTo` and its
 fellows) prove that the parser turns those tokens into the Lean programs, so
@@ -427,7 +502,7 @@ passing here means the binary runs exactly what the library proves about. -/
 def runSelfTest : IO UInt32 := do
   let mut bad : Nat := 0
   for (name, src, toks) in Lang.Demo.selfTests ++ Lang.Demo.netSelfTests do
-    match tokenize (src.length + 1) src.toList with
+    match readToks src with
     | .ok ts =>
       if ts == toks then
         IO.println s!"ok    {name}: tokenizes to the token list of the parser theorem"
@@ -467,6 +542,7 @@ def runSelfTest : IO UInt32 := do
      ("swap", ["x", "y"], Lang.Demo.swapToks, given [(0, 1), (1, 2)]),
      ("fastExp", ["x", "y"], Lang.Demo.fastExpToks, given [(0, 2), (1, 13)]),
      ("parity", ["y"], Lang.Demo.parityToks, given [(0, 7)]),
+     ("specs", ["x", "y"], Lang.Demo.specsToks, given [(0, 3), (1, 4)]),
      ("sort", ["n", "A"], Lang.Demo.sortToks, Function.update (given [(0, 6)]) 1
        (.list ([5, 3, 9, 1, 4, 2].map .int)))]
   -- The allocator: read from its source, it is the statement proved (Alloc.alloc_sEval).
@@ -583,7 +659,7 @@ def runSelfTest : IO UInt32 := do
       if b.agrees o then IO.println s!"ok    {name}: the b4 swarm computes what the network machine does"
       else IO.eprintln s!"FAIL  {name}: the b4 swarm and the network machine differ"; bad := bad + 1
     | _, _ => IO.eprintln s!"FAIL  {name}: does not run on both"; bad := bad + 1
-  for (name, o, src, want) in clashTests do
+  for (name, o, src, want) in clashTests ++ checkTests do
     match reportSource o src with
     | .ok got =>
       if got == want then IO.println s!"ok    {name}: prints what it must"
@@ -761,7 +837,7 @@ def main (args : List String) : IO UInt32 := do
       | some name =>
         match demoSrc name with
         | some src => pure (Except.ok src)
-        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp, sendRecv, buffer, deadlock, doubler or pipeline)")
+        | none => pure (.error s!"unknown demonstration '{name}' (try sumTo, backtrack, arrays, sort, subset, listSum, exitLoop, deepExit, forLoop, gcd, swap, specs, even, channel, parSwap, seqPar, parTime, probEx1, probEx2, rand, fastExp, sendRecv, buffer, deadlock, doubler or pipeline)")
       | none => readSource o
     let o := match o.demo with
       | some name =>
@@ -772,19 +848,25 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"interp: '{w}' cannot be a variable name"
         return 1
     let setNames := (o.sets.map (·.1)).foldl (fun ns w => (intern w ns).2) []
+    if (o.b4 || o.b4Code) && o.check then
+      IO.eprintln "interp: --check cannot be combined with --b4 or --b4-code"
+      return 1
     if o.b4 || o.b4Code then
       match src with
       | .ok text =>
-        match tokenize (text.length + 1) text.toList with
+        match readToks text with
         | .ok ts => return (← if o.b4Code then listB4 o setNames ts else runB4 o setNames ts)
         | .error e => IO.eprintln s!"interp: {e}"; return 1
       | .error e => IO.eprintln s!"interp: {e}"; return 1
     if !o.timed && !o.all && !o.dist then
       match src with
       | .ok text =>
-        match tokenize (text.length + 1) text.toList with
+        match readToks text with
         | .ok ts =>
           if o.net || isNet (chansOf setNames ts) ts then
+            if o.check then
+              IO.eprintln "interp: --check does not test a network"
+              return 1
             return (← runNetwork o setNames ts)
         | .error _ => pure ()
       | .error _ => pure ()
@@ -798,5 +880,5 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"interp: {e}"
       return 1
     | .ok (prog, names, st) =>
-      let ts := (src.bind fun text => tokenize (text.length + 1) text.toList).toOption.getD []
-      runProgram o names st prog (findClash o setNames ts)
+      let ts := (src.bind fun text => readToks text).toOption.getD []
+      runProgram o names st prog ts (findClash o setNames ts)
