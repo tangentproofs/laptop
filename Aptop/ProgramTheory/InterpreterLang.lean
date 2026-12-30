@@ -207,12 +207,22 @@ def Real32.leading (q : ℚ) : ℕ × ℤ × Bool :=
   let b := q.den * 2 ^ (-s).toNat
   (a / b, -s, a % b != 0)
 
-/-- The single-precision number nearest to a rational. The last bit of `2 × m + 1`
-says that bits were cut, so that a number is not mistaken for a tie. -/
+/-- The single-precision number nearest to a rational; of two that are as near, the even
+one. It is rounded once, on whole numbers: `|q|` is `n × 2^(e-1)`, where the last bit of
+`n` says that bits were cut, so that a number is not mistaken for a tie. The bits that
+`d` drops are those after the 24 that a real keeps, or after `2^-149`, the last bit of
+the smallest reals. A `k` that rounds up to `2^24`, or to `2^23` for the smallest reals,
+carries into the exponent, and past the greatest real the result is the infinity. -/
 def Real32.ofRat (q : ℚ) : UInt32 :=
   if q = 0 then 0 else
   let (m, e, cut) := Real32.leading |q|
-  let x := ((2 * m + if cut then 1 else 0).toUInt64.toFloat32.scaleB (e - 1)).toBits
+  let n : ℕ := 2 * m + (if cut then 1 else 0)
+  let d : ℕ := max (Nat.log2 n - 23) (-148 - e).toNat
+  let half : ℕ := 2 ^ (d - 1)
+  let k : ℕ := n / 2 ^ d
+  let r : ℕ := n % 2 ^ d
+  let k : ℕ := if half < r ∨ (r = half ∧ k % 2 = 1) then k + 1 else k
+  let x := UInt32.ofNat (min ((e + (d : ℤ) + 148).toNat * 2 ^ 23 + k) 0x7F800000)
   if q < 0 then Real32.neg x else x
 
 /-- The real just below the integer `n`. -/

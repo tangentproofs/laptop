@@ -2805,13 +2805,25 @@ theorem third_run :
 
 -- The nearest single-precision number to a rational is the one b4's literal has, and a
 -- single-precision number is its own nearest.
-#guard ([(1, 1), (15, 1), (1, 1), (333, 3), (16777217, 1), (314159265, 8), (1, 20)] : List (ℕ × ℕ)).all
+#guard ([(1, 1), (15, 1), (1, 1), (333, 3), (16777217, 1), (314159265, 8), (1, 20),
+    (7, 46), (71, 47), (1, 45), (1, 40)] : List (ℕ × ℕ)).all
   fun (m, e) => Real32.ofRat (mkRat m (10 ^ e)) = (Float32.ofScientific m true e).toBits
 #guard [0x3EAAAAAB, 0xBEAAAAAB, 0x7F7FFFFF, 0x00800000, 0x3F800001, 0xC0490FDB].all fun x =>
   (Real32.toRat? x).map Real32.ofRat = some x
 -- A tie goes to the even number, and anything above a tie goes up.
 #guard [(2 ^ 24 + 1 : ℚ), 2 ^ 24 + 1 + 1 / 2 ^ 80, 1 / 3].map Real32.ofRat =
   [0x4B800000, 0x4B800001, 0x3EAAAAAB]
+-- The smallest reals have fewer bits, and are rounded once too: at, above and below a tie,
+-- to an even and from an odd number, up to the first real with all its bits, and below 0.
+#guard [(1 / 2 ^ 150 : ℚ), 1 / 2 ^ 150 + 1 / 2 ^ 175, 1 / 2 ^ 150 - 1 / 2 ^ 175, 3 / 2 ^ 150, 5 / 2 ^ 150,
+    5 / 2 ^ 150 + 1 / 2 ^ 300, (2 ^ 24 - 1) / 2 ^ 150, (2 ^ 24 - 1) / 2 ^ 150 - 1 / 2 ^ 300,
+    -(1 / 2 ^ 150 + 1 / 2 ^ 175)].map Real32.ofRat =
+  [0, 1, 0, 2, 2, 3, 0x00800000, 0x007FFFFF, 0x80000001]
+#guard [0x00000001, 0x007FFFFF, 0x80000001].all fun x => (Real32.toRat? x).map Real32.ofRat = some x
+#guard valueOf "log 2 * (1/2^150 + 1/2^175) > 0" = .ok (.bool true)
+-- The tie above the greatest real goes to the infinity, and what is below it does not.
+#guard [(2 ^ 128 : ℚ), 2 ^ 128 - 2 ^ 103, 2 ^ 128 - 2 ^ 103 - 1 / 3].map Real32.ofRat =
+  [0x7F800000, 0x7F800000, 0x7F7FFFFF]
 
 -- The parser's other reading, for b4: single-precision numbers.
 #guard ["1/3", "1.5", "4/2"].map (fun e => (parseExpression [] e true).map fun (e, _) => e.eval init) =
