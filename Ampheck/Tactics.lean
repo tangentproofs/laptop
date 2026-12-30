@@ -148,6 +148,19 @@ theorem log_mono (a b y : Int) (h : a ≤ b + (((y - 1).toNat.log2 : Nat) : Int)
   have := log2_mono (show (y - 1).toNat ≤ y.toNat by omega)
   omega
 
+/-! ### Congruence that gains the negation of the other side -/
+
+theorem or_congr_right_of_not {a b c : Prop} (h : ¬a → (b ↔ c)) : (a ∨ b) ↔ (a ∨ c) := by
+  by_cases ha : a <;> simp [ha]; exact h ha
+
+theorem or_congr_left_of_not {a b c : Prop} (h : ¬c → (a ↔ b)) : (a ∨ c) ↔ (b ∨ c) := by
+  by_cases hc : c <;> simp [hc]; exact h hc
+
+theorem imp_congr_left_of_not {a b c : Prop} (h : ¬c → (a ↔ b)) : (a → c) ↔ (b → c) := by
+  by_cases hc : c
+  · simp [hc]
+  · rw [h hc]
+
 end Ampheck.Calc
 
 /-- Prove the twin of a law of powers or logarithms. -/

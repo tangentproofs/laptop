@@ -1,0 +1,98 @@
+# Conditional laws and facts of the context, at each place that a step can be in.
+# These are tests: Ampheck.Replay.Context proves each step again in Lean.
+
+state x: int
+state y: nat
+state z: int
+
+laws boolean power refinement
+
+# --- The premise is a domain, inside a composition ---------------------------
+
+theorem second part: (ok. ¬y = 0) = (ok. y > 0)
+    ok. ¬y = 0                                      positive
+=   ok. y > 0
+
+theorem first part: (¬y = 0 ∧ ok. ok) = (y > 0 ∧ ok. ok)
+    ¬y = 0 ∧ ok. ok                                 positive
+=   y > 0 ∧ ok. ok
+
+theorem first part primed: (¬y′ = 0. ok) = (y′ > 0. ok)
+    ¬y′ = 0. ok                                     positive
+=   y′ > 0. ok
+
+theorem last of three: (ok. ok. ¬y = 0) = (ok. ok. y > 0)
+    ok. ok. ¬y = 0                                  positive
+=   ok. ok. y > 0
+
+theorem under a negation: (¬(ok. ¬y = 0)) = (¬(ok. y > 0))
+    ¬(ok. ¬y = 0)                                   positive
+=   ¬(ok. y > 0)
+
+# --- The premise is a fact inside the composition ----------------------------
+
+theorem fact in the second part: (ok. y > 0 ∧ z = x×x^(y–1)) = (ok. y > 0 ∧ z = x^y)
+    ok. y > 0 ∧ z = x×x^(y–1)                       power
+=   ok. y > 0 ∧ z = x^y
+
+theorem fact in the first part: (even y ∧ z′ = (x×x)^(y div 2). ok) = (even y ∧ z′ = x^y. ok)
+    even y ∧ z′ = (x×x)^(y div 2). ok               square
+=   even y ∧ z′ = x^y. ok
+
+theorem context in the second part: (ok. y = 0 ∧ z = x^y) = (ok. y = 0 ∧ z = x^0)
+    ok. y = 0 ∧ z = x^y                             context
+=   ok. y = 0 ∧ z = x^0
+
+# --- Quantifiers and conditionals --------------------------------------------
+
+theorem bound: (∀n: nat· ¬n = 0) = (∀n: nat· n > 0)
+    ∀n: nat· ¬n = 0                                 positive
+=   ∀n: nat· n > 0
+
+theorem bound again: (y > 0 ∧ (∃y: nat· y > 0 ∧ z = x×x^(y–1))) = (y > 0 ∧ (∃y: nat· y > 0 ∧ z = x^y))
+    y > 0 ∧ (∃y: nat· y > 0 ∧ z = x×x^(y–1))        power
+=   y > 0 ∧ (∃y: nat· y > 0 ∧ z = x^y)
+
+theorem number conditional: (z = if y > 0 then x×x^(y–1) else 1 fi) = (z = if y > 0 then x^y else 1 fi)
+    z = if y > 0 then x×x^(y–1) else 1 fi           power
+=   z = if y > 0 then x^y else 1 fi
+
+theorem number conditional below: (z = if y = 0 then 1 else x×x^(y–1) fi) = (z = if y = 0 then 1 else x×x^(y–1) + 0 fi)
+    z = if y = 0 then 1 else x×x^(y–1) fi           arithmetic
+=   z = if y = 0 then 1 else x×x^(y–1) + 0 fi
+
+# --- Facts of the other side of a disjunction, and of a consequent ------------
+
+theorem disjunction right: (¬even y ∨ z = (x×x)^(y div 2)) = (¬even y ∨ z = x^y)
+    ¬even y ∨ z = (x×x)^(y div 2)                   square
+=   ¬even y ∨ z = x^y
+
+theorem disjunction left: (z = (x×x)^(y div 2) ∨ ¬even y) = (z = x^y ∨ ¬even y)
+    z = (x×x)^(y div 2) ∨ ¬even y                   square
+=   z = x^y ∨ ¬even y
+
+theorem antecedent: (z = (x×x)^(y div 2) ⇒ ¬even y) = (z = x^y ⇒ ¬even y)
+    z = (x×x)^(y div 2) ⇒ ¬even y                   square
+=   z = x^y ⇒ ¬even y
+
+theorem consequent of the reverse: (¬even y ⇐ z = (x×x)^(y div 2)) = (¬even y ⇐ z = x^y)
+    ¬even y ⇐ z = (x×x)^(y div 2)                   square
+=   ¬even y ⇐ z = x^y
+
+theorem else branch of a negation: (z = if ¬even y then 1 else (x×x)^(y div 2) fi) = (z = if ¬even y then 1 else x^y fi)
+    z = if ¬even y then 1 else (x×x)^(y div 2) fi    square
+=   z = if ¬even y then 1 else x^y fi
+
+theorem two facts from one disjunct: (¬(even y ∧ y > 0) ∨ z = log (y div 2) + 1) = (¬(even y ∧ y > 0) ∨ z = log y)
+    ¬(even y ∧ y > 0) ∨ z = log (y div 2) + 1       log half
+=   ¬(even y ∧ y > 0) ∨ z = log y
+
+# --- Outer facts that stay: they name nothing that is renamed ------------------
+
+theorem past a binder: (y > 0 ∧ (∃n: nat· n = x×x^(y–1))) = (y > 0 ∧ (∃n: nat· n = x^y))
+    y > 0 ∧ (∃n: nat· n = x×x^(y–1))                power
+=   y > 0 ∧ (∃n: nat· n = x^y)
+
+theorem into the first part: (y > 0 ∧ (z′ = x×x^(y–1). ok)) = (y > 0 ∧ (z′ = x^y. ok))
+    y > 0 ∧ (z′ = x×x^(y–1). ok)                    power
+=   y > 0 ∧ (z′ = x^y. ok)

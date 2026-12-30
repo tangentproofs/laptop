@@ -202,16 +202,26 @@ specification. -/
 def params (p : Prog) : List String :=
   p.state.map (·.1) ++ p.state.map (prime ·.1)
 
+/-- Whether what `e` says is still said where `names` stand for something else: under
+a binder of theirs, or in a part of a sequential composition, which renames the
+state. Programming notation is about the whole state. -/
+def saysPast (p : Prog) (names : List String) (e : Expr) : Bool :=
+  !e.vars.any names.contains && (p.isPlain e || !p.params.any names.contains)
+
+/-- The domain of a state variable, initial or final, at a place where `bound` are rebound, innermost first. -/
+def domainAt (p : Prog) (bound : List (String × Expr)) (x : String) : Option Expr :=
+  (bound.lookup x).or (p.state.findSome? fun (y, d) => if y == x || prime y == x then some d else none)
+
 /-- Whether an expression is certainly an element of a domain: anything is an
 `int` or a `bin`, as far as the kernel's expressions go, and a `nat` expression
-built from numerals and `nat` state variables by `+`, `×` and `div` is a `nat`,
-and so is every `log`. -/
-def staysIn (p : Prog) (d : Expr) (e : Expr) : Bool :=
+built from numerals and `nat` variables by `+`, `×` and `div` is a `nat`,
+and so is every `log`. `bound` are the names rebound at the place of `e`. -/
+def staysIn (p : Prog) (d : Expr) (e : Expr) (bound : List (String × Expr) := []) : Bool :=
   d != .var "nat" || natExpr e
 where
   natExpr : Expr → Bool
     | .num _ => true
-    | .var v => p.state.lookup v == some (.var "nat")
+    | .var v => p.domainAt bound v == some (.var "nat")
     | .bin .add a b | .bin .mul a b | .bin .div a b => natExpr a && natExpr b
     | .app .log _ => true
     | _ => false
@@ -294,9 +304,9 @@ def rules (p : Prog) : List Rule :=
   (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .substitution, .onePoint, .vacuous, .domain])
     ++ p.specs.map (.definition ·.1)
 
-/-- What a rule may replace the expression `e` with; every result is equal to
-`e`. -/
-def apply (p : Prog) : Rule → Expr → List Expr
+/-- What a rule may replace the expression `e` with, at a place where `bound` are
+rebound; every result is equal to `e`. -/
+def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Expr
   | .ok, .var "ok" => if p.state.isEmpty then [] else [p.okBody]
   | .ok, e => if !p.state.isEmpty && e == p.okBody then [.var "ok"] else []
   | .assignment, .bin .assign (.var x) v =>
@@ -311,13 +321,14 @@ def apply (p : Prog) : Rule → Expr → List Expr
           -- final state at all when it does, so its membership stays as a
           -- conjunct: over `nat`, `m:= m–1. P` is `m–1: nat ∧ P` with `m–1` for
           -- `m`, which is `⊥` when `m` is `0`, as the left side is.
-          if p.staysIn d v then [b.subst [(x, v)]]
+          if p.staysIn d v bound then [b.subst [(x, v)]]
           else [.bin .and (.bin .mem v d) (b.subst [(x, v)])]
       | none => []
   | .onePoint, e => onePoint e
   -- A state variable, initial or final, is an element of its domain.
   | .domain, .bin .mem (.var x) d =>
-      if p.state.any fun (y, d') => (y == x || prime y == x) && d' == d then [.top] else []
+      if p.state.any fun (y, d') => (y == x || prime y == x) && (bound.lookup x).getD d' == d then
+        [.top] else []
   -- A domain the kernel knows is not empty, so a quantifier over it that binds
   -- nothing the body mentions can go.
   | .vacuous, .quant k ids d b =>

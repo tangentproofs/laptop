@@ -625,11 +625,29 @@ partial def splitFacts (e : Expr) (h : Term) : CommandElabM (List (Expr × Term)
   | .bin .and a b => return (← splitFacts a (← `(($h).1))) ++ (← splitFacts b (← `(($h).2)))
   | _ => return [(e, h)]
 
-/-- Equality of the context filled one way and the other, for a step by a fact
-of the context (`context`): down to the place by congruence, gaining, as the
-kernel did, the other conjuncts of `∧`, the antecedent of `⇒`, the condition of
-a branch, and the domain of a bound identifier, each as a hypothesis — which
-the leaf then cites. Below a place that gains nothing, plain congruence. -/
+/-- The facts a hypothesis `h` of `¬e` gives, as the kernel gains them: the conjuncts
+of `Expr.negate e`. -/
+def negFacts (sc : Scope) (e : Expr) (h : Term) : CommandElabM (List (Expr × Term)) := do
+  let n := Expr.negate e
+  let n' ← term sc .boolean n
+  splitFacts n (← `((show $n' from by
+    first
+      | exact $h
+      | exact Classical.not_not.mp $h
+      | (have := $h; simp only [not_and, not_or, Classical.not_imp, Classical.not_not, ne_eq] at *; grind))))
+
+/-- The facts that still hold where `names` are rebound, as in the kernel
+(`Prog.saysPast`). -/
+def factsPast (p : Prog) (names : List String) (facts : List (Expr × Term)) : List (Expr × Term) :=
+  facts.filter fun (e, _) => p.saysPast names e
+
+/-- Equality of the context filled one way and the other, for a step that uses
+facts of the context: down to the place by congruence, gaining, as the
+kernel did, the other conjuncts of `∧`, the negations of the other disjuncts of `∨`, the
+antecedent of `⇒` or the negation of its consequent, the condition of a branch, and the domain of a bound identifier, each as a hypothesis — which
+the leaf then cites. Below a place that gains nothing, plain congruence. Through a
+sequential composition it opens the intermediate state, as `mono` does, with the
+guards of its natural variables. -/
 partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
     (leaf : Scope → List (Expr × Term) → CommandElabM Term) (ty : Ty) :
     Expr → CommandElabM Term
@@ -644,14 +662,22 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
       else
         let sub ← ctxEq sc (facts ++ (← splitFacts r h)) (n + 1) leaf .boolean l
         `(propext (and_congr_left (fun $h => Iff.of_eq $sub)))
+  | .bin .or l r => do
+      let h := mkIdent (Name.mkSimple s!"hctx{n}")
+      if hasHole r then
+        let sub ← ctxEq sc (facts ++ (← negFacts sc l h)) (n + 1) leaf .boolean r
+        `(propext (Ampheck.Calc.or_congr_right_of_not (fun $h => Iff.of_eq $sub)))
+      else
+        let sub ← ctxEq sc (facts ++ (← negFacts sc r h)) (n + 1) leaf .boolean l
+        `(propext (Ampheck.Calc.or_congr_left_of_not (fun $h => Iff.of_eq $sub)))
   | .bin .imp l r => do
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
       if hasHole r then
         let sub ← ctxEq sc (facts ++ (← splitFacts l h)) (n + 1) leaf .boolean r
         `(propext (imp_congr_right (fun $h => Iff.of_eq $sub)))
       else
-        let sub ← ctxEq sc facts (n + 1) leaf .boolean l
-        `(propext (imp_congr_left (Iff.of_eq $sub)))
+        let sub ← ctxEq sc (facts ++ (← negFacts sc r h)) (n + 1) leaf .boolean l
+        `(propext (Ampheck.Calc.imp_congr_left_of_not (fun $h => Iff.of_eq $sub)))
   | .bin .rimp l r => do
       -- `l ⇐ r` is `r → l`.
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
@@ -659,8 +685,8 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         let sub ← ctxEq sc (facts ++ (← splitFacts r h)) (n + 1) leaf .boolean l
         `(propext (imp_congr_right (fun $h => Iff.of_eq $sub)))
       else
-        let sub ← ctxEq sc facts (n + 1) leaf .boolean r
-        `(propext (imp_congr_left (Iff.of_eq $sub)))
+        let sub ← ctxEq sc (facts ++ (← negFacts sc l h)) (n + 1) leaf .boolean r
+        `(propext (Ampheck.Calc.imp_congr_left_of_not (fun $h => Iff.of_eq $sub)))
   | .cond c x y => do
       if hasHole c then
         -- A condition gains nothing: plain congruence through it.
@@ -670,12 +696,19 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         return ← `(congrArg (fun ($H : Prop) => $body) $sub)
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
       let t := (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
-      if t != .boolean then throwError "Ampheck: a number conditional"
+      if t != .boolean then
+        -- Between numbers it is Lean's own `if`.
+        if hasHole x then
+          let sub ← ctxEq sc (facts ++ (← splitFacts c h)) (n + 1) leaf t x
+          return ← `(ite_congr rfl (fun $h => $sub) (fun _ => rfl))
+        else
+          let sub ← ctxEq sc (facts ++ (← negFacts sc c h)) (n + 1) leaf t y
+          return ← `(ite_congr rfl (fun _ => rfl) (fun $h => $sub))
       if hasHole x then
         let sub ← ctxEq sc (facts ++ (← splitFacts c h)) (n + 1) leaf .boolean x
         `(propext (and_congr_left (fun _ => imp_congr_right (fun $h => Iff.of_eq $sub))))
       else
-        let sub ← ctxEq sc (facts ++ (← splitFacts (Expr.negate c) h)) (n + 1) leaf .boolean y
+        let sub ← ctxEq sc (facts ++ (← negFacts sc c h)) (n + 1) leaf .boolean y
         `(propext (and_congr_right (fun _ => imp_congr_right (fun $h => Iff.of_eq $sub))))
   | .quant k ids d b => do
       if hasHole d then throwError "Ampheck: no context in a domain"
@@ -687,7 +720,7 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
       let hs := ids.map fun v => guardHyp (ident v).getId.toString
       let mems ← (ids.zip hs).filterMapM fun (v, h) => do
         if guarded then return some (Expr.bin .mem (.var v) d, (h : Term)) else return none
-      let sub ← ctxEq sc' (facts ++ mems) (n + 1) leaf .boolean b
+      let sub ← ctxEq sc' (factsPast sc.prog ids facts ++ mems) (n + 1) leaf .boolean b
       (ids.zip hs).foldrM (fun (v, h) acc => do
         let x := ident v
         match k, guarded with
@@ -695,7 +728,32 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         | .all, false => `(propext (forall_congr' (fun $x => Iff.of_eq $acc)))
         | .ex, true => `(propext (exists_congr (fun $x => and_congr_right (fun $h => Iff.of_eq $acc))))
         | .ex, false => `(propext (exists_congr (fun $x => Iff.of_eq $acc)))) sub
-  | .bin .seq .. => throwError "Ampheck: no context through a composition"
+  | .bin .seq a0 b0 => do
+      let (a, b) := match seqChain (.bin .seq a0 b0) with
+        | (a', some b') => (a', b')
+        | (_, none) => (a0, b0)
+      let state := sc.prog.state
+      let mids := state.map fun (v, d) => (v, d, s!"{v}_{sc.depth}")
+      let scA := { sc with depth := sc.depth + 1,
+                           ren := mids.map (fun (v, _, m) => (prime v, m)) ++ sc.ren,
+                           env := mids.map (fun (v, _, m) => (m, (sc.env.lookup v).getD .number))
+                             ++ sc.env }
+      let scB := { scA with ren := mids.map (fun (v, _, m) => (v, m)) ++ sc.ren }
+      let inner ← if hasHole a then
+          let facts := factsPast sc.prog (state.map (prime ·.1)) facts
+          let sub ← ctxEq scA facts (n + 1) leaf .boolean a
+          `(and_congr (Iff.of_eq $sub) Iff.rfl)
+        else
+          let facts := factsPast sc.prog (state.map (·.1)) facts
+          let sub ← ctxEq scB facts (n + 1) leaf .boolean b
+          `(and_congr Iff.rfl (Iff.of_eq $sub))
+      let all ← mids.foldrM (fun (_, d, m) acc => do
+        let x := ident m
+        let hx := guardHyp x.getId.toString
+        match ← guard d x with
+        | some _ => `(exists_congr (fun $x => and_congr_right (fun $hx => $acc)))
+        | none => `(exists_congr (fun $x => $acc))) inner
+      `(propext $all)
   | e => do
       -- A place that gains nothing: plain congruence on the child that holds the
       -- hole, through this one operator.
@@ -809,8 +867,6 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
               by first | exact $hf | exact ($hf).symm))
     -- A conditional reading whose premise the context settles: the twin, with the
     -- premise proved from the facts gained on the way in, conjunct by conjunct.
-    -- Under a sequential composition nothing is gained, and the step is left to
-    -- the general case below.
     if (v.kind == "cond" || v.kind == "condFlip") && v.op == .eq && ty == .boolean
         && !v.twin.isEmpty then
       let σ := s.subst ++ c.bind

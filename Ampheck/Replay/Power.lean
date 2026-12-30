@@ -66,6 +66,34 @@ def eqStep (a hint b : String) : String := step s!"({a}) ≡ ({b})" a hint b
 #guard eqStep "¬x = 0" "positive" "x > 0" == "x: nat"
 #guard eqStep "¬y-1 = 0" "positive" "y-1 > 0" == "y - 1: nat"
 #guard eqStep "¬y div 2 = 0" "positive" "y div 2 > 0" == "yes"
+-- A fact says nothing of a name that is rebound on the way in: in a part of a
+-- composition that renames the state, or under a quantifier.
+#guard eqStep "y > 0 ∧ (y:= 0. z = x×x^(y-1))" "power" "y > 0 ∧ (y:= 0. z = x^y)" == "no"
+#guard eqStep "y > 0 ∧ (ok. z = x×x^(y-1))" "power" "y > 0 ∧ (ok. z = x^y)" == "no"
+#guard eqStep "y > 0 ∧ (ok. z′ = x×x^(y-1). ok)" "power" "y > 0 ∧ (ok. z′ = x^y. ok)" == "no"
+#guard eqStep "y > 0 ∧ (∃y: nat· z = x×x^(y-1))" "power" "y > 0 ∧ (∃y: nat· z = x^y)" == "no"
+#guard eqStep "y = 0 ∧ (ok. z = x^y)" "context" "y = 0 ∧ (ok. z = x^0)" == "no"
+#guard eqStep "y = 0 ∧ (∃y: nat· z = x^y)" "context" "y = 0 ∧ (∃y: nat· z = x^0)" == "no"
+#guard eqStep "y′ = 0 ∧ (z = x^y′. ok)" "context" "y′ = 0 ∧ (z = x^0. ok)" == "no"
+-- It still holds where its names are not rebound: the initial state in the first part.
+#guard eqStep "y > 0 ∧ (z′ = x×x^(y-1). ok)" "power" "y > 0 ∧ (z′ = x^y. ok)" == "yes"
+#guard eqStep "y > 0 ∧ (∃n: nat· n = x×x^(y-1))" "power" "y > 0 ∧ (∃n: nat· n = x^y)" == "yes"
+-- A name bound with another domain is not in the domain of the state variable.
+#guard eqStep "∀y: int· ¬y = 0" "positive" "∀y: int· y > 0" == "no"
+#guard eqStep "¬y′ = 0" "positive" "y′ > 0" == "yes"
+#guard eqStep "∀y: nat· ¬y = 0" "positive" "∀y: nat· y > 0" == "yes"
+#guard eqStep "∀y: int· y: nat" "domain" "∀y: int· ⊤" == "no"
+#guard eqStep "∃n: nat· ¬n div 2 = 0" "positive" "∃n: nat· n div 2 > 0" == "yes"
+#guard eqStep "∃y: int· (y:= y+1. x′ = y)" "substitution law" "∃y: int· x′ = y+1" == "no"
+
+/-- An earlier theorem about a natural `y`, used where `y` is bound with the domain `d`. -/
+def underBinder (d : String) : Bool :=
+  (Proof.checkFile ("state y: nat\nlaws boolean number\ntheorem pos: (y+1 > 0) ≡ (0 ≤ y)\n" ++
+    "    y+1 > 0    arithmetic\n=   0 ≤ y\n\ntheorem t: (∃y: " ++ d ++ "· y+1 > 0 ∧ ⊤) ≡ (∃y: " ++ d ++
+    "· 0 ≤ y ∧ ⊤)\n    ∃y: " ++ d ++ "· y+1 > 0 ∧ ⊤    pos\n=   ∃y: " ++ d ++ "· 0 ≤ y ∧ ⊤\n")).toOption.isSome
+#guard underBinder "nat"
+#guard !underBinder "int"
+
 -- The laws say no more than they say.
 #guard eqStep "x^0 = z" "power zero" "0 = z" == "no"
 #guard eqStep "even (y-1)" "odd less one" "even y" == "no"

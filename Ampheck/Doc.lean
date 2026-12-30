@@ -410,6 +410,20 @@ def contextOf : Part → Expr → List Expr
   | operand i, line => Expr.contextOf line i
   | segment start len, line => Expr.contextOfRange line start len
 
+/-- The names that stand for something else inside this part of `line` than outside
+it, each with its domain there: what a quantifier binds, in its body, and in a part
+of a sequential composition the final state (unless the part is its end) and the
+initial state (unless it is its start), which are intermediate states there. -/
+def rebinds (state : List (String × Expr)) : Part → Expr → List (String × Expr)
+  | operand 1, .quant _ ids d _ => ids.map (·, d)
+  | operand i, line@(.bin .seq _ _) => run line i 1
+  | segment start len, line@(.bin .seq _ _) => run line start len
+  | _, _ => []
+where
+  run (line : Expr) (start len : Nat) : List (String × Expr) :=
+    (if start == 0 then [] else state) ++
+      if start + len < line.operands.length then state.map fun (v, d) => (v ++ "′", d) else []
+
 /-- Put `r` where this part of `line` stood. `none` for the whole line, which is
 not put back into anything, and `none` when the part is not there to replace. -/
 def replace : Part → Expr → Expr → Option Expr
@@ -751,20 +765,54 @@ def insertAfterFocus (d : Doc) (l : Line) : Doc :=
   let at_ := (d.nextAtLevel d.focus).getD d.lines.size
   { d with lines := (d.lines.toList.insertIdx at_ l).toArray, focus := at_ }
 
-/-- The laws the zoom stack has added to the context, innermost first. -/
-def contextLaws (d : Doc) : List Law := d.stack.flatMap (·.ctx)
+/-- The names that the zoom into a frame's level rebound (`Part.rebinds`). -/
+def rebindsOf (d : Doc) (f : Frame) : List (String × Expr) :=
+  match f.zoomLine.bind (d.lines[·]?) with
+  | some l => f.part.rebinds d.prog.state l.expr
+  | none => []
 
-/-- Every law in force: the context first, then the loaded law lists. -/
-def allLaws (d : Doc) : List Law := d.contextLaws ++ d.laws
+/-- The names rebound at this level, innermost first. -/
+def scope (d : Doc) : List (String × Expr) := d.stack.flatMap d.rebindsOf
 
-/-- Whether what is in force settles a premise: every conjunct of it is settled by
+/-- The laws the zoom stack has added to the context, innermost first, that hold at
+a place of this level where `inner` are rebound too. A fact gained outside says
+nothing of a name that was rebound on the way in from there: in
+`y > 0 ∧ (y:= 0. P)` the `y` of `P` is not the `y` of `y > 0`. -/
+def contextAt (d : Doc) (inner : List (String × Expr)) : List Law :=
+  (d.stack.foldl (fun (names, ls) f =>
+    (names ++ (d.rebindsOf f).map (·.1),
+      ls ++ if names.isEmpty then f.ctx else f.ctx.filter fun l => d.prog.saysPast names l.stmt))
+    (inner.map (·.1), ([] : List Law))).2
+
+/-- The context at this level. -/
+def contextLaws (d : Doc) : List Law := d.contextAt []
+
+/-- The laws in force at a place of this level where `inner` are rebound: the context
+first, then the loaded law lists. A law without variables of its own — an earlier
+theorem — is about the state, so it does not hold of a name that is rebound with
+another domain than the state gives it. -/
+def lawsAt (d : Doc) (inner : List (String × Expr)) : List Law :=
+  let bound := inner ++ d.scope
+  let changed := (d.prog.state.flatMap fun (v, dom) => [(v, dom), (prime v, dom)]).filterMap
+    fun (v, dom) => if (bound.lookup v).getD dom == dom then none else some v
+  d.contextAt inner ++ if changed.isEmpty then d.laws else
+    d.laws.filter fun l => !l.vars.isEmpty || d.prog.saysPast changed l.stmt
+
+/-- Every law in force at this level. -/
+def allLaws (d : Doc) : List Law := d.lawsAt []
+
+/-- Whether what is in force, at a place where `inner` are rebound, settles a premise: every conjunct of it is settled by
 a law (`Law.settles`) — a zoom gains a conjunction as one law per conjunct, so a
 premise is asked for the same way — or says that a `nat` expression is a `nat`. -/
-def settles (d : Doc) (q : Expr) : Bool :=
+def settles (d : Doc) (inner : List (String × Expr)) (q : Expr) : Bool :=
   (Expr.splitAnd q).all fun c =>
-    Law.settles d.allLaws c || match c with
-      | .bin .mem e (.var "nat") => d.prog.staysIn (.var "nat") e
+    Law.settles (d.lawsAt inner) c || match c with
+      | .bin .mem e (.var "nat") => d.prog.staysIn (.var "nat") e (inner ++ d.scope)
       | _ => false
+
+/-- The names rebound at a part of the focused line. -/
+def rebindsAt (d : Doc) (part : Part) : List (String × Expr) :=
+  (d.focusLine?.map fun l => part.rebinds d.prog.state l.expr).getD []
 
 /-- The parts of the line `e` that a law may be applied to, or that a zoom can
 open a level on: the whole line first, then each main operand in order, then each
@@ -881,7 +929,8 @@ def suggestions (d : Doc) : List Suggestion :=
   match d.frame?, d.focusLine? with
   | some f, some line =>
       let raw := (sites f line.expr).flatMap fun site =>
-        d.allLaws.flatMap fun l =>
+        let inner := site.part.rebinds d.prog.state line.expr
+        (d.lawsAt inner).flatMap fun l =>
           l.variants.flatMap fun v =>
             if !(site.dir.allows site.ty v.op) then []
             else (Expr.matchAll v.lhs site.expr []).filterMap fun σ =>
@@ -896,8 +945,11 @@ def suggestions (d : Doc) : List Suggestion :=
                     -- result's are.
                     let q := v.premise.map (·.instantiate σ)
                     let left := match q with
-                      | some q => if d.settles q then none else some q
+                      | some q => if d.settles inner q then none else some q
                       | none => none
+                    -- A premise that is left is recorded on this level's line, so
+                    -- it cannot be about a name that is rebound below it.
+                    if left.any fun q => !d.prog.saysPast (inner.map (·.1)) q then none else
                     some { law := v.law, op := o, result := r,
                            holes := (r.mvars ++ (left.elim [] Expr.mvars)).eraseDups,
                            premise := left, part := site.part, site := site.expr,
@@ -908,7 +960,7 @@ def suggestions (d : Doc) : List Suggestion :=
       -- well. Each is an equality, which every direction allows.
       let ruled := (sites f line.expr).flatMap fun site =>
         d.prog.rules.flatMap fun rule =>
-          (d.prog.apply rule site.expr).filterMap fun r =>
+          (d.prog.apply (site.part.rebinds d.prog.state line.expr ++ d.scope) rule site.expr).filterMap fun r =>
             match rewriteAt f line.expr site .eq r with
             | some (o, r') =>
                 if r' == line.expr then none
@@ -942,7 +994,7 @@ def applySuggestion (d : Doc) (s : Suggestion) (bind : Subst := []) : Except Str
   -- A premise is asked again after the bindings, because supplying a variable can
   -- turn a premise the laws in force could not settle into one they can.
   let premise := (s.premise.map (·.instantiate bind)).bind fun q =>
-    if d.settles q then none else some q
+    if d.settles (d.rebindsAt s.part) q then none else some q
   let holes := (result.mvars ++ (premise.elim [] Expr.mvars)).eraseDups
   if !holes.isEmpty then
     throw s!"the suggestion leaves {String.intercalate ", " holes} unconstrained; \
