@@ -25,9 +25,9 @@ Checked by Ampheck, for every pair that Hehner's rule allows:
 <!-- counts -->
 
 - Each calculation starts at `A. B` and ends at the final value of each variable. `B. A` ends at the same line. That line is `P ∧ Q`, which is how Section 8.0 defines `A || B`. Ampheck has no `||` yet (#71), so this last reading is by us, not by Ampheck.
-- The calculations in s03 and s07 to s13 are also proved in Lean, in `Aptop/Examples/Dining/Calc.lean`. The other pairs of the sweep are checked by Ampheck only.
+- The calculations in s03, s07 to s13 and s19 are also proved in Lean, in `Aptop/Examples/Dining/Calc.lean`. The other pairs of the sweep are checked by Ampheck only.
 - For any `think` and `eat`, and for all `i` and `j`, Lean proves that the two orders are equal: `Aptop/Concurrency/DiningPhilosophers.lean`. There, `think i` and `eat i` change one variable `mind i`.
-- No deadlock: Ampheck checks that `P 0` has a final state from every state. The last line is `⊥: bin ∧ ⊥: bin`, "`⊥` is a binary value", and Ampheck has no law for that yet (#73). Lean proves the claim for each philosopher (`implementable_Pi`). That a transformation adds no deadlock is then an argument, not one theorem: each transformation gives an equal program.
+- No deadlock: Ampheck checks that `P 0` has a final state from every state. The rule `domain` makes `⊥: bin`, "`⊥` is a binary value", `⊤`, so the last line is `⊤`. Lean proves the claim for each philosopher (`implementable_Pi`). That a transformation adds no deadlock is then an argument, not one theorem: each transformation gives an equal program.
 - s14 to s17 were changed by hand, with the rules. No tool made or checked these changes. The runs have the same final state as s06.
 - The time comes from `tick`, one for each action. Hehner gives no times here. It shows what runs concurrently, and nothing more.
 
@@ -57,7 +57,6 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 | --- | --- |
 | Ampheck has no concurrent composition | #71 |
 | Ampheck has no arrays and no unknown functions, so each pair is one calculation | #72 |
-| Ampheck has no law for `⊥: bin`, and no Lean translation of `∃` over `bin` | #73 |
 | Ampheck needs much time when the state has many variables, so each calculation has only those that it uses | #74 |
 | The interpreter cannot leave `think` and `eat` open | #75 |
 | Two processes that assign items of one array do not work with `--b4` or in a network | #77 |

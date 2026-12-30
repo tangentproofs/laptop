@@ -8,8 +8,8 @@ The calculations in `docs/dining-video/ampheck` are written by
 them again and turns each one into a Lean theorem, so each step is also proved
 by Lean. Each file has a state of its own: the variables that its two actions use.
 
-`s19-deadlock.calc` is not here: `ampheck_proofs` cannot translate a quantifier
-over `bin`. `Dining.implementable_Pi` proves that claim for each philosopher.
+`s19-deadlock.calc` is about philosopher zero. `Dining.implementable_Pi` proves the
+claim for each philosopher.
 
 The rules for every `i` and `j`, and for any `think` and `eat`, are in
 `Aptop.Concurrency.DiningPhilosophers`.
@@ -60,5 +60,9 @@ end S12EatUp
 namespace S13EatEat
 ampheck_proofs "../../../docs/dining-video/ampheck/s13-eat-eat.calc"
 end S13EatEat
+
+namespace S19Deadlock
+ampheck_proofs "../../../docs/dining-video/ampheck/s19-deadlock.calc"
+end S19Deadlock
 
 end Aptop.Examples.Dining

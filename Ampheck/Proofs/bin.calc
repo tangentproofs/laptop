@@ -1,0 +1,104 @@
+# The domain `bin`: `e: bin`, and quantifiers over `bin`.
+# These are tests: Ampheck.Replay.Bin proves each step again in Lean.
+
+state c, d: bin
+state n: int
+state m: nat
+state f: bool
+
+laws boolean quantifier
+
+# --- A binary value is an element of `bin` -----------------------------------
+
+theorem bottom: ⊥: bin
+    ⊥: bin                                          domain
+=   ⊤
+
+theorem top: ⊤: bin
+    ⊤: bin                                          domain
+=   ⊤
+
+theorem bool is bin: ⊥: bool ∧ c: bool ∧ f: bin
+    ⊥: bool ∧ c: bool ∧ f: bin                      domain
+=   ⊤ ∧ c: bool ∧ f: bin                            domain
+=   ⊤ ∧ ⊤ ∧ f: bin                                  domain
+=   ⊤ ∧ ⊤ ∧ ⊤                                       identity
+=   ⊤ ∧ ⊤                                           identity
+=   ⊤
+
+theorem variable: c: bin
+    c: bin                                          domain
+=   ⊤
+
+theorem final value: c′: bin
+    c′: bin                                         domain
+=   ⊤
+
+theorem operators: (c ∧ ¬d ⇒ n < 3): bin
+    (c ∧ ¬d ⇒ n < 3): bin                           domain
+=   ⊤
+
+theorem conditional: (if n = 0 then c else ⊥ fi): bin
+    (if n = 0 then c else ⊥ fi): bin                domain
+=   ⊤
+
+theorem in a negative position: ((⊥: bin) ⇒ c) ≡ (⊤ ⇒ c)
+    (⊥: bin) ⇒ c                                    domain
+=   ⊤ ⇒ c
+
+theorem inside a composition: (ok. c: bin ∧ d′) ≡ (ok. ⊤ ∧ d′)
+    ok. c: bin ∧ d′                                 domain
+=   ok. ⊤ ∧ d′
+
+theorem integer variable: n: int
+    n: int                                          domain
+=   ⊤
+
+# --- Quantifiers over `bin` --------------------------------------------------
+
+theorem assignment has a final state: ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· ∃f′: bool· c:= ⊥
+    ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· ∃f′: bool· c:= ⊥          assignment
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· ∃f′: bool· (c′ = ⊥ ∧ d′ = d ∧ n′ = n ∧ m′ = m ∧ f′ = f)          one point
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· (f: bool ∧ c′ = ⊥ ∧ d′ = d ∧ n′ = n ∧ m′ = m)          domain
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· (⊤ ∧ c′ = ⊥ ∧ d′ = d ∧ n′ = n ∧ m′ = m)          identity
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· ∃m′: nat· (c′ = ⊥ ∧ d′ = d ∧ n′ = n ∧ m′ = m)          one point
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· (m: nat ∧ c′ = ⊥ ∧ d′ = d ∧ n′ = n)          domain
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· (⊤ ∧ c′ = ⊥ ∧ d′ = d ∧ n′ = n)          identity
+=   ∃c′: bin· ∃d′: bin· ∃n′: int· (c′ = ⊥ ∧ d′ = d ∧ n′ = n)          one point
+=   ∃c′: bin· ∃d′: bin· (c′ = ⊥ ∧ d′ = d)          one point
+=   ∃c′: bin· (d: bin ∧ c′ = ⊥)          domain
+=   ∃c′: bin· (⊤ ∧ c′ = ⊥)          identity
+=   ∃c′: bin· c′ = ⊥          one point
+=   ⊥: bin          domain
+=   ⊤
+
+theorem one point with a conditional: (∃b: bin· b = if n = 0 then c else d fi) ≡ ⊤
+    ∃b: bin· b = if n = 0 then c else d fi          one point
+=   (if n = 0 then c else d fi): bin                domain
+=   ⊤
+
+theorem bound by a quantifier: ∀b: bin· b: bin
+    ∀b: bin· b: bin                                 domain
+=   ∀b: bin· ⊤                                      vacuous quantifier
+=   ⊤
+
+theorem bound by a quantifier over nat: ∀k: nat· k: nat
+    ∀k: nat· k: nat                                 domain
+=   ∀k: nat· ⊤                                      vacuous quantifier
+=   ⊤
+
+theorem from the context: (∃b: bin· b: bin ∧ b) ≡ (∃b: bin· ⊤ ∧ b)
+    ∃b: bin· b: bin ∧ b                             context
+=   ∃b: bin· ⊤ ∧ b
+
+theorem vacuous there is: (∃b: bin· c) ≡ c
+    ∃b: bin· c                                      vacuous quantifier
+=   c
+
+theorem vacuous for all: (∀b: bool· c) ≡ c
+    ∀b: bool· c                                     vacuous quantifier
+=   c
+
+theorem duality over bin: (¬(∀b: bin· b)) ≡ (∃b: bin· ¬b)
+    ¬(∀b: bin· b)                                   generalized duality
+=   ∃b: bin· ¬b

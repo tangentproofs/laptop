@@ -134,14 +134,24 @@ def deadlock_calculation():
     values = final_values(acts)
     left, kept = list(vs), []
     while left:
-        # An int needs no membership; a bin leaves `⊥: bin`, which says that ⊥ is a binary value.
+        # An int needs no membership; a bin leaves `⊥: bin`, which the rule `domain` makes ⊤ below.
         lines[-1] = (lines[-1][0], "one point")
         v = left.pop()
         if dom[v] == "bin":
             kept.insert(0, f"{values[v]}: bin")
         body = " ∧ ".join(kept + [f"{w}′ = {values[w]}" for w in left]) or "⊤"
         lines.append((f"{ex(left)}({body})" if left else body, ""))
+    for n in range(len(kept)):
+        lines[-1] = (lines[-1][0], "domain")
+        lines.append((" ∧ ".join(["⊤"] * (n + 1) + kept[n + 1:]), ""))
+    for n in range(len(kept) - 1, 0, -1):
+        lines[-1] = (lines[-1][0], "identity")
+        lines.append((" ∧ ".join(["⊤"] * n), ""))
     return layout("philosopher zero has a final state", lines)
+
+
+def deadlock_file():
+    return header(used(("think", 0), ("eat", 0))) + "\n" + deadlock_calculation()
 
 
 def ampheck(path):
@@ -262,7 +272,7 @@ def build():
             # One file for each obligation, because each has its own state.
             path = f"{DOC}/ampheck/{sid}-{k}.calc"
             if k == "deadlock":
-                text = header(used(("think", 0), ("eat", 0))) + "\n" + deadlock_calculation()
+                text = deadlock_file()
             elif k == "wrong":
                 vs = used(("up", 1))
                 text = header(vs) + "\n" + "\n".join(
