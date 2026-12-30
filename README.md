@@ -48,6 +48,7 @@ echo '(s:= 1 or s:= 2). assert s = 1' | lake exe interp --timed --all
 echo 'A:= [0;0;0;0;0]. A 2:= 3. i:= 2. A i:= 4. b:= A i = A 2' | lake exe interp
 lake exe interp --L='[5;3;9;1]' sort.ap   # a program in a file, with an initial list
 lake exe interp --demo=listSum --L='[3;1;4;1;5]'   # the refinements of Section 4.1.1
+lake exe interp --demo=specs --check               # refinements of z′ = x^y, and a test of each call
 lake exe interp --demo=deepExit                    # do ... exit 2 when ... od
 echo 'b:= true /\ false == false /\ true' | lake exe interp   # => b = ⊤
 echo 'x:= 7 / 2. y:= x * 1.5' | lake exe interp       # => x = 3.500000, y = 5.250000
@@ -67,6 +68,35 @@ MovePile ⇐ if n = 0 then ok
 ```
 
 `lake exe interp --n=10 --timed hanoi.ap` reports `moves = 1023, time = 1023`.
+A specification may also stand for itself, with no name, as on the book's pages:
+
+```
+-- in the file power.ap
+z′ = x^y ⇐ z:= 1. z′ = z×x^y
+z′ = z×x^y ⇐ if y=0 then ok else y>0 ⇒ z′ = z×x^y fi
+y>0 ⇒ z′ = z×x^y ⇐ z:= z×x. y:= y-1. z′ = z×x^y
+```
+
+```bash
+lake exe interp --x=3 --y=4 --check power.ap
+# => x = 3, y = 0, z = 81
+#    check: no call in this run breaks its specification
+echo "z:= 1. z' = z*x^y" | lake exe interp
+# => interp: the specification 'z′ = z * x ^ y' is called, but it has no refinement: add 'z′ = z * x ^ y ⇐ ...'
+```
+
+`z′` (or `z'`) is the final value of `z`, and has a meaning only in a specification.
+Two specifications are the same when their texts are, up to spaces and the ASCII
+spellings of the symbols. Begin one on a line of its own, or after `.`, `⇐` or a word
+such as `then`. It ends with its line, unless the line ends or the next one begins
+with an operator. A specification or a name that is called must have a refinement.
+
+`--check` tests that each call of such a specification, in the runs that end, leaves a
+state that satisfies it; if one does not, it shows the values and the exit status is 4.
+It is a test and not a proof. It does not test a specification given by a name, one
+that has a name the program does not use as a variable, or a network, and it cannot be
+combined with `--b4` or `--b4-code`.
+
 A specification may take parameters, `MovePile(from, to, using) ⇐ ...`, called as
 `MovePile(0, 1, 2)`; `x, y:= y, x` assigns simultaneously.
 
@@ -138,8 +168,9 @@ name. `--all` searches for every poststate (`runAll`) instead of running the
 deterministic interpreter once, which is what a choice needs. `--timed` adds a
 clock: `tick` advances it, and a false `assert` waits until `∞` where a false
 `ensure` has no poststate at all. `--timed --all` searches on the clock
-(`runAllT`), so a choice and a clock combine. Exit status is 1 for a parse error
-and 2 when there is no poststate. `--fuel` bounds the depth of the execution, so a
+(`runAllT`), so a choice and a clock combine. Exit status is 1 for a parse error,
+2 when there is no poststate, and 4 when `--check` finds a call that does not satisfy
+its specification. `--fuel` bounds the depth of the execution, so a
 loop of `n` iterations needs at least `n`; a deterministic run keeps its state in
 an array, proved to compute what the interpreter computes, and a million loop
 iterations take well under a second. Building the executable links the whole import

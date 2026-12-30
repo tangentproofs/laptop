@@ -69,6 +69,9 @@ inductive Tok where
   | sym (s : String)
   /-- A decimal literal: `m × 10⁻ᵉ`, written with `e` digits after the point. -/
   | real (m e : Nat)
+  /-- A whole specification such as `z' = z * x ^ y`, by its text. Only the reader
+  of the fuller language (`Lang.readToks`) makes these. -/
+  | spec (w : String)
   deriving DecidableEq, Repr
 
 /-- A token as it was written, for error messages. -/
@@ -76,6 +79,7 @@ def Tok.render : Tok → String
   | .num k => toString k
   | .word w => w
   | .sym s => s
+  | .spec w => w
   | .real m e =>
     let ds := toString m
     let ds := String.ofList (List.replicate (e + 1 - ds.length) '0') ++ ds
