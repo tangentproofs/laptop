@@ -1117,9 +1117,9 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     | some k, .int _ => .list (List.replicate k (.int 0))
     | some k, .bool _ => .list (List.replicate k (.int 0))
     | _, v => v
-  let marked := arrs.filter fun x =>
-    ((bp'.procs.map (·.writes bp'.writesLook)).filter (·.contains x)).length > 1
-  let mark := fun x => (marked.idxOf? x).map (bp.names.length + ·)
+  let marked : List ℕ := arrs.filter fun x =>
+    (bp'.procs.filter fun p => (p.writes bp'.writesLook).contains x).length > 1
+  let mark : ℕ → Option ℕ := fun x => (marked.idxOf? x).map (bp.names.length + ·)
   let bp' : B4Program := ⟨bp'.procs.map (·.marking mark), bp'.defs.map fun (k, p) => (k, p.marking mark),
     bp.names ++ marked.map fun x => markName (name x), bp.chans⟩
   let s' : St := (marked.zipIdx bp.names.length).foldl (fun s (x, k) =>
@@ -1283,23 +1283,23 @@ def B4Program.run (bp : B4Program) (s : St) (fuel : ℕ) (seed : ℕ := 1) :
     | some i => ((w.ms[i]?).map fun m => B4Program.value (getVal m.mem (L.addr x))).getD 0
     | none => (s x).toInt
   -- the array `x` of each machine whose process may assign it
-  let copies := fun x => match L.arrayAt x with
+  let copies : ℕ → List (List ℤ) := fun x => match L.arrayAt x with
     | some (a₀, cap) => (w.ms.zip bp.procs).filterMap fun (m, p) =>
         if (p.writes bp.writesLook).contains x then
           some ((List.range cap).map fun j => B4Program.value (getVal m.mem (a₀ + 4 * j)))
         else none
     | none => []
   -- with the items it assigned, when there is more than one such machine
-  let marks := fun x => (bp.names.idxOf? (markName (name x))).map copies
-  let cells := fun x => match copies x, marks x with
+  let marks : ℕ → Option (List (List ℤ)) := fun x => (bp.names.idxOf? (markName (name x))).map copies
+  let cells : ℕ → List ℤ := fun x => match copies x, marks x with
     | [], _ => (s x).toList.map Value.b4Int
     | l :: _, none => l
     | l :: ls, some ms => l.zipIdx.map fun (v, j) =>
         (((l :: ls).zip ms).findSome? fun (l, m) => if m.getD j 0 == 1 then l[j]? else none).getD v
   -- an item that two of them assigned; a machine that stopped at a bad index is told first
-  let clash := if st == .fault then none else L.arrays.findSome? fun (x, cap) =>
+  let clash : Option String := if st == .fault then none else L.arrays.findSome? fun (x, cap) =>
     (marks x).bind fun ms =>
-      ((List.range cap).find? fun j => (ms.filter (·.getD j 0 == 1)).length > 1).map fun j =>
+      ((List.range cap).find? fun j => (ms.filter fun m => m.getD j 0 == 1).length > 1).map fun j =>
         let item : List ℕ := match cols.lookup x with
           | some c => [j / c, j % c]
           | none => [j]
