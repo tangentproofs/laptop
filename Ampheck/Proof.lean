@@ -678,7 +678,7 @@ def checkFile (text : String) : Except String (List Checked) := do
 the same state, since `ok`, `x:= e`, `P. Q` and a named specification say something
 about every state variable; and a name must mean one thing. What both have — the
 shipped laws, or a file that both extend — is there once. -/
-def Ctx.merge (a b : Ctx) : Except String Ctx := do
+def _root_.Ampheck.Ctx.merge (a b : Ctx) : Except String Ctx := do
   -- A parent that says nothing about a state, such as a file of laws, takes the other one's.
   let says (c : Ctx) := !c.prog.state.isEmpty || !c.prog.specs.isEmpty
     || c.laws.any fun l => !c.prog.isPlain l.stmt

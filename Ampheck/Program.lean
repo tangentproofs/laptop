@@ -373,16 +373,17 @@ def byParts (p : Prog) (bound : List (String × Expr)) (e : Expr) : List Expr :=
       (List.range (cs.length - 1)).filterMap fun k => do
         let l ← Expr.rebuildOp .seq (run ++ [Expr.conj (cs.take (k + 1))])
         let r ← Expr.rebuildOp .seq (run ++ [Expr.conj (cs.drop (k + 1))])
-        some (.bin .and l r)
+        some (Expr.bin .and l r)
   | .bin .and l r =>
       let as := Expr.flattenOp .seq l
       let bs := Expr.flattenOp .seq r
       -- Something must be left of each part after the assignments they share.
       let k := min (p.sharedRun bound as bs) (min as.length bs.length - 1)
-      if k == 0 then [] else (do
+      let joined : Option Expr := do
         let a ← Expr.rebuildOp .seq (as.drop k)
         let b ← Expr.rebuildOp .seq (bs.drop k)
-        Expr.rebuildOp .seq (as.take k ++ [.bin .and a b])).toList
+        Expr.rebuildOp .seq (as.take k ++ [Expr.bin .and a b])
+      if k == 0 then [] else joined.toList
   | _ => []
 
 /-- The name a rule is cited by. -/
