@@ -21,7 +21,8 @@ semantics (`Network.runNet_correct`), whatever the order the processes run in.
 A local variable around input or output (as a `for` loop's index is) stays a
 scope of the process (`NProc.scope`). Two processes may assign items of one array,
 each in its own copy; when they have run, the array has from each copy the items
-that its process assigned, and an item that two assigned is an error (`clash`). `√c` is the book's timed check, `T r + 1 ≤ t`:
+that its process assigned, and an item that two assigned is an error (`clash`).
+`√c` is the book's timed check, `T r + 1 ≤ t`:
 the parser puts a check (`NProc.check`) before the statement that reads it, which
 keeps the answer in a hidden variable; the check waits until the answer is
 settled, whatever the speed of the other processes. Not yet expressible in a

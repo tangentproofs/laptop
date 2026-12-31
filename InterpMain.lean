@@ -946,9 +946,7 @@ def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
           | none => true
         | .error _ => true
       else
-        match netOutcome true setNames ts st o.fuel o.fuel true with
-        | .ok n => n.status == .running || out.status == .running || out.clash.isSome || out.agrees n
-        | .error _ => true
+        out.agreesNet (netOutcome true setNames ts st o.fuel o.fuel true)
     if !agrees then
       IO.eprintln "interp --b4: warning: some value left 32 bits, some index left its array, \
         or = or mod had a real where b4 needs an integer, so the machine's result is not \

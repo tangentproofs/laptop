@@ -1337,6 +1337,14 @@ def B4Outcome.agrees (b : B4Outcome) (o : NetOutcome) : Bool :=
   b.arraysAre (fun n => o.vars.lookup n) &&
   b.scripts == o.scripts.map (fun (n, l) => (n, l.map fun (v, t) => (v.b4Int, t.toNat)))
 
+/-- Whether a run on b4 agrees with what `netOutcome` gives for the same program, as far
+as the two can be compared: one that ran out of fuel cannot. Both find that two
+processes assigned one item, or neither does. -/
+def B4Outcome.agreesNet (b : B4Outcome) (r : Except String NetOutcome) : Bool :=
+  b.status == .running || match r with
+    | .ok n => n.status == .running || b.agrees n
+    | .error e => b.clash.isSome || !e.startsWith "both processes of a || assign "
+
 /-- Whether a run of a single program on b4 shows what the interpreter computed. -/
 def B4Outcome.agreesWith (b : B4Outcome) (names : List String) (s : St) : Bool :=
   b.status == .halted &&
@@ -1481,6 +1489,14 @@ def networkItemsAre : String × Bool × Value × String × Except String (List (
       | _, _, _ => false
 
 #guard networkItemTests.all networkItemsAre
+
+-- A value that leaves 32 bits can make only one of the two find a clash: they then disagree.
+#guard [("A 1:= 1 || A 1:= 2", true), ("A 0:= 1 || A 1:= 2", true),
+    ("(i:= 65536 * 65536. if i = 0 then A 1:= 1 else A 0:= 1 fi) || A 1:= 2", false),
+    ("(i:= 65536 * 65536. if i = 0 then A 0:= 1 else A 1:= 1 fi) || A 1:= 2", false)].all fun (src, want) =>
+  let start := initWith [(0, .list [.int 0, .int 0])]
+  (readToks src).toOption.any fun ts => (b4Outcome ["A"] ts start 1000).toOption.any fun b =>
+    b.agreesNet (netOutcome true ["A"] ts start 100 100 true) == want
 
 -- A machine that stops at an index outside its array has not assigned that item.
 #guard (readToks "A 5:= 1 || A 5:= 2").toOption.any fun ts =>
