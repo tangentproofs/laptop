@@ -176,7 +176,7 @@ private def symbols : List (List Char × Tok) :=
     ("=".toList, .op .eq), ("<".toList, .op .lt), (">".toList, .op .gt),
     ("+".toList, .op .add), ("-".toList, .op .sub),
     ("–".toList, .op .sub), ("−".toList, .op .sub),
-    ("×".toList, .op .mul), ("*".toList, .op .mul), ("^".toList, .op .pow),
+    ("/".toList, .op .rdiv), ("×".toList, .op .mul), ("*".toList, .op .mul), ("^".toList, .op .pow),
     ("¬".toList, .neg), ("~".toList, .neg),
     ("⊤".toList, .top), ("⊥".toList, .bot),
     ("(".toList, .lpar), (")".toList, .rpar), (",".toList, .comma),
@@ -228,7 +228,7 @@ private def opsAt : Nat → List BinOp
   | 5 => [.and]
   | 7 => [.eq, .ne, .lt, .gt, .le, .ge, .mem]
   | 8 => [.add, .sub]
-  | 9 => [.mul, .div]
+  | 9 => [.mul, .div, .rdiv]
   | _ => []
 
 /-- The result of parsing a prefix of a token list. -/

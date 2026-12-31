@@ -28,7 +28,7 @@ and two that do not substitute:
 
 * **vacuous quantifier**, which needs to know the domain is not empty —
   `∃v: d· b = b` and `∀v: d· b = b` when `v` does not
-  appear in `b`, for the domains `int`, `nat` and `bin`.
+  appear in `b`, for the domains `int`, `rat`, `nat` and `bin`.
 
 So these are *rules*: functions from the expression at a place of a line to the
 expressions that may replace it, all of them equalities. A rule is offered by the
@@ -148,10 +148,61 @@ def isPlain (p : Prog) : Expr → Bool
 
 /-- Names a declaration may not take: they already mean something. -/
 def reserved : List String :=
-  ["ok", "int", "nat", "bin", "bool", "div", "even", "odd", "log"]
+  ["ok", "rat", "int", "nat", "bin", "bool", "div", "even", "odd", "log"]
 
 /-- The domains the kernel and its Lean translation know. -/
-def domains : List Expr := [.var "int", .var "nat", .var "bin", .var "bool"]
+def domains : List Expr := [.var "rat", .var "int", .var "nat", .var "bin", .var "bool"]
+
+/-- The domain of a state variable, initial or final, at a place where `bound` are rebound, innermost first. -/
+def domainAt (p : Prog) (bound : List (String × Expr)) (x : String) : Option Expr :=
+  (bound.lookup x).or (p.state.findSome? fun (y, d) => if y == x || prime y == x then some d else none)
+
+/-- Whether the value of an expression is a rational number: it is built by `/`, or
+from a variable whose declared domain is `rat`. An identifier that has no declared
+domain is an integer, here and in the Lean translation (`ToLean.note`). A comparison
+of rationals is a boolean, so it is not rational itself (`rationalArith`); a power
+has the domain of its base; and `div`, `log` give integers. -/
+def rationalAt (p : Prog) (bound : List (String × Expr)) : Expr → Bool
+  | .var x => p.domainAt bound x == some (.var "rat")
+  | .bin .rdiv _ _ => true
+  | .bin .pow a _ => p.rationalAt bound a
+  | .bin .add a b | .bin .sub a b | .bin .mul a b | .cond _ a b =>
+      p.rationalAt bound a || p.rationalAt bound b
+  | _ => false
+
+/-- Whether arithmetic on `e` is arithmetic of rationals: `e` is a rational number,
+or a comparison with one. The kernel and the Lean translation both ask this, so that
+they use the same decision for a step. -/
+def rationalArith (p : Prog) (bound : List (String × Expr)) (e : Expr) : Bool :=
+  p.rationalAt bound e || match e with
+    | .bin .lt a b | .bin .gt a b | .bin .le a b | .bin .ge a b | .bin .eq a b
+    | .bin .ne a b => p.rationalAt bound a || p.rationalAt bound b
+    | _ => false
+
+/-- Whole-number operations and exponents cannot consume rational expressions.
+Coercion from integers to rationals is allowed; the reverse requires an explicit
+integrality theory, which is not part of this language. -/
+def numericWellFormed (p : Prog) (bound : List (String × Expr)) : Expr → Bool
+  | .bin .pow a b =>
+      !p.rationalAt bound b && p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .bin .div a b =>
+      !p.rationalAt bound a && !p.rationalAt bound b &&
+      p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .app _ a => !p.rationalAt bound a && p.numericWellFormed bound a
+  | .bin .assign (.var x) a =>
+      (p.domainAt bound x == some (.var "rat") || !p.rationalAt bound a) &&
+      p.numericWellFormed bound a
+  | .bin .mem a (.var d) =>
+      (d == "rat" || !p.rationalAt bound a) && p.numericWellFormed bound a
+  | .bin _ a b => p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .neg a => p.numericWellFormed bound a
+  | .cond c a b => p.numericWellFormed bound c && p.numericWellFormed bound a && p.numericWellFormed bound b
+  | .quant _ ids d b => p.numericWellFormed (ids.map (·, d) ++ bound) b
+  | _ => true
+
+/-- What is said of an expression that is not `numericWellFormed`. -/
+def illFormed : String :=
+  "a rational expression cannot be used as an integer, exponent or parity argument"
 
 /-- Declare state variables. This and `declareSpec` are the only ways a
 declaration is added, for a proof session and a calculation file alike.
@@ -171,12 +222,18 @@ def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
     -- A domain the translation does not know would be read as `int`, and the Lean
     -- theorem would not say what the calculation says.
     if !domains.contains d then
-      throw s!"‘{d.render}’ is not a domain Ampheck knows; it knows int, nat, bin and bool"
+      throw s!"‘{d.render}’ is not a domain Ampheck knows; it knows int, rat, nat, bin and bool"
     if v.isEmpty || reserved.contains v || v.any (fun c => c == '′' || c == '″' || c == '‴') then
       throw s!"‘{v}’ cannot be a state variable"
     if p.state.any (·.1 == v) then throw s!"‘{v}’ is already a state variable"
+    -- A theorem in force that uses the name without a declaration is about an integer,
+    -- and need not hold of a rational.
+    if d == .var "rat" && known.any (fun e => e.occurs v || e.occurs (prime v)) then
+      throw s!"a theorem in force uses ‘{v}’ as an integer; declare it before that theorem"
     if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
     p := { p with state := p.state ++ [(v, d)] }
+  -- A specification may use a name before its declaration, as an integer.
+  if p.specs.any fun (_, e) => !p.numericWellFormed [] e then throw illFormed
   return p
 
 /-- Name a specification. The name must be new to everything in force: a
@@ -195,6 +252,7 @@ def declareSpec (p : Prog) (known : List Expr) (name : String) (body : Expr) :
       specification before it"
   if body.occurs name || p.specs.any (·.2.occurs name) then
     throw s!"the definition of ‘{name}’ would be circular"
+  if !p.numericWellFormed [] body then throw illFormed
   return { p with specs := p.specs ++ [(name, body)] }
 
 /-- The state variables and then their primes: the parameters of a named
@@ -208,16 +266,14 @@ state. Programming notation is about the whole state. -/
 def saysPast (p : Prog) (names : List String) (e : Expr) : Bool :=
   !e.vars.any names.contains && (p.isPlain e || !p.params.any names.contains)
 
-/-- The domain of a state variable, initial or final, at a place where `bound` are rebound, innermost first. -/
-def domainAt (p : Prog) (bound : List (String × Expr)) (x : String) : Option Expr :=
-  (bound.lookup x).or (p.state.findSome? fun (y, d) => if y == x || prime y == x then some d else none)
-
-/-- Whether an expression is certainly an element of a domain: anything is an
-`int` or a `bin`, as far as the kernel's expressions go, and a `nat` expression
+/-- Whether an expression is certainly an element of a domain: rational
+expressions may stay in `rat`, while an
+`int` assignment cannot consume a rational expression. A `nat` expression
 built from numerals and `nat` variables by `+`, `×` and `div` is a `nat`,
 and so is every `log`. `bound` are the names rebound at the place of `e`. -/
 def staysIn (p : Prog) (d : Expr) (e : Expr) (bound : List (String × Expr) := []) : Bool :=
-  d != .var "nat" || natExpr e
+  if d == .var "int" then !p.rationalAt bound e
+  else d != .var "nat" || natExpr e
 where
   natExpr : Expr → Bool
     | .num _ => true
@@ -251,8 +307,8 @@ def exPrefix : Expr → List (List String × Expr) × Expr
 
 /-- The one-point rule on `∃v: d· b`: when a conjunct of `b` is `v = e` or
 `e = v` with `v` not in `e`, the quantifier over `v` goes, `e` replaces `v`, and
-`e: d` is kept unless the domain is `int` (where every number expression is
-an element).
+`e: d` is kept unless the domain is `int` or `rat` (where every well-typed number
+expression is an element).
 
 A run of existentials `∃v: d· ∃w: d′· b` is read as one quantifier — the
 order of existentials does not matter — so `v` may be pinned by a conjunct of
@@ -274,7 +330,7 @@ def onePointAll (e : Expr) : List (Nat × String × Nat × Expr × Expr) :=
           | _ => none
         if bound.any (t.occurs ·) then none
         let rest := (cs.eraseIdx i).map (Expr.subst [(v, t)])
-        let mem := if d == .var "int" then [] else [Expr.bin .mem t d]
+        let mem := if d == .var "int" || d == .var "rat" then [] else [Expr.bin .mem t d]
         let inner := Expr.conj (mem ++ rest)
         let pre' := (pre.set layer (ids.erase v, d)).filter (!·.1.isEmpty)
         some (layer, v, i, t, pre'.foldr (fun (ids', d') acc => .quant .ex ids' d' acc) inner)
@@ -310,13 +366,13 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
   | .ok, .var "ok" => if p.state.isEmpty then [] else [p.okBody]
   | .ok, e => if !p.state.isEmpty && e == p.okBody then [.var "ok"] else []
   | .assignment, .bin .assign (.var x) v =>
-      if p.state.any (·.1 == x) then [p.assignBody x v] else []
+      if p.state.any (·.1 == x) && p.numericWellFormed bound (.bin .assign (.var x) v) then [p.assignBody x v] else []
   | .seq, .bin .seq a b =>
       if p.isPlain a && p.isPlain b && !p.state.isEmpty then [p.seqBody a b] else []
   | .substitution, .bin .seq (.bin .assign (.var x) v) b =>
       match p.state.lookup x with
       | some d =>
-          if !p.isPlain b then [] else
+          if !p.isPlain b || !p.numericWellFormed bound (.bin .assign (.var x) v) then [] else
           -- Over a domain that the expression may leave, the assignment has no
           -- final state at all when it does, so its membership stays as a
           -- conjunct: over `nat`, `m:= m–1. P` is `m–1: nat ∧ P` with `m–1` for
@@ -324,7 +380,11 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
           if p.staysIn d v bound then [b.subst [(x, v)]]
           else [.bin .and (.bin .mem v d) (b.subst [(x, v)])]
       | none => []
-  | .onePoint, e => onePoint e
+  | .onePoint, e =>
+      let (pre, _) := exPrefix e
+      (onePointAll e).filterMap fun (layer, _, _, t, result) =>
+        let d := (pre[layer]!).2
+        if d != .var "rat" && p.rationalAt bound t then none else some result
   -- A state variable, initial or final, is an element of its domain.
   | .domain, .bin .mem (.var x) d =>
       if p.state.any fun (y, d') => (y == x || prime y == x) && (bound.lookup x).getD d' == d then
@@ -332,7 +392,7 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
   -- A domain the kernel knows is not empty, so a quantifier over it that binds
   -- nothing the body mentions can go.
   | .vacuous, .quant k ids d b =>
-      if [Expr.var "int", .var "nat", .var "bin"].contains d then
+      if [Expr.var "rat", .var "int", .var "nat", .var "bin"].contains d then
         let used := ids.filter (b.occurs ·)
         if used.length == ids.length then []
         else if used.isEmpty then [b] else [.quant k used d b]

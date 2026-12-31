@@ -1,6 +1,6 @@
 # Fast exponentiation in Ampheck
 
-**Yes, Ampheck checks this example, for whole numbers.** Issue #59 asked if it could. At that time
+**Yes, Ampheck checks the result refinements with rational bases.** Issue #59 asked if it could. At that time
 (commit b4dcd8b) it could not write `z' = x^y`. It was extended for this video.
 
 | File | What it proves | Calculations |
@@ -23,13 +23,15 @@ steps again in Lean, from the law twins and the rule tactics, with no automation
 - `power.laws`: powers, squares and halves, parity, and the logarithm. `refinement.laws`: refinement by
   cases, and portation for `<=`. Each law has a proved twin in Lean.
 - A law can have a condition, such as `even y`. Ampheck must find it in the context, or it refuses the step.
-- A domain that Ampheck does not know is refused. Before, `state x: rat` was accepted and then meant `int`.
+- Mixed rational and natural state: the result calculation uses `state x: rat`, `state z: rat`,
+  `state y: nat` and `state t: nat`. Rational arithmetic uses `/` for division by a numeral;
+  `div` remains the whole-number quotient. The Lean translation uses `Rat` for the base and
+  accumulator, with rational twins of the power laws. Both FastExp calculations enforce zero
+  automation during their Lean build.
+- A domain that Ampheck does not know is refused.
 
 ## What Ampheck still cannot do
 
-- **Rational numbers.** Hehner's `x` and `z` are rational. Here they are integers. Lean has a separate
-  proof of each refinement for rational numbers, in `Aptop/Examples/FastExp`.
-  [Issue #80](https://github.com/tangentproofs/laptop/issues/80).
 - **The join of result and time** (s34). Lean proves it. Ampheck has a calculation for each part, but not for
   `P /\ Time`. [Issue #81](https://github.com/tangentproofs/laptop/issues/81).
 - **The exact time**, `t' = t + log y`. Nobody proved it here. It was only run, for `y` up to 999.

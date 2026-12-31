@@ -14,8 +14,9 @@ link per line of the calculation.
 ## The translation
 
 Each identifier becomes a universally quantified variable of the theorem, typed
-by how the calculation uses it: `Prop` when it is boolean, `Int` when it is a
-number. The operators become their Lean counterparts:
+by how the calculation uses it: `Prop` for booleans, `Int` for integers and
+naturals, and `Rat` for declared rationals. Integer expressions may be lifted
+into rational arithmetic. The operators become their Lean counterparts:
 
 | aPToP | Lean, boolean | Lean, number |
 | ----- | ------------- | ------------ |
@@ -26,7 +27,9 @@ number. The operators become their Lean counterparts:
 | `< > ≤ ≥ + - ×` | | `< > ≤ ≥ + - *` |
 | `if c then a else b fi` | `(c → a) ∧ (¬c → b)` | `if c then a else b` |
 | `∀x: nat· b`, `∃x: nat· b` | `∀ x : Int, 0 ≤ x → b`, `∃ x : Int, 0 ≤ x ∧ b` | |
-| `x: nat`, `x: int` | `0 ≤ x`, `True` | |
+| `x: nat`, `x: int`, `x: rat` | `0 ≤ x`, `True`, `True` | |
+| `∀x: rat· b`, `∃x: rat· b` | `∀ x : Rat, b`, `∃ x : Rat, b` | |
+| `a/b`, `a div b` | | rational division, integer quotient |
 
 A margin `⇒` between two lines becomes `Ampheck.Calc.Imp`, which is `→`, a `⇐`
 becomes `Ampheck.Calc.Rimp`, the converse, and a boolean `=` becomes `↔`; number
@@ -59,13 +62,20 @@ certificate — a hint that names nothing the kernel knows — or whose
 certificate's proof Lean does not accept is proved by Lean's automation
 (`ampheck_step`) instead, and the command reports, for every theorem, how many
 steps came from the twins, how many from rule tactics and how many from
-automation, and why.
+automation, and why. With `ampheck.requireNoAutomation` enabled, any fallback
+is a build error.
 
 Finally the chain is turned into the claim, by the rule `Doc.outcome` uses: a
 chain `A = … = ⊤` or `A ⇐ … ⇐ ⊤` proves `A`, a chain `A = … = ⊥` or
 `A ⇒ … ⇒ ⊥` proves `¬A`, and any other chain proves `A op Z`.
 -/
 
+
+/-- Require generated calculations to use only their named laws and rules. -/
+register_option ampheck.requireNoAutomation : Bool := {
+  defValue := false
+  descr := "reject any generated Ampheck proof step that falls back to automation"
+}
 
 namespace Ampheck.ToLean
 
@@ -76,19 +86,45 @@ open _root_.Lean.Elab.Command (CommandElabM CommandElab elabCommand)
 settles them. -/
 abbrev Tys := List (String × Ty)
 
-/-- Record that `n` has type `t`, unless it already has one. -/
+/-- Record that `n` has type `t`, unless it already has one. Only a declaration
+makes an identifier rational: one that has no declared domain is an integer wherever
+it occurs, as `Prog.rationalAt` says, and is lifted in a rational place. Otherwise its
+type would depend on which occurrence is met first, and the kernel could use integer
+arithmetic for a variable that is rational in Lean. -/
 def note (n : String) (t : Ty) (env : Tys) : Tys :=
-  if (env.lookup n).isSome then env else (n, t) :: env
+  if (env.lookup n).isSome then env else (n, if t == .rational then .number else t) :: env
 
-/-- The type an expression has, from its operator or from what is known of its
-identifiers. -/
+/-- Infer the numeric domain recursively, keeping integer exponents separate. -/
 def tyIn (env : Tys) : Expr → Option Ty
-  | .var n => env.lookup n
+  | .var n | .mvar n => env.lookup n
+  | .bin .rdiv _ _ => some .rational
+  | .bin .pow a _ => tyIn env a |>.or (some .number)
+  | .bin .div _ _ | .app .log _ => some .number
+  | .bin o a b =>
+      if o == .add || o == .sub || o == .mul then
+        some (if tyIn env a == some .rational || tyIn env b == some .rational then .rational else .number)
+      else some o.resultTy
+  | .cond _ a b =>
+      if tyIn env a == some .rational || tyIn env b == some .rational then some .rational
+      else (tyIn env a).or (tyIn env b)
   | e => e.tyOf?
+
+/-- The type a binary operator's operands are translated at, in a place of type `ty`.
+One rational operand makes both rational. (The exponent of a power is an integer
+whatever this says.) -/
+def operandTyIn (env : Tys) (ty : Ty) (o : BinOp) (l r : Expr) : Ty :=
+  if o == .rdiv then .rational
+  else if o == .pow then (tyIn env l).getD ty
+  else if o == .div then .number
+  else if o.operandTy == some .number || o == .eq || o == .ne then
+    if ty == .rational || tyIn env l == some .rational || tyIn env r == some .rational then .rational
+    else (o.operandTy).getD ((tyIn env l).getD ((tyIn env r).getD .boolean))
+  else (o.operandTy).getD ((tyIn env l).getD ((tyIn env r).getD .boolean))
 
 /-- The type of the elements of a domain, when the kernel knows the domain. -/
 def domainTy : Expr → Option Ty
   | .var "nat" | .var "int" => some .number
+  | .var "rat" => some .rational
   | .var "bin" | .var "bool" => some .boolean
   | _ => none
 
@@ -150,6 +186,7 @@ structure Scope where
 def leanTy : Ty → CommandElabM Term
   | .boolean => `(Prop)
   | .number => `(Int)
+  | .rational => `(Rat)
 
 /-- The guard a domain puts on a variable of it: `0 ≤ x` for `nat`. -/
 def guard (d : Expr) (x : Term) : CommandElabM (Option Term) :=
@@ -182,8 +219,12 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       if sc.prog.specs.any (·.1 == n) then
         let args := sc.prog.params.map fun v => (ident (sc.name v) : Term)
         return ← `($(ident n) $(args.toArray)*)
-      return ident (sc.name n)
-  | .num n => `(($(quote n) : Int))
+      let x : Term := ident (sc.name n)
+      if ty == .rational && sc.env.lookup n == some .number then return ← `(($x : Rat))
+      return x
+  | .num n => do
+      let τ ← leanTy (if ty == .rational then .rational else .number)
+      `(($(quote n) : $τ))
   | .top => `(True)
   | .bot => `(False)
   | .neg a => do `(¬ $(← term sc .boolean a))
@@ -192,7 +233,9 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       match f with
       | .even => `($a % 2 = 0)
       | .odd => `($a % 2 = 1)
-      | .log => `(((Nat.log2 (Int.toNat $a) : Nat) : Int))
+      | .log =>
+          let v ← `(((Nat.log2 (Int.toNat $a) : Nat) : Int))
+          if ty == .rational then `(($v : Rat)) else pure v
   | .bin .assign (.var x) e => term sc .boolean (sc.prog.assignBody x e)
   | .bin .seq a b =>
       -- A chain of compositions is one chain whichever way the line brackets
@@ -202,27 +245,24 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       | (a', some b') => seqTerm sc a' b'
       | (_, none) => seqTerm sc a b
   | .bin o l r => do
-      let env := sc.env
-      let lt := match o.operandTy with
-        | some t => t
-        | none => (tyIn env l).getD ((tyIn env r).getD .boolean)
+      let lt := operandTyIn sc.env ty o l r
       if o == .mem then
         let x ← term sc .number l
         return ← match r with
           | .var "nat" => `(0 ≤ $x)
-          | .var "int" => `(True)
+          | .var "int" | .var "rat" => `(True)
           | d => throwError s!"Ampheck: no translation of the domain {d.render}"
       let a ← term sc lt l
-      let b ← term sc lt r
+      let b ← term sc (if o == .pow || o == .div then .number else lt) r
       match o, lt with
       | .and, _ => `($a ∧ $b)
       | .or, _ => `($a ∨ $b)
       | .imp, _ => `($a → $b)
       | .rimp, _ => `($b → $a)
       | .eq, .boolean => `(($a = $b))
-      | .eq, .number => `($a = $b)
+      | .eq, .number | .eq, .rational => `($a = $b)
       | .ne, .boolean => `(¬($a = $b))
-      | .ne, .number => `($a ≠ $b)
+      | .ne, .number | .ne, .rational => `($a ≠ $b)
       | .lt, _ => `($a < $b)
       | .gt, _ => `($a > $b)
       | .le, _ => `($a ≤ $b)
@@ -230,17 +270,22 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       | .add, _ => `($a + $b)
       | .sub, _ => `($a - $b)
       | .mul, _ => `($a * $b)
-      | .pow, _ => `($a ^ (Int.toNat $b))
-      | .div, _ => `($a / $b)
+      | .pow, _ =>
+          if ty == .rational && lt == .number then `((($a ^ (Int.toNat $b) : Int) : Rat))
+          else `($a ^ (Int.toNat $b))
+      | .div, _ =>
+          if ty == .rational then `((($a / $b : Int) : Rat)) else `($a / $b)
+      | .rdiv, _ => `($a / $b)
       | o, _ => throwError s!"Ampheck: no translation of ‘{o.symbol}’ here"
   | .cond c x y => do
       let c' ← term sc .boolean c
-      let t := (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
+      let t := if ty == .rational || tyIn sc.env x == some .rational || tyIn sc.env y == some .rational then .rational
+        else (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
       let x' ← term sc t x
       let y' ← term sc t y
       match t with
       | .boolean => `((($c' → $x') ∧ (¬$c' → $y')))
-      | .number => `((if $c' then $x' else $y'))
+      | .number | .rational => `((if $c' then $x' else $y'))
   | .quant k ids d b => do
       let dt ← match domainTy d with
         | some t => pure t
@@ -260,7 +305,11 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
       if n == holeName then
         if let some (h, args) := sc.hole then
           let as ← args.mapM fun v => term sc .boolean (.var v)
-          return ← `($h $(as.toArray)*)
+          let v ← `($h $(as.toArray)*)
+          -- An integer place in a rational expression.
+          if ty == .rational && sc.env.lookup holeName == some .number then
+            return ← `((($v : Int) : Rat))
+          return v
       throwError s!"Ampheck: a law variable ‘{n}’ is left in the proof"
 
 /-- `P. Q`: there is an intermediate state, which is `P`'s final state and
@@ -293,7 +342,7 @@ end
 def link (ty : Ty) (o : BinOp) (a b : Term) : CommandElabM Term :=
   match o, ty with
   | .eq, .boolean => `(($a ↔ $b))
-  | .eq, .number => `($a = $b)
+  | .eq, .number | .eq, .rational => `($a = $b)
   | .imp, _ => `(Ampheck.Calc.Imp $a $b)
   | .rimp, _ => `(Ampheck.Calc.Rimp $a $b)
   | .lt, _ => `($a < $b)
@@ -516,7 +565,7 @@ partial def reify (vs : List Expr) : Expr → CommandElabM Term
   | .bin .sub a b => do `(Lean.Grind.CommRing.Expr.sub $(← reify vs a) $(← reify vs b))
   | .bin .mul a b => do `(Lean.Grind.CommRing.Expr.mul $(← reify vs a) $(← reify vs b))
   | e => do
-      let some i := vs.idxOf? e | throwError s!"Ampheck: {e.render} is not an integer expression"
+      let some i := vs.idxOf? e | throwError s!"Ampheck: {e.render} is not a polynomial atom"
       `(Lean.Grind.CommRing.Expr.var $(quote i))
 
 /-- The context a reified expression is read in: its identifiers, as a
@@ -531,10 +580,106 @@ partial def rarray (ts : List Term) (lo : Nat := 0) : CommandElabM Term := do
       let r ← rarray (ts.drop half) (lo + half)
       `(Lean.RArray.branch $(quote (lo + half)) $l $r)
 
+/-- The proof accompanying literal denominator clearing. -/
+partial def clearDenomProof (sc : Scope) (e : Expr) : CommandElabM Term := do
+  let v ← term sc .rational e
+  match e with
+  | .bin .rdiv a (.num k) =>
+      if k == 0 then return ← `(Ampheck.Calc.Rational.zero $(← term sc .rational a))
+      let (n, d) := Arith.clearDenom a
+      `(Ampheck.Calc.Rational.div $(← term sc .rational a) $(← term sc .rational n)
+          $(quote d) $(quote k) $(← clearDenomProof sc a))
+  | .bin o a b =>
+      if o == .add || o == .sub || o == .mul then
+        let (n, d) := Arith.clearDenom a
+        let (m, f) := Arith.clearDenom b
+        let a' ← term sc .rational a
+        let b' ← term sc .rational b
+        let n' ← term sc .rational n
+        let m' ← term sc .rational m
+        let ha ← clearDenomProof sc a
+        let hb ← clearDenomProof sc b
+        if o == .mul then
+          `(Ampheck.Calc.Rational.mul $a' $b' $n' $m' $(quote d) $(quote f) $ha $hb)
+        else
+          let id := mkIdent (if o == .add then ``Ampheck.Calc.Rational.add else ``Ampheck.Calc.Rational.sub)
+          `($id $a' $b' $n' $m' $(quote d) $(quote f) (by decide) (by decide) $ha $hb)
+      else `(Ampheck.Calc.Rational.atom $v)
+  | _ => `(Ampheck.Calc.Rational.atom $v)
+
+/-- Rational polynomial equality, proved by integer-denominator clearing and
+ring reflection. No proof search is used in a generated arithmetic certificate. -/
+def rationalRingProof (sc : Scope) (a b : Expr) : CommandElabM Term := do
+  let (n, d) := Arith.clearDenom a
+  let (m, e) := Arith.clearDenom b
+  let l := Expr.bin .mul n (.num e)
+  let r := Expr.bin .mul m (.num d)
+  let vs := (Arith.atoms l ++ Arith.atoms r).eraseDups
+  let ts ← vs.mapM fun v => term sc .rational v
+  let ctx ← if ts.isEmpty then `(Lean.RArray.leaf (0 : Rat)) else rarray ts
+  let ctx ← `(show Lean.RArray Rat from $ctx)
+  let hp ← `(Ampheck.Calc.ring_eq (ctx := $ctx) $(← reify vs l) $(← reify vs r) (by decide))
+  `(Ampheck.Calc.Rational.eq $(← term sc .rational a) $(← term sc .rational b)
+      $(← term sc .rational n) $(← term sc .rational m) $(quote d) $(quote e)
+      (by decide) (by decide) $(← clearDenomProof sc a) $(← clearDenomProof sc b) $hp)
+
+/-- Rational arithmetic certificates retain the dense-order comparison kind. -/
+def rationalArithLeaf (sc : Scope) (s t : Expr) (s' t' : Term) : CommandElabM Term := do
+  -- One side may be written with integers only (`x-x < 1` and `0 < 1`); its proof is
+  -- about the lifted side.
+  let lifted (pf : Term) : CommandElabM Term :=
+    `(show $s' = $t' by
+      first
+        | exact $pf
+        | exact Eq.trans (by ampheck_cast) (Eq.trans $pf (by ampheck_cast)))
+  let some how := Arith.rational s t | throwError "Ampheck: not rational arithmetic"
+  let norm (x : Expr) : CommandElabM Term := do
+    let .bin o a b := x | throwError "Ampheck: not a comparison"
+    let id := mkIdent (("Ampheck.Calc.Rational." ++
+      (match o with | .ge => "ge_norm" | .le => "le_norm" | .gt => "gt_norm" | .lt => "lt_norm" | .eq => "eq_norm" | _ => "ne_norm")).toName)
+    `($id $(← term sc .rational a) $(← term sc .rational b))
+  match how with
+  | .ring => `(show $s' = $t' from $(← rationalRingProof sc s t))
+  | .cmp neg =>
+      let some (kind, a) := Arith.ratCmp s | throwError "Ampheck: not a comparison"
+      let some (_, b) := Arith.ratCmp t | throwError "Ampheck: not a comparison"
+      let motive ← match kind with
+        | "ge" => `(fun (p : Rat) => 0 ≤ p)
+        | "gt" => `(fun (p : Rat) => 0 < p)
+        | "eq" => `(fun (p : Rat) => p = 0)
+        | _ => `(fun (p : Rat) => ¬(p = 0))
+      let mid ← if !neg then
+          `(congrArg $motive $(← rationalRingProof sc a b))
+        else
+          let id := mkIdent (if kind == "eq" then ``Ampheck.Calc.Rational.eq_zero_neg else ``Ampheck.Calc.Rational.ne_zero_neg)
+          let h ← rationalRingProof sc a (.bin .sub (.num 0) b)
+          `($id _ _ (Eq.trans $h (by simp only [Rat.sub_eq_add_neg, Rat.zero_add])))
+      lifted (← `(($(← norm s)).trans (($mid).trans ($(← norm t)).symm)))
+  | .ground v =>
+      let some (kind, a) := Arith.ratCmp s | throwError "Ampheck: not a comparison"
+      let (n, d) := Arith.clearDenom a
+      let some p := Arith.toPoly n | throwError "Ampheck: not a polynomial"
+      let c := (p.head?.map (·.2)).getD 0
+      let ce : Expr := if c ≥ 0 then .num c.toNat else .bin .sub (.num 0) (.num c.natAbs)
+      let ce := Expr.bin .rdiv ce (.num d)
+      let motive ← match kind with
+        | "ge" => `(fun (p : Rat) => 0 ≤ p)
+        | "gt" => `(fun (p : Rat) => 0 < p)
+        | "eq" => `(fun (p : Rat) => p = 0)
+        | _ => `(fun (p : Rat) => ¬(p = 0))
+      let canon ← `(($(← norm s)).trans (congrArg $motive $(← rationalRingProof sc a ce)))
+      if v then `(show $s' = $t' from ($canon).trans (eq_true (by decide +kernel)))
+      else `(show $s' = $t' from ($canon).trans (eq_false (by decide +kernel)))
+  | .taut => throwError "Ampheck: not arithmetic"
+
 /-- The proof that `s` is `t` by arithmetic (`Ampheck.Arith.arith`): the ring
 twin `Ampheck.Calc.ring_eq` on the two sides, or on the normal forms of two
 comparisons, or the value of a comparison of numerals. -/
 def arithLeaf (sc : Scope) (s t : Expr) (s' t' : Term) : CommandElabM Term := do
+  -- The kernel's own question (`Proof.decide`), asked of the same domains.
+  let bound := sc.env.map fun (v, t) => (v, Expr.var (if t == .rational then "rat" else "int"))
+  if sc.prog.rationalArith bound s || sc.prog.rationalArith bound t then
+    return ← rationalArithLeaf sc s t s' t'
   let some how := Arith.arith s t | throwError "Ampheck: not arithmetic"
   -- What the two sides are polynomials of: the atoms of the sides themselves, or
   -- of what the comparisons compare.
@@ -653,7 +798,10 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
     Expr → CommandElabM Term
   | .mvar m => do
       if m != holeName then throwError "Ampheck: not a context"
-      leaf sc facts
+      let pf ← leaf sc facts
+      if ty == .rational && sc.env.lookup holeName == some .number then
+        return ← `(congrArg (fun (n : Int) => (n : Rat)) $pf)
+      return pf
   | .bin .and l r => do
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
       if hasHole r then
@@ -692,10 +840,12 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         -- A condition gains nothing: plain congruence through it.
         let sub ← ctxEq sc facts (n + 1) leaf .boolean c
         let H := mkIdent `H
-        let body ← term { sc with hole := some (H, []) } ty (.cond (.mvar holeName) x y)
+        let body ← term { sc with hole := some (H, []), env := (holeName, .boolean) :: sc.env } ty
+          (.cond (.mvar holeName) x y)
         return ← `(congrArg (fun ($H : Prop) => $body) $sub)
       let h := mkIdent (Name.mkSimple s!"hctx{n}")
-      let t := (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
+      let t := if ty == .rational || tyIn sc.env x == some .rational || tyIn sc.env y == some .rational then .rational
+        else (tyIn sc.env x).getD ((tyIn sc.env y).getD ty)
       if t != .boolean then
         -- Between numbers it is Lean's own `if`.
         if hasHole x then
@@ -764,16 +914,15 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
         | e => (e, id)
       if child == e then throwError "Ampheck: no congruence here"
       let cty : Ty := match e with
-        | .bin o l r => match o.operandTy with
-          | some t => t
-          | none => (tyIn sc.env (if hasHole l then r else l)).getD
-              ((tyIn sc.env child).getD (if Arith.isNumberish child then .number else .boolean))
+        | .bin .pow l r => if hasHole r then .number else operandTyIn sc.env ty .pow l r
+        | .bin o l r => operandTyIn sc.env ty o l r
         | .app .. => .number
         | _ => .boolean
       let sub ← ctxEq sc facts (n + 1) leaf cty child
       let H := mkIdent `H
       let τ ← leanTy cty
-      let body ← term { sc with hole := some (H, []) } ty (rebuild (.mvar holeName))
+      let body ← term { sc with hole := some (H, []), env := (holeName, cty) :: sc.env } ty
+        (rebuild (.mvar holeName))
       `(congrArg (fun ($H : $τ) => $body) $sub)
 
 /-- What the twin of an earlier theorem is applied to: the identifiers it is
@@ -783,6 +932,51 @@ def theoremArgs (sc : Scope) (v : Variant) : CommandElabM (List Term) :=
     let isNat := sc.prog.state.any fun (y, d) => (y == x || prime y == x) && d == .var "nat"
     let a ← term sc .boolean (.var x)
     if isNat then return [a, ← `((by assumption))] else return [a]
+
+/-- The identifiers of `e` in a place only an integer may take: an exponent, an
+argument of `div`, a parity or a logarithm, or an element of `nat` or `int`. -/
+def intPlaces : Expr → List String
+  | .bin .pow a b => intPlaces a ++ b.vars
+  | .bin .div a b => a.vars ++ b.vars
+  | .app _ a => a.vars
+  | .bin .mem a (.var "rat") => intPlaces a
+  | .bin .mem a _ => a.vars
+  | .bin _ a b => intPlaces a ++ intPlaces b
+  | .neg a => intPlaces a
+  | .cond c a b => intPlaces c ++ intPlaces a ++ intPlaces b
+  | .quant _ _ _ b => intPlaces b
+  | _ => []
+
+/-- The law variables that may stand for a rational: the ones in no integer place. The
+rational twin of a law is stated with exactly these over `Rat`. -/
+def rationalVars (vars : List String) (parts : List Expr) : List String :=
+  let ints := parts.flatMap fun e => intPlaces (unMVar e)
+  vars.filter (!ints.contains ·)
+
+/-- The rational twin of the twin named `twin`, for the lists that have one. -/
+def rationalTwin? (twin : String) : Option String :=
+  if twin.startsWith "Ampheck.Twin.power." then
+    some (twin.replace "Ampheck.Twin.power." "Ampheck.Twin.rationalPower.")
+  else if twin.startsWith "Ampheck.Twin.number." then
+    some (twin.replace "Ampheck.Twin.number." "Ampheck.Twin.rationalNumber.")
+  else none
+
+/-- The twin of a law and what it is applied to, from the domains of the arguments: one
+rational argument takes the rational twin, whose other arguments are lifted. -/
+def instantiatedTwin (sc : Scope) (v : Variant) (σ : Subst) : CommandElabM (Name × List Term) := do
+  if v.vars.isEmpty then return (v.twin.toName, ← theoremArgs sc v)
+  let parts := [v.lhs, v.rhs] ++ v.premise.toList
+  let lawEnv := theoremTys [] (parts.map unMVar)
+  let rats := rationalVars v.vars parts
+  let anyRat := v.vars.any fun x => (σ.lookup x).any fun e => tyIn sc.env e == some .rational
+  let (name, rats) := match rationalTwin? v.twin with
+    | some n => if anyRat then (n, rats) else (v.twin, [])
+    | none => (v.twin, [])
+  let args ← v.vars.mapM fun x => do
+    let some e := σ.lookup x | throwError s!"Ampheck: {v.law} leaves {x} unbound"
+    term sc (if rats.contains x then .rational
+      else (tyIn sc.env e).getD ((lawEnv.lookup x).getD .boolean)) e
+  return (name.toName, args)
 
 /-- The Lean proof of one application of a law or rule, as a link from `a` to
 `b` (the line the certificate wrote, or the written line it stands for) with
@@ -802,7 +996,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
   -- state when the place is written in programming notation.
   let progish := !(p.isPlain S && p.isPlain T)
   let fv := (S.vars ++ T.vars).filter fun n =>
-    n != "ok" && !p.specs.any (·.1 == n) && !["int", "nat", "bin", "bool"].contains n
+    n != "ok" && !p.specs.any (·.1 == n) && !["rat", "int", "nat", "bin", "bool"].contains n
   -- Only what is bound or renamed on the way to the place is abstracted: the
   -- theorem's own identifiers stay themselves, with their hypotheses (`0 ≤ n`
   -- for a natural state variable), which a step over `nat` may need.
@@ -816,9 +1010,21 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
   let natArgs := args.filter fun v =>
     natBound.contains v || p.state.any fun (x, d) => (x == v || prime x == v) && d == .var "nat"
   let scL : Scope := { env := argTys ++ env, prog := p }
-  let sty : Ty := match s.op.connTy with
-    | some t => t
-    | none => (tyIn scL.env S).getD ((tyIn scL.env T).getD .boolean)
+  let sty : Ty :=
+    if tyIn scL.env S == some .rational || tyIn scL.env T == some .rational then .rational
+    else match s.op.connTy with
+      | some t => t
+      | none => (tyIn scL.env S).getD ((tyIn scL.env T).getD .boolean)
+  -- The place has a type too, which its surroundings are translated by.
+  let sc := { sc with env := (holeName, sty) :: sc.env }
+  -- The line filled with `S` and with `T`, from the congruence `core`. Its sides may
+  -- lift an integer place or part that the lines, translated whole, do not.
+  let across (CS CT core : Term) : CommandElabM Term :=
+    if sty == .boolean then `((show $CS = $CT from $core)) else
+      `((show $CS = $CT by
+        first
+          | exact $core
+          | exact Eq.trans (by ampheck_cast) (Eq.trans $core (by ampheck_cast))))
   let S' ← term scL sty S
   let T' ← term scL sty T
   let binders ← argTys.mapM fun (v, t) => do return (ident v, ← leanTy t)
@@ -843,7 +1049,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
     let CS' ← term sc ty (fill S ctx)
     let CT' ← term sc ty (fill T ctx)
     let e ← `(Eq.trans (show $A' = $CS' by ampheck_ac)
-      (Eq.trans (show $CS' = $CT' from $core) (show $CT' = $B' by ampheck_ac)))
+      (Eq.trans $(← across CS' CT' core) (show $CT' = $B' by ampheck_ac)))
     let pf ← if ty == .boolean then `(Iff.of_eq $e) else pure e
     return (pf, How.twin)
   if let some v := s.variant then
@@ -872,10 +1078,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
       let σ := s.subst ++ c.bind
       let q := (v.premise.getD .top).instantiate σ
       return ← inContext (v.lhs.instantiate σ) fun sc' facts => do
-        let lawEnv := theoremTys [] [unMVar v.lhs, unMVar v.rhs, unMVar (v.premise.getD .top)]
-        let insts ← if v.vars.isEmpty then theoremArgs sc' v else v.vars.mapM fun x => do
-          let some e := σ.lookup x | throwError s!"Ampheck: {v.law} leaves {x} unbound"
-          term sc' ((tyIn sc'.env e).getD ((lawEnv.lookup x).getD .boolean)) e
+        let (twin, insts) ← instantiatedTwin sc' v σ
         let rec prove : Expr → CommandElabM Term
           | .bin .and l r => do `(And.intro $(← prove l) $(← prove r))
           | e => do
@@ -883,7 +1086,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
               | some (_, hf) => pure hf
               -- A `nat` expression is at least zero: the theorem's own hypotheses.
               | none => `((by ampheck_premise))
-        let inst ← `(($(mkIdent v.twin.toName) $(insts.toArray)* $(← prove q)))
+        let inst ← `(($(mkIdent twin) $(insts.toArray)* $(← prove q)))
         if v.kind == "condFlip" then `(($inst).symm) else pure inst
   let (leafProof, how, isEq, fwd) ← match s.rule, s.variant with
     | some .arith, _ =>
@@ -907,7 +1110,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
         let some (ids0, d0) := pre.head? | throwError "Ampheck: not a quantifier"
         if layer != 0 || ids0.head? != some v then
           throwError "Ampheck: one point on an inner quantifier"
-        let t' ← term scL .number t
+        let t' ← term scL ((domainTy d0).getD .number) t
         -- From a proof `hx` of the body under `∃v`, the proof of `v = t`.
         let rec conjCount : Expr → Nat
           | .bin .and l r => conjCount l + conjCount r
@@ -943,7 +1146,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
         pure (pf, How.rule, true, true)
     | some .domain, _ =>
         -- The theorem's own hypothesis that the variable is in its domain.
-        let pf ← `((show $S' = $T' from eq_true (by assumption)))
+        let pf ← `((show $S' = $T' from eq_true (by first | exact True.intro | assumption)))
         pure (pf, How.rule, true, true)
     | some _, _ =>
         let pf ← `((show $S' = $T' by ampheck_rule))
@@ -951,16 +1154,10 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
     | none, some v => do
         if v.twin.isEmpty then throwError s!"Ampheck: {v.law} has no Lean twin"
         let σ := s.subst ++ c.bind
-        let lawEnv := theoremTys [] [unMVar v.lhs, unMVar v.rhs] ++
-          (match v.premise with | some q => theoremTys [] [unMVar q] | none => [])
-        let insts ← if v.vars.isEmpty && !v.twinArgs.isEmpty then
-            -- An earlier theorem: its twin is applied to the identifiers it is
-            -- stated over, and their guards.
-            theoremArgs scL v
-          else v.vars.mapM fun x => do
-            let some e := σ.lookup x | throwError s!"Ampheck: {v.law} leaves {x} unbound"
-            term scL ((tyIn scL.env e).getD ((lawEnv.lookup x).getD .boolean)) e
-        let twinId := mkIdent v.twin.toName
+        -- (The twin of an earlier theorem is applied to the identifiers it is
+        -- stated over, and their guards.)
+        let (twin, insts) ← instantiatedTwin scL v σ
+        let twinId := mkIdent twin
         let inst ← `(($twinId $(insts.toArray)*))
         let inst ← if v.kind == "cond" || v.kind == "condFlip" then
             `(($inst (by ampheck_step))) else pure inst
@@ -1012,7 +1209,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
     let mpr ← mono leafEq sc false ctx
     let core ← `(propext (Iff.intro $mp $mpr))
     let e ← `(Eq.trans (show $A' = $CS' by ampheck_ac)
-      (Eq.trans (show $CS' = $CT' from $core) (show $CT' = $B' by ampheck_ac)))
+      (Eq.trans $(← across CS' CT' core) (show $CT' = $B' by ampheck_ac)))
     let pf ← if ty == .boolean then `(Iff.of_eq $e) else pure e
     return (pf, how)
   if isEq then
@@ -1024,7 +1221,7 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
       (← `($leafFn $(binders.toArray.map (·.1))*))
     let core ← `(congrArg (fun ($H : $τ) => $C') $funexts)
     let e ← `(Eq.trans (show $A' = $CS' by ampheck_ac)
-      (Eq.trans (show $CS' = $CT' from $core) (show $CT' = $B' by ampheck_ac)))
+      (Eq.trans $(← across CS' CT' core) (show $CT' = $B' by ampheck_ac)))
     let pf ← if ty == .boolean then `(Iff.of_eq $e) else pure e
     return (pf, how)
   else
@@ -1058,9 +1255,9 @@ def defineStep (name : Ident) (bs : Array (TSyntax `Lean.Parser.Term.bracketedBi
   let before := saved.messages.toList.filter (·.severity == .error) |>.length
   if errs.length > before then
     let msg ← (errs.drop before).head!.data.toString
+    set saved
     if (← IO.getEnv "AMPHECK_DEBUG").isSome then
       _root_.Lean.logInfo m!"certificate proof failed:\n{cmd}\n{msg}"
-    set saved
     return some ((msg.splitOn "\n").headD "")
   else return none
 
@@ -1116,7 +1313,10 @@ def stepProof (name : Ident) (args : Array Ident)
           | exact ($chain).mpr
           | exact Int.le_of_eq $chain
           | exact Int.le_of_eq ($chain).symm
-          | exact Int.le_of_lt $chain))
+          | exact Int.le_of_lt $chain
+          | exact Ampheck.Calc.rat_le_of_eq $chain
+          | exact Ampheck.Calc.rat_le_of_eq ($chain).symm
+          | exact Rat.le_of_lt $chain))
       let how := if hows.all (· == How.twin) then How.twin
         else if hows.any (· == How.rule) then How.rule else How.twin
       match ← defineStep name bs rel pf with
@@ -1175,6 +1375,9 @@ def theoremCmd (c : Checked) : CommandElabM (Syntax × List How) := do
     | .eq, .bot => if c.ty == .boolean then `(fun h => ($chain).mp h) else pure chain
     | .imp, .bot => `(fun h => ($chain) h)
     | _, _ => pure chain
+  -- A calculation with a rational line may prove a claim about integers.
+  let body ← if c.ty != .rational then pure body else
+    `((by first | exact $body | exact Eq.mp (by ampheck_cast) $body))
   let declName := mkIdent (Name.mkSimple (Proof.twinName t.name))
   let cmd ← `(open Classical in theorem $declName:ident $bs* : $claim := $body)
   return (cmd, proofs.map (·.2))
@@ -1222,6 +1425,8 @@ open _root_.Lean Elab Command in
           let tw := (hows.filter (· == How.twin)).length
           let ru := (hows.filter (· == How.rule)).length
           let au := hows.filterMap fun h => match h with | .auto w => some w | _ => none
+          if ampheck.requireNoAutomation.get (← getOptions) && !au.isEmpty then
+            throwError "{c.thm.name}: automation is forbidden: {String.intercalate "; " au}"
           logInfo m!"{c.summary}\nin Lean: {tw} from the laws' twins, {ru} by rule tactics, \
             {au.length} by automation{if au.isEmpty then "" else
               " (" ++ String.intercalate "; " au.eraseDups ++ ")"}"

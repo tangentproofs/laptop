@@ -1,9 +1,11 @@
 # Laws of powers, halves, parity and the binary logarithm: what a proof about
 # repeated squaring needs, not the whole of aPToP §11.3.2.
 #
-# The numbers are integers. 'y div 2' is the whole-number quotient, and 'log y'
+# The base x may be integer or rational; exponents and parity stay integer.
+# 'y div 2' is the whole-number quotient, and 'log y'
 # is the binary logarithm rounded down to a whole number, with 'log 0 = 0'.
-# Every law here has a Lean twin, 'Ampheck.Twin.power.lK', so each is proved.
+# Every law has integer and rational-base Lean twins: 'Ampheck.Twin.power.lK'
+# and 'Ampheck.Twin.rationalPower.lK', so each is proved in both domains.
 #
 # A law with '⟸' is conditional. Its premise must be in force where it is used:
 # as a fact of the context ('y > 0' beside it in a conjunction), or because an

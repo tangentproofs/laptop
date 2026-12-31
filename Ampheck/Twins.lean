@@ -26,8 +26,8 @@ open _root_.Lean.Elab.Command (CommandElabM CommandElab elabCommand)
 def lawTys (l : Law) : Tys := theoremTys [] [unMVar l.stmt]
 
 /-- The statement of a law's twin: `∀ vars, law`. -/
-def twinStatement (l : Law) : CommandElabM Term := do
-  let env := lawTys l
+def twinStatement (l : Law) (rational : List String := []) : CommandElabM Term := do
+  let env := (lawTys l).map fun (v, t) => (v, if rational.contains v && t == .number then .rational else t)
   let body ← term { env := env, prog := {} } .boolean (unMVar l.stmt)
   l.vars.foldrM (fun v acc => do
     let ty ← leanTy ((env.lookup v).getD .boolean)
@@ -47,14 +47,17 @@ where
 /-- `ampheck_twins boolean` states and proves the twin of every law of a shipped
 law list. -/
 syntax (name := ampheckTwins) "ampheck_twins " ident : command
+/-- `ampheck_rat_twins power` does the same with the law variables that may stand for a
+rational (`rationalVars`) over `Rat`. -/
+syntax (name := ampheckRatTwins) "ampheck_rat_twins " ident : command
 
 open _root_.Lean Elab Command in
-@[command_elab ampheckTwins] def elabAmpheckTwins : CommandElab := fun stx => do
+@[command_elab ampheckTwins, command_elab ampheckRatTwins] def elabAmpheckTwins : CommandElab := fun stx => do
   let list := stx[1].getId.toString
   let some laws := Proof.shipped list | throwError s!"no shipped law list ‘{list}’"
   for l in laws do
     if !twinnable l then continue
-    let st ← twinStatement l
+    let st ← twinStatement l (if stx.getKind == ``ampheckRatTwins then (rationalVars l.vars [l.stmt]) else [])
     let nm := mkIdent (Name.mkSimple ((l.twin.splitOn ".").getLast!))
     let doc := mkNode ``Lean.Parser.Command.docComment
       #[mkAtom "/--", mkAtom s!"{l.name}: {l.stmt.render} -/"]
@@ -82,6 +85,14 @@ namespace Ampheck.Twin.power
 ampheck_twins power
 end Ampheck.Twin.power
 
+namespace Ampheck.Twin.rationalNumber
+ampheck_rat_twins number
+end Ampheck.Twin.rationalNumber
+
+namespace Ampheck.Twin.rationalPower
+ampheck_rat_twins power
+end Ampheck.Twin.rationalPower
+
 namespace Ampheck.Twin.refinement
 ampheck_twins refinement
 end Ampheck.Twin.refinement
@@ -105,14 +116,16 @@ open _root_.Lean Elab Tactic in
   if laws.isEmpty then throwError s!"there is no law ‘{name}’ with a Lean twin"
   let mut alts : Array (TSyntax `tactic) := #[]
   for l in laws do
-    let id := mkIdent l.twin.toName
-    alts := alts ++ #[
-      ← `(tactic| (apply $id <;> assumption)),
-      ← `(tactic| (rw [$id:ident]; done)),
-      ← `(tactic| (rw [← $id:ident]; done)),
-      ← `(tactic| (simp only [$id:ident]; done)),
-      ← `(tactic| rw [$id:ident]),
-      ← `(tactic| rw [← $id:ident])]
+    let names := l.twin :: (rationalTwin? l.twin).toList
+    for name in names do
+      let id := mkIdent name.toName
+      alts := alts ++ #[
+        ← `(tactic| (apply $id <;> assumption)),
+        ← `(tactic| (rw [$id:ident]; done)),
+        ← `(tactic| (rw [← $id:ident]; done)),
+        ← `(tactic| (simp only [$id:ident]; done)),
+        ← `(tactic| rw [$id:ident]),
+        ← `(tactic| rw [← $id:ident])]
   let seqs ← alts.mapM fun a => `(Lean.Parser.Tactic.tacticSeq| $a:tactic)
   evalTactic (← `(tactic| first $[| $seqs]*))
 

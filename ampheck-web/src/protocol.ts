@@ -107,7 +107,7 @@ export interface StateView {
   started: boolean;
   focus: number;
   depth: number;
-  /** `'boolean'`, `'number'` or `''`. */
+  /** `'boolean'`, `'number'`, `'rational'` or `''`. */
   ty: string;
   /** The direction of the innermost open level, as written at its type. */
   dir: string;
