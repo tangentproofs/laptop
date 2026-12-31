@@ -389,9 +389,10 @@ Rational `/` is distinct from the integer quotient `div`. `arithmetic` clears
 literal denominators and proves polynomial identities by reflection; rational
 strict inequalities keep their strictness. Parity, logarithms, whole-number
 quotients, and power exponents require integers. An identifier that is not
-declared is an integer, and is lifted where it stands beside a rational. The power and number laws have
-integer and rational Lean twins. `Ampheck/Proofs/fastexp.calc` now checks over
-rationals, and its Lean module enforces `ampheck.requireNoAutomation`.
+declared is an integer, and is lifted where it stands beside a rational. The
+power and number laws have integer and rational Lean twins.
+`Ampheck/Proofs/fastexp.calc` checks over rationals, and its Lean module
+enforces `ampheck.requireNoAutomation`.
 
 Every law has a **Lean twin**, a theorem `Ampheck.Twin.boolean.l7` generated from
 the law file and proved by Lean, and the kernel records how it took each step.

@@ -232,6 +232,8 @@ def declareState (p : Prog) (known : List Expr) (vs : List (String × Expr)) :
       throw s!"a theorem in force uses ‘{v}’ as an integer; declare it before that theorem"
     if p.specs.any (·.1 == v) then throw s!"‘{v}’ is already a specification"
     p := { p with state := p.state ++ [(v, d)] }
+  -- A specification may use a name before its declaration, as an integer.
+  if p.specs.any fun (_, e) => !p.numericWellFormed [] e then throw illFormed
   return p
 
 /-- Name a specification. The name must be new to everything in force: a

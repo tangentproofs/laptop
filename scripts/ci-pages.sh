@@ -7,9 +7,9 @@ python3 scripts/test_fastexp_steps.py
 # The same for the dining philosophers.
 python3 scripts/test_dining_steps.py
 
-# Check Ampheck's rational arithmetic and FastExp certificates, including the
-# no-automation requirement, with a single Lean worker by default.
-LEAN_NUM_THREADS="${LEAN_80_THREADS:-1}" lake build Ampheck Ampheck.Replay.Power Ampheck.Replay.Rational
+# Check Ampheck, its replays and its command line, including the no-automation
+# requirement of the FastExp and rational certificates, with one Lean worker.
+LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck
 
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get

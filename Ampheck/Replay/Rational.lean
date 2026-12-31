@@ -58,6 +58,11 @@ private def under (d : String) : String :=
 private def rat : Prog := { state := [("x", .var "rat"), ("i", .var "int")] }
 #guard (rat.declareSpec [] "R" (.app .even (.var "x"))).toOption.isNone
 #guard (rat.declareSpec [] "R" (.app .even (.var "i"))).toOption.isSome
+-- Also when the specification comes before the declaration.
+private def late (d : String) : Except String Prog := do
+  (← ({} : Prog).declareSpec [] "R" (.app .even (.var "q"))).declareState [] [("q", .var d)]
+#guard (late "int").toOption.isSome
+#guard (late "rat").toOption.isNone
 private def start (e : Expr) : Except String Doc :=
   ({ prog := rat } : Doc).step (.start .boolean .same e)
 #guard (start (.app .even (.var "x"))).toOption.isNone
