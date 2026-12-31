@@ -1,4 +1,5 @@
 import Ampheck.Replay.Sessions
+import Ampheck.Replay.Suggestions
 
 /-!
 # Replays: conditional laws, the dialog, and the named forms
@@ -45,7 +46,9 @@ two differ in exactly the way the document says they should: writing `n` needs
 theorem bound_offers_discharged_and_gapped :
     ((conditionalSession.steps (bound.take 3)).toOption.map fun d =>
       (d.suggestions.filter (·.law == "upper bound")).map fun s => (s.op, s.result, s.premise))
-      = some [(.ge, var "n", none), (.ge, var "m", some (bin .le (num 0) (var "n")))] := by decide +kernel
+      = some [(.ge, var "n", none), (.ge, var "m", some (bin .le (num 0) (var "n")))] := by
+  simp only [Doc.filter_suggestions_eq]
+  decide +kernel
 
 /-- The conditional reading puts a *number* direction in the margin, so the
 boolean line cannot take it as a step of its own — but the line's main operands
@@ -64,7 +67,8 @@ theorem bound_reads_the_boolean_line_three_ways :
         [(Part.whole, bin .le (num 0) (var "m"), none),
          (Part.operand 1, bin .le (var "n") (var "n"), none),
          (Part.operand 1, bin .le (var "n") (var "m"), some (bin .le (num 0) (var "n")))] := by
-  decide
+  simp only [Doc.filter_suggestions_and]
+  decide +kernel
 
 /-- Taking it writes the line and leaves the warning sign on the line the step was
 taken from, with the premise recorded there as what would close it. -/
@@ -85,25 +89,6 @@ theorem gapped_writes_the_law_s_line :
       = some (some .ge, var "n", "upper bound") := by decide +kernel
 
 /-! ### The conditional reading at the boolean level -/
-
-/-- The conditional readings come last in every law the kernel ships with, which
-is what makes the dedup keep the reading that needs nothing. -/
-theorem conditional_variants_come_last :
-    (Laws.boolean ++ Laws.number).all (fun l =>
-      l.variants == l.variants.filter (·.premise.isNone)
-        ++ l.variants.filter (·.premise.isSome)) = true := by decide +kernel
-
-/-- Every conditional reading the *shipped boolean* laws offer is greyed until a
-variable is supplied. A monotonicity or transitivity law relates the line to a
-third formula that the line does not determine — `(a ⇒ b) ⇒ (a ∧ c ⇒ b ∧ c)` read
-from `a ∧ c` must be told what `b` is — so matching leaves a variable free and the
-kernel will not apply it unasked. That is the whole of the duplication guard's
-promise: the list a user reads down is the list they read before, and a row that
-needs telling says so. Saying it is the dialog box below (`Replay.dialog`). -/
-theorem shipped_boolean_conditional_readings_are_all_greyed :
-    ((session.steps
-        [.start .boolean .down (bin .and (var "x") (bin .and (var "y") (var "z")))]).toOption.map
-      conditionalRows) = some (true, true) := by decide +kernel
 
 /-- It proves the goal, with no gap and fully zoomed out: the premise was
 discharged, so nothing is left over. -/

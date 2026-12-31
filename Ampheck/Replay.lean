@@ -37,12 +37,13 @@ quantifiers `∀` and `∃`, where a law about `∀x: d· b` has to read a line 
 This module is the commands of each replay, the sessions built from laws written
 out here, and what can be checked about them cheaply. The replays that run
 against the *shipped* law lists (`Ampheck.Laws`) are checked in
-`Ampheck.Replay.Zoom`, `Ampheck.Replay.Focus`, `Ampheck.Replay.Conditional` and
-`Ampheck.Replay.Matching`, over the sessions of `Ampheck.Replay.Sessions`, and
+`Ampheck.Replay.Zoom`, `Ampheck.Replay.Focus`, `Ampheck.Replay.Conditional`,
+`Ampheck.Replay.ConditionalRows` and `Ampheck.Replay.Matching`, over the sessions of `Ampheck.Replay.Sessions`, and
 are built by `lake build AmpheckReplay` (part of the default `lake build`), not
 by `lake build ampheck`. Named steps match only the requested
-laws or rules, but checking the suggestion pane itself still requires matching
-every variant of every law at every place of a line. The separate target keeps
+laws or rules, and `Ampheck.Replay.Suggestions` proves in general what lets a
+check of the whole suggestion pane match one law name at a time. The matching is
+still over the shipped lists. The separate target keeps
 that cost out of the command-line build. The kernel checks the same theorems
 against the shipped lists. Importing `Ampheck.Laws` also brings in
 `Lean.Elab.Term` for its `lawFile%` elaborator, which this module does without.
