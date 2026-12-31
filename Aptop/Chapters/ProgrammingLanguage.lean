@@ -1671,6 +1671,13 @@ book's buffer, a three-stage pipeline, the deadlock, and the recursive doubler
 $`S ⇐ c?. d!\,2×c. S` on input from the command line. This extends
 {uses "interpreter_time"}[].
 
+Two processes may assign items of one array. Each has its own copy and a hidden
+list of the items it assigned; after the run, the array has from each copy the
+items listed, and an item that two processes assigned is an error, as in
+{uses "interpreter_concurrency"}[]. On b4 a hidden array of marks takes the place
+of the list. The theorems are about the processes' own stores; putting the final
+array together from them is checked by the self-test and not proved.
+
 The hand expansions of Chapter 9 come out of it: as networks,
 $`c!\,e \| (c?. x:= c)`, the buffer, and the mutual wait have exactly the
 behaviours their channel declarations were computed to have — $`x′=e ∧ t′=t+1`,

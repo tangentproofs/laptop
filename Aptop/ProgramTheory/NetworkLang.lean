@@ -19,7 +19,9 @@ between them becomes a chunk run in one step. The network is then run by
 semantics (`Network.runNet_correct`), whatever the order the processes run in.
 
 A local variable around input or output (as a `for` loop's index is) stays a
-scope of the process (`NProc.scope`). `√c` is the book's timed check, `T r + 1 ≤ t`:
+scope of the process (`NProc.scope`). Two processes may assign items of one array,
+each in its own copy; when they have run, the array has from each copy the items
+that its process assigned, and an item that two assigned is an error (`clash`). `√c` is the book's timed check, `T r + 1 ≤ t`:
 the parser puts a check (`NProc.check`) before the statement that reads it, which
 keeps the answer in a hidden variable; the check waits until the answer is
 settled, whatever the speed of the other processes. Not yet expressible in a
@@ -113,10 +115,13 @@ structure NetProgram where
   chans : List (String × ℕ × ℕ)
   /-- The variables each process may assign. -/
   owners : List (List ℕ)
+  /-- The arrays that two processes assign, each with the hidden variable that lists
+  the items a process assigned (`parseNetwork`). -/
+  shared : List (ℕ × ℕ) := []
 
 /-- The network a parsed program is, from the prestate `s`, which gives the
 input on the channels no process writes. -/
-def toNet (prog : Program) (chans : List (String × ℕ × ℕ)) (s : St) :
+def toNet (prog : Program) (chans : List (String × ℕ × ℕ)) (s : St) (shared : List (ℕ × ℕ) := []) :
     Except String NetProgram := do
   -- the variable that keeps each channel's `√c`
   let rdy := chans.map fun (c, _, _) => prog.names.idxOf ("#" ++ c ++ ".ready")
@@ -146,7 +151,8 @@ def toNet (prog : Program) (chans : List (String × ℕ × ℕ)) (s : St) :
         (⟨b, o, i⟩ : Proc ℕ Value),
       fun c => if outs.any (·.contains c) then [] else (script c).map fun v => (v, 0)⟩
     chans := chans
-    owners := ps.map (assigned lookW) }
+    owners := ps.map (assigned lookW)
+    shared := shared }
 
 /-- How a run of a network ended. -/
 inductive NetStatus where
@@ -166,12 +172,34 @@ def NetProgram.run (np : NetProgram) (prog : Program) (fuel rounds : ℕ) (s : S
   let c := runNet np.net fuel rounds (np.net.init s 0)
   (c, if c.done then .done else if (sweep np.net fuel c).2 then .running else .deadlock)
 
+/-- The stores of the processes that may assign a variable. -/
+def NetProgram.stores (np : NetProgram) (c : MCfg ℕ Value) (x : ℕ) : List St :=
+  (np.owners.zip c.ps).filterMap fun (o, pc) => if o.contains x then some pc.st.mem else none
+
 /-- A variable after the run: the value the process that may assign it has, or
-the initial one. -/
+the initial one. An array that more than one process may assign has the items each
+of them assigned. -/
 def NetProgram.value (np : NetProgram) (c : MCfg ℕ Value) (s : St) (x : ℕ) : Value :=
+  match np.shared.lookup x with
+  | some m =>
+    match np.stores c x with
+    | [] => s x
+    | f :: fs => fs.foldl (fun v g => takeItems v (g x) (g m)) (f x)
+  | none =>
   match np.owners.findIdx? (·.contains x) with
   | some i => (c.ps[i]?.map fun pc => pc.st.mem x).getD (s x)
   | none => s x
+
+/-- An item that is in two of the lists. -/
+def commonItems : List Value → Option Value
+  | [] => none
+  | p :: ps => (ps.findSome? (commonItem p)).orElse fun _ => commonItems ps
+
+/-- The item of an array that two processes both assigned, if there is one. The
+book's `P∧Q` then gives one variable two final values. -/
+def NetProgram.clash (np : NetProgram) (prog : Program) (c : MCfg ℕ Value) : Option String :=
+  np.shared.findSome? fun (x, m) =>
+    (commonItems ((np.stores c x).map (· m))).map (itemName prog.names x)
 
 /-- The time a run ends: when the last process does. -/
 def finishTime (c : MCfg ℕ Value) : ℕ∞ := c.ps.foldl (fun t pc => max t pc.st.t) 0
@@ -201,9 +229,14 @@ def NetProgram.outcome (np : NetProgram) (prog : Program) (fuel rounds : ℕ) (s
 def netOutcome (net : Bool) (names : List String) (ts : Toks) (s : St) (fuel rounds : ℕ)
     (float : Bool := false) :
     Except String NetOutcome := do
-  let prog ← parseToksMode net names ts float
-  let np ← toNet prog (chansOf names ts) s
-  .ok (np.outcome prog fuel rounds s)
+  let (prog, shared) ← parseNetwork net names ts float
+  let np ← toNet prog (chansOf names ts) s shared
+  match shared with
+  | [] => .ok (np.outcome prog fuel rounds s)
+  | _ =>
+    match np.clash prog (np.run prog fuel rounds s).1 with
+    | some i => .error s!"both processes of a || assign {i}"
+    | none => .ok (np.outcome prog fuel rounds s)
 
 namespace Demo
 
@@ -310,11 +343,29 @@ theorem poll_net :
       .ok ⟨.done, 4, [("n", .int 11)], [("c", [(.int 5, 1), (.int 6, 2)])]⟩ := by
   decide +kernel
 
+/-- `(A 0:= 7. c! 1) || (c?. A 1:= 9. x:= A 0)`: two processes that assign different
+items of one array. -/
+def netItemsSrc : String := "(A 0:= 7. c! 1) || (c?. A 1:= 9. x:= A 0)"
+
+/-- Its tokens. -/
+def netItemsToks : Toks :=
+  [.sym "(", .word "A", .num 0, .sym ":=", .num 7, .sym ".", .word "c", .sym "!", .num 1, .sym ")",
+   .sym "||", .sym "(", .word "c", .sym "?", .sym ".", .word "A", .num 1, .sym ":=", .num 9, .sym ".",
+   .word "x", .sym ":=", .word "A", .num 0, .sym ")"]
+
+/-- Each process assigns its own `A`, so the second one sees `A 0` as it was, although
+the message came after the first one's assignment; the final `A` has both items. -/
+theorem netItems_net :
+    netOutcome false ["A"] netItemsToks (initWith [(0, .list [.int 0, .int 0])]) 100 100 =
+      .ok ⟨.done, 1, [("A", .list [.int 7, .int 9]), ("x", .int 0)], [("c", [(.int 1, 0)])]⟩ := by
+  decide +kernel
+
 /-- The networks the self-test checks the tokenizer on. -/
 def netSelfTests : List (String × String × Toks) :=
   [("sendRecv", sendRecvSrc, sendRecvToks), ("buffer", bufferSrc, bufferToks),
    ("deadlock", deadlockSrc, deadlockToks), ("doubler", doublerSrc, doublerToks),
-   ("pipeline", pipelineSrc, pipelineToks), ("poll", pollSrc, pollToks)]
+   ("pipeline", pipelineSrc, pipelineToks), ("poll", pollSrc, pollToks),
+   ("netItems", netItemsSrc, netItemsToks)]
 
 end Demo
 

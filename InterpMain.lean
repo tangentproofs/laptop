@@ -102,7 +102,8 @@ usage: interp [options] [file]
   --net              run as a network of communicating processes (Chapter 9),
                      as is done anyway when the program has channels and a ||:
                      each process has its own variables, communicates only on
-                     channels, and a message takes one unit of time
+                     channels, and a message takes one unit of time; two may
+                     assign different items of one array
   --check            test the run: each call of a specification such as
                      z' = z*x^y must end in a state that satisfies it (not for
                      a network, and not with --b4 or --b4-code)
@@ -202,8 +203,10 @@ A program with channels and a || (or any program, with --net) is a network
 each with its own variables, and communicate only on channels, each written by
 one process; a message arrives one unit of time after it is sent. A run prints
 the final variables, the time, and each channel's messages with the times they
-were sent; when every unfinished process waits for input that never comes, it
-is a deadlock, and the time is ∞.
+were sent. Two processes may assign items of one array, each in its own copy: the
+final array has the items each assigned, and if two assigned the same item there is
+no poststate. A || inside a process may not do so. When every unfinished process
+waits for input that never comes, it is a deadlock, and the time is ∞.
 
 Values are rationals, binaries (⊤, ⊥) and lists ([3; 1; 2]); a variable never
 assigned is 0. '.' is sequential composition and binds loosest, so
@@ -814,12 +817,16 @@ def runSelfTest : IO UInt32 := do
     | .error e, _ | _, .error e => IO.eprintln s!"FAIL  {name}: {e}"; bad := bad + 1
   for (name, _, toks) in Lang.Demo.netSelfTests do
     let start : St := if name == "doubler" then Function.update init 0 (.list [.int 1, .int 2, .int 5]) else init
-    if name == "doubler" then continue
+    if name == "doubler" || name == "netItems" then continue
     match netOutcome false [] toks start 1000 1000 true, b4Outcome [] toks start 10000 with
     | .ok o, .ok b =>
       if b.agrees o then IO.println s!"ok    {name}: the b4 swarm computes what the network machine does"
       else IO.eprintln s!"FAIL  {name}: the b4 swarm and the network machine differ"; bad := bad + 1
     | _, _ => IO.eprintln s!"FAIL  {name}: does not run on both"; bad := bad + 1
+  for t in Lang.Demo.networkItemTests do
+    let name := t.1
+    if Lang.Demo.networkItemsAre t then IO.println s!"ok    {name}: the network machine and b4 give what they must"
+    else IO.eprintln s!"FAIL  {name}: the network machine or b4 gives something else"; bad := bad + 1
   for (name, o, src, want) in clashTests ++ checkTests ++ ratTests do
     match reportSource o src with
     | .ok got =>
@@ -842,9 +849,9 @@ def runSelfTest : IO UInt32 := do
 /-- Run a network and print what it does. -/
 def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
   let parsed := do
-    let prog ← parseToksMode true setNames ts
+    let (prog, shared) ← parseNetwork true setNames ts
     let (names, st) ← initialState prog.names o.sets
-    let np ← toNet prog (chansOf setNames ts) st
+    let np ← toNet prog (chansOf setNames ts) st shared
     return (prog, names, st, np)
   match parsed with
   | .error e =>
@@ -852,6 +859,9 @@ def runNetwork (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 :=
     return 1
   | .ok (prog, _, st, np) =>
     let (c, status) := np.run prog o.fuel o.fuel st
+    if let some i := np.clash prog c then
+      IO.eprintln s!"interp: both processes of a || assign {i}"
+      return 2
     let out := np.outcome prog o.fuel o.fuel st
     let vars := ", ".intercalate (out.vars.map fun (w, v) => s!"{w} = {v.render}")
     let time := match status with
@@ -937,12 +947,15 @@ def runB4 (o : Options) (setNames : List String) (ts : Toks) : IO UInt32 := do
         | .error _ => true
       else
         match netOutcome true setNames ts st o.fuel o.fuel true with
-        | .ok n => n.status == .running || out.status == .running || out.agrees n
+        | .ok n => n.status == .running || out.status == .running || out.clash.isSome || out.agrees n
         | .error _ => true
     if !agrees then
       IO.eprintln "interp --b4: warning: some value left 32 bits, some index left its array, \
         or = or mod had a real where b4 needs an integer, so the machine's result is not \
         the language's (the compiler is proved correct only within 32 bits and within the arrays)"
+    if let some i := out.clash then
+      IO.eprintln s!"interp --b4: both processes of a || assign {i}"
+      return 2
     if out.status == .full then
       IO.println "no room for more choice points: the search keeps more than b4's memory holds"
       return 2
