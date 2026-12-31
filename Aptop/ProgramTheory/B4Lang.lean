@@ -1473,7 +1473,7 @@ def networkItemsAre : String × Bool × Value × String × Except String (List (
     | .error _ => false
     | .ok ts =>
       let start := initWith [(0, a)]
-      match netOutcome net ["A"] ts start 1000 1000, b4Outcome ["A"] ts start 100000, want with
+      match netOutcome net ["A"] ts start 1000 1000 true, b4Outcome ["A"] ts start 100000, want with
       | .ok n, .ok b, .ok vars => n.status == .done && n.vars == vars && b.agrees n
       -- b4 finds a clash when the machines have run, and other errors before
       | .error e, .ok b, .error m => e == m && b.clash.any fun i => m == s!"both processes of a || assign {i}"
