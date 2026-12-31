@@ -159,8 +159,7 @@ def isPlain (p : Prog) : Expr → Bool
   | _ => true
 
 /-- Names a declaration may not take: they already mean something. -/
-def reserved : List String :=
-  ["ok", "rat", "int", "nat", "bin", "bool", "div", "even", "odd", "log"]
+def reserved : List String := Expr.reservedNames
 
 /-- The domains the kernel and its Lean translation know. -/
 def domains : List Expr := [.var "rat", .var "int", .var "nat", .var "bin", .var "bool"]
@@ -420,9 +419,8 @@ def rules (p : Prog) : List Rule :=
   (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .substitution, .parts, .onePoint, .vacuous, .domain])
     ++ p.specs.map (.definition ·.1)
 
-/-- What a rule may replace the expression `e` with, at a place where `bound` are
-rebound; every result is equal to `e`. -/
-def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Expr
+/-- `apply`, where no name with a fixed meaning is rebound. -/
+def applyHere (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Expr
   | .ok, .var "ok" => if p.state.isEmpty then [] else [p.okBody]
   | .ok, e => if !p.state.isEmpty && e == p.okBody then [.var "ok"] else []
   | .assignment, .bin .assign (.var x) v =>
@@ -447,15 +445,13 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
         let d := (pre[layer]!).2
         if d != .var "rat" && p.rationalAt bound t then none else some result
   -- A variable is an element of its domain, and a binary expression is an element
-  -- of `bin`, which has the other name `bool`. The name of the domain must mean the
-  -- domain: a quantifier may bind it on the way in.
+  -- of `bin`, which has the other name `bool`.
   | .domain, .bin .mem e d =>
       let ofDomain := match e with
         | .var x => p.domainAt bound x == some d
         | _ => false
       let binary := (d == .var "bin" || d == .var "bool") && p.isBinary bound e
-      let known := domains.contains d && !bound.any fun (n, _) => d == .var n
-      if known && (ofDomain || binary) then [.top] else []
+      if domains.contains d && (ofDomain || binary) then [.top] else []
   -- A domain the kernel knows is not empty, so a quantifier over it that binds
   -- nothing the body mentions can go.
   | .vacuous, .quant k ids d b =>
@@ -469,6 +465,17 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
       | some body => if e == .var n then [body] else if e == body then [.var n] else []
       | none => []
   | _, _ => []
+
+/-- What a rule may replace the expression `e` with, at a place where `bound` are
+rebound; every result is equal to `e`.
+
+A rule reads `ok`, the domains and the named specifications by name. Below a
+quantifier that binds such a name it means something else, there and in the domain of
+every variable bound further in, so no rule is applied there. The parser refuses to
+bind a reserved name; it does not know the specifications. -/
+def apply (p : Prog) (bound : List (String × Expr)) (r : Rule) (e : Expr) : List Expr :=
+  if bound.any fun (n, _) => reserved.contains n || p.specs.any (·.1 == n) then []
+  else p.applyHere bound r e
 
 end Prog
 end Ampheck

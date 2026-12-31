@@ -50,10 +50,31 @@ def takes (a hint b : String) : Bool :=
 #guard !takes "∀c: int· c: bin" "domain" "∀c: int· ⊤"
 #guard !takes "∀c: bin· ∃c: int· c: bin" "domain" "∀c: bin· ∃c: int· ⊤"
 #guard takes "∀c: int· ∃c: bin· c: bin" "domain" "∀c: int· ∃c: bin· ⊤"
--- A quantifier can bind the name of a domain, which is then not the domain.
+-- A name that already means something cannot be bound: below such a binder it would mean
+-- something else, also in the domain of a variable that is bound further in.
+#guard ["ok", "rat", "int", "nat", "bin", "bool"].all fun n =>
+  (Parser.expr s!"∀{n}: p· {n}").toOption.isNone && (Parser.expr s!"∃x, {n}: p· x").toOption.isNone
+#guard (Parser.expr "∀binary: int· binary > 0").toOption.isSome
+#guard !takes "∀bin: int· ∀x: bin· x: bool" "domain" "∀bin: int· ∀x: bin· ⊤"
 #guard !takes "∀x: p· ∀p: nat· x: p" "domain" "∀x: p· ∀p: nat· ⊤"
 #guard !takes "∀bin: int· ⊥: bin" "domain" "∀bin: int· ⊤"
 #guard !takes "∀bin: int· c: bin" "domain" "∀bin: int· ⊤"
+
+/-- What `rule` makes of `e` where `bound` are rebound, innermost first, without the parser. -/
+def below (bound : List (String × Expr)) (rule : Rule) (e : Expr) : Nat :=
+  (Prog.apply { state := [("c", .var "bin")], specs := [("R", .var "c")] } bound rule e).length
+
+-- The rules do not rely on the parser for it. Each pair has the same place without the binder.
+#guard below [("x", .var "bin")] .domain (.bin .mem (.var "x") (.var "bool")) == 1
+#guard below [("x", .var "bin"), ("bin", .var "int")] .domain (.bin .mem (.var "x") (.var "bool")) == 0
+#guard below [] .domain (.bin .mem .bot (.var "bin")) == 1
+#guard below [("bin", .var "int")] .domain (.bin .mem .bot (.var "bin")) == 0
+#guard below [] .vacuous (.quant .all ["y"] (.var "nat") .bot) == 1
+#guard below [("nat", .var "p")] .vacuous (.quant .all ["y"] (.var "nat") .bot) == 0
+#guard below [] .ok (.var "ok") == 1
+#guard below [("ok", .var "bin")] .ok (.var "ok") == 0
+#guard below [] (.definition "R") (.var "R") == 1
+#guard below [("R", .var "bin")] (.definition "R") (.var "R") == 0
 -- The rule does not turn a false membership into `⊥` either.
 #guard !takes "0: bin" "domain" "⊥"
 -- A quantifier that is not vacuous stays.

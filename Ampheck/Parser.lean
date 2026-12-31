@@ -249,6 +249,9 @@ private def boundIds : List Tok → List String → Except String (List String �
       else .ok (acc.reverse, rest)
   | .ident n :: rest, acc =>
       if acc.contains n then .error s!"‘{n}’ is bound twice by the one quantifier"
+      -- `∀bin: int· ∀x: bin· …` would make `bin` another domain further in.
+      else if Expr.reservedNames.contains n then
+        .error s!"‘{n}’ already means something, so a quantifier cannot bind it"
       else boundIds rest (n :: acc)
   | .comma :: rest, acc => boundIds rest acc
   | .dot :: _, _ | .period :: _, _ =>
