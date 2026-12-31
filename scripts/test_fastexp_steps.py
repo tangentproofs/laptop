@@ -324,6 +324,25 @@ class Calculations(unittest.TestCase):
         with self.assertRaises(calculations.Unproved):
             self.book().find("P ⇐ y:= y-2. P")
 
+    def test_each_claim_is_what_its_calculation_proves(self):
+        # `=` binds more tightly than `∧`: `A = B ∧ C` is `(A = B) ∧ C`. So a claim that joins
+        # the first line to the last needs the wide `≡`, unless both are plain operands.
+        wide = {"=": "≡", "⇒": "⟹", "⇐": "⟸"}
+        def refuses(first, sign, last, claim):
+            bare = lambda text: re.sub(r"[()\s]", "", text)
+            if last == "⊤" and bare(claim) == bare(first):
+                return False
+            tight = not re.search("[∧∨⇒⇐⟸.]", first + last)
+            return bare(claim) not in [bare(first + s + last) for s in [wide[sign]] + [sign] * tight]
+        self.assertTrue(refuses("A", "=", "B ∧ C", "A = B ∧ C"))
+        self.assertFalse(refuses("A", "=", "B ∧ C", "A ≡ B ∧ C"))
+        for path in [*fs.CALCS, "Ampheck/Proofs/parts.calc"]:
+            for c in calculations.parse(path, read(path))[1]:
+                lines = [re.split(r"\s{2,}", l[4:])[0] for l in c.lines]
+                signs = {l[0] for l in c.lines[1:]} - {"="} or {"="}
+                self.assertEqual(len(signs), 1, c.name)
+                self.assertFalse(refuses(lines[0], signs.pop(), lines[-1], c.statement), c.name)
+
     def test_what_a_calculation_uses(self):
         b = self.book()
         self.assertEqual(["helper"], [c.name for c in b.uses(b.find("P ⇐ y:= y-1. P"))])

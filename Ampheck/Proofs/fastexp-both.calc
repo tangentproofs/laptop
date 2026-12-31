@@ -20,35 +20,35 @@ spec PosPT = y > 0 ⇒ z′ = z×x^y ∧ Time
 
 # --- Each specification is two parts ---------------------------------------
 
-theorem ZT parts: ZT = Z ∧ Start
+theorem ZT parts: ZT ≡ Z ∧ Start
     ZT                                              definition of ZT
 =   z′ = x^y ∧ Time                                 definition of Z, definition of Start
 =   Z ∧ Start
 
-theorem PT parts: PT = P ∧ Time
+theorem PT parts: PT ≡ P ∧ Time
     PT                                              definition of PT
 =   z′ = z×x^y ∧ Time                               definition of P
 =   P ∧ Time
 
-theorem EvenPT parts: EvenPT = EvenP ∧ EvenT
+theorem EvenPT parts: EvenPT ≡ EvenP ∧ EvenT
     EvenPT                                          definition of EvenPT
 =   even y ⇒ z′ = z×x^y ∧ Time                      distributive
 =   (even y ⇒ z′ = z×x^y) ∧ (even y ⇒ Time)         definition of EvenP, definition of EvenT
 =   EvenP ∧ EvenT
 
-theorem OddPT parts: OddPT = OddP ∧ OddT
+theorem OddPT parts: OddPT ≡ OddP ∧ OddT
     OddPT                                           definition of OddPT
 =   odd y ⇒ z′ = z×x^y ∧ Time                       distributive
 =   (odd y ⇒ z′ = z×x^y) ∧ (odd y ⇒ Time)           definition of OddP, definition of OddT
 =   OddP ∧ OddT
 
-theorem EvenPosPT parts: EvenPosPT = EvenPosP ∧ EvenPosT
+theorem EvenPosPT parts: EvenPosPT ≡ EvenPosP ∧ EvenPosT
     EvenPosPT                                                   definition of EvenPosPT
 =   even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time                          distributive
 =   (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ (even y ∧ y > 0 ⇒ Time)     definition of EvenPosP, definition of EvenPosT
 =   EvenPosP ∧ EvenPosT
 
-theorem PosPT parts: PosPT = PosP ∧ PosT
+theorem PosPT parts: PosPT ≡ PosP ∧ PosT
     PosPT                                           definition of PosPT
 =   y > 0 ⇒ z′ = z×x^y ∧ Time                       distributive
 =   (y > 0 ⇒ z′ = z×x^y) ∧ (y > 0 ⇒ Time)           definition of PosP, definition of PosT

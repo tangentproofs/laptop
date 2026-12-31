@@ -2455,14 +2455,14 @@
    "proofs": [
     {
      "calculation": "ZT parts",
-     "statement": "ZT = Z ∧ Start",
+     "statement": "ZT ≡ Z ∧ Start",
      "text": "    ZT                                              definition of ZT\n=   z′ = x^y ∧ Time                                 definition of Z, definition of Start\n=   Z ∧ Start",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "2 steps, 2 checked by law"
     },
     {
      "calculation": "PT parts",
-     "statement": "PT = P ∧ Time",
+     "statement": "PT ≡ P ∧ Time",
      "text": "    PT                                              definition of PT\n=   z′ = z×x^y ∧ Time                               definition of P\n=   P ∧ Time",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "2 steps, 2 checked by law"
@@ -2476,14 +2476,14 @@
     },
     {
      "calculation": "EvenPT parts",
-     "statement": "EvenPT = EvenP ∧ EvenT",
+     "statement": "EvenPT ≡ EvenP ∧ EvenT",
      "text": "    EvenPT                                          definition of EvenPT\n=   even y ⇒ z′ = z×x^y ∧ Time                      distributive\n=   (even y ⇒ z′ = z×x^y) ∧ (even y ⇒ Time)         definition of EvenP, definition of EvenT\n=   EvenP ∧ EvenT",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "3 steps, 3 checked by law"
     },
     {
      "calculation": "OddPT parts",
-     "statement": "OddPT = OddP ∧ OddT",
+     "statement": "OddPT ≡ OddP ∧ OddT",
      "text": "    OddPT                                           definition of OddPT\n=   odd y ⇒ z′ = z×x^y ∧ Time                       distributive\n=   (odd y ⇒ z′ = z×x^y) ∧ (odd y ⇒ Time)           definition of OddP, definition of OddT\n=   OddP ∧ OddT",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "3 steps, 3 checked by law"
@@ -2497,7 +2497,7 @@
     },
     {
      "calculation": "EvenPosPT parts",
-     "statement": "EvenPosPT = EvenPosP ∧ EvenPosT",
+     "statement": "EvenPosPT ≡ EvenPosP ∧ EvenPosT",
      "text": "    EvenPosPT                                                   definition of EvenPosPT\n=   even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time                          distributive\n=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ (even y ∧ y > 0 ⇒ Time)     definition of EvenPosP, definition of EvenPosT\n=   EvenPosP ∧ EvenPosT",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "3 steps, 3 checked by law"
@@ -2518,7 +2518,7 @@
     },
     {
      "calculation": "PosPT parts",
-     "statement": "PosPT = PosP ∧ PosT",
+     "statement": "PosPT ≡ PosP ∧ PosT",
      "text": "    PosPT                                           definition of PosPT\n=   y > 0 ⇒ z′ = z×x^y ∧ Time                       distributive\n=   (y > 0 ⇒ z′ = z×x^y) ∧ (y > 0 ⇒ Time)           definition of PosP, definition of PosT\n=   PosP ∧ PosT",
      "file": "Ampheck/Proofs/fastexp-both.calc",
      "checked": "3 steps, 3 checked by law"
