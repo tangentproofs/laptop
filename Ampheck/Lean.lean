@@ -1241,6 +1241,13 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
           ((show $CT' → $CS' from $core) (Eq.mpr (show $CT' = $B' by ampheck_ac) h))))
       return (pf, how)
 
+/-- Elaborate a generated command and keep no info trees for it. One `ampheck_proofs`
+command elaborates every step of a file, and Lean keeps the info trees of a
+command until it ends. They hold the syntax, local contexts and terms of steps that
+are not in the source, and would set the peak memory of a long file. -/
+def elabGenerated (cmd : Syntax) : CommandElabM Unit :=
+  _root_.Lean.Elab.withEnableInfoTree false (elabCommand cmd)
+
 /-- State one step as a lemma of its own, `name`, over the theorem's binders,
 proved by `pf`; elaborated once, synchronously. `none` when Lean accepts it, and
 the lemma is then in the environment for the theorem to cite; otherwise the
@@ -1250,7 +1257,7 @@ def defineStep (name : Ident) (bs : Array (TSyntax `Lean.Parser.Term.bracketedBi
   let saved ← get
   let cmd ← `(command|
     open Classical in set_option Elab.async false in theorem $name:ident $bs* : $rel := $pf)
-  elabCommand cmd
+  elabGenerated cmd
   let errs := (← get).messages.toList.filter (·.severity == .error)
   let before := saved.messages.toList.filter (·.severity == .error) |>.length
   if errs.length > before then
