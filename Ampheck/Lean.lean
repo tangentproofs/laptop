@@ -255,7 +255,7 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
         if domainTy r == some .boolean then
           -- Every proposition is a binary value. A number is not one, and `True`
           -- would then not say what the line says.
-          if numberIn env l then
+          if numberIn sc.env l then
             throwError s!"Ampheck: {l.render} is a number, and {r.render} has no numbers"
           return ← `(True)
         let x ← term sc .number l
