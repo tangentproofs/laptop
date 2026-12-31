@@ -671,21 +671,21 @@ structure Outcome where
   deriving Repr, DecidableEq, Inhabited
 
 /-- Keep the first occurrence of each element. -/
-private def dedup {α} [BEq α] (xs : List α) : List α :=
+def dedup {α} [BEq α] (xs : List α) : List α :=
   (xs.foldl (fun acc x => if acc.contains x then acc else x :: acc) []).reverse
 
 /-- Keep the first element with each `key`. -/
-private def dedupBy {α β} [BEq β] (key : α → β) (xs : List α) : List α :=
+def dedupBy {α β} [BEq β] (key : α → β) (xs : List α) : List α :=
   (xs.foldl (fun acc x => if acc.any (fun y => key y == key x) then acc else x :: acc) []).reverse
 
 /-- Put `k` into a list of numbers that is already sorted, before the first one
 it is not greater than — so an equal number already there stays before it. -/
-private def insertNat (k : Nat) : List Nat → List Nat
+def insertNat (k : Nat) : List Nat → List Nat
   | [] => [k]
   | j :: js => if k ≤ j then k :: j :: js else j :: insertNat k js
 
 /-- Sort a list of numbers, smallest first. -/
-private def sortNats : List Nat → List Nat
+def sortNats : List Nat → List Nat
   | [] => []
   | k :: ks => insertNat k (sortNats ks)
 
@@ -698,7 +698,7 @@ recursive, which is what lets `decide` run a whole session inside Lean's kernel
 (`Ampheck.Replay`). Being stable is what lets several of these compose into one
 order: run for the least important key first and the most important key last, and
 each pass keeps what the passes before it decided. -/
-private def stableBy {α} (key : α → Nat) (xs : List α) : List α :=
+def stableBy {α} (key : α → Nat) (xs : List α) : List α :=
   (sortNats (dedup (xs.map key))).flatMap fun k => xs.filter fun x => key x == k
 
 /-- `Option` to `Except`, so that the command transitions can explain
