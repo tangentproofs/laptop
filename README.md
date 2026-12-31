@@ -194,6 +194,23 @@ echo 'S ⇐ c?. d! 2×c. S' | lake exe interp --net --c='[1;2;5]'
 # => d = [2; 4; 10] sent at [1; 1; 1], then waits for more input
 ```
 
+The items of one array count as separate variables there too. Each process, on the
+network machine and on its own b4 machine (`--b4`), assigns items of its own copy and
+sees the other's only at their initial values. The final array has the items that each
+process assigned, and an item that two assigned is an error:
+
+```bash
+echo 'A 0:= 7 || (A 1:= 9. x:= A 0)' | lake exe interp --b4 --A='[0;0]'    # => A = [7; 9], x = 0, time = 0
+echo '(A 0:= 7. c! 1) || (c?. A c:= 9)' | lake exe interp --A='[0;0]'
+# => A = [7; 9], time = 1
+#    c = [1] sent at [0]
+echo 'A 1:= 7 || A 1:= 9' | lake exe interp --net --A='[0;0]'
+# => interp: both processes of a || assign A 1
+```
+
+This is for the processes of the main `||`. In a network, a `||` inside a process may
+not assign items of one array on both sides.
+
 Probabilistic programs are the book's (Section 5.7): `if 1/3 then x:= 0 else x:= 1 fi`
 and `x:= rand n`, and `--dist` prints the exact distribution of the final states:
 
