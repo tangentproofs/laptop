@@ -20,6 +20,10 @@ def step (a hint op b : String) : Bool :=
   | .error _ => false
   | .ok cs => cs.all fun c => c.steps.all fun s => match s with | .law .. => true | _ => false
 
+/-- Whether the kernel refuses the step, though it can read both lines. -/
+def refused (a hint op b : String) : Bool :=
+  (Parser.expr a).toOption.isSome && (Parser.expr b).toOption.isSome && !step a hint op b
+
 -- The example of the issue, and back.
 #guard step "x:= y. A ∧ B" "assignment by parts" "=" "(x:= y. A) ∧ (x:= y. B)"
 #guard step "(x:= y. A) ∧ (x:= y. B)" "assignment by parts" "=" "x:= y. A ∧ B"
@@ -36,28 +40,28 @@ def step (a hint op b : String) : Bool :=
 
 -- A specification in the place of the assignment may have many final states, so the
 -- parts may not agree on one: only `⇒` holds, and the rule is refused.
-#guard !step "A. B ∧ C" "assignment by parts" "=" "(A. B) ∧ (A. C)"
-#guard !step "x:= y. A. B ∧ C" "assignment by parts" "=" "(x:= y. A. B) ∧ (x:= y. A. C)"
-#guard !step "(A. B) ∧ (A. C)" "assignment by parts" "=" "A. B ∧ C"
+#guard refused "A. B ∧ C" "assignment by parts" "=" "(A. B) ∧ (A. C)"
+#guard refused "x:= y. A. B ∧ C" "assignment by parts" "=" "(x:= y. A. B) ∧ (x:= y. A. C)"
+#guard refused "(A. B) ∧ (A. C)" "assignment by parts" "=" "A. B ∧ C"
 -- Different assignments are not shared, and a disjunction is not two parts.
-#guard !step "(x:= 1. A) ∧ (x:= 2. B)" "assignment by parts" "=" "x:= 1. A ∧ B"
-#guard !step "(x:= y. A) ∧ (y:= x. B)" "assignment by parts" "=" "x:= y. A ∧ B"
-#guard !step "x:= y. A ∨ B" "assignment by parts" "=" "(x:= y. A) ∧ (x:= y. B)"
+#guard refused "(x:= 1. A) ∧ (x:= 2. B)" "assignment by parts" "=" "x:= 1. A ∧ B"
+#guard refused "(x:= y. A) ∧ (y:= x. B)" "assignment by parts" "=" "x:= y. A ∧ B"
+#guard refused "x:= y. A ∨ B" "assignment by parts" "=" "(x:= y. A) ∧ (x:= y. B)"
 -- A rational is not a value for an integer variable, and is one for a rational variable.
 #guard (Prog.byParts { state := [("x", .var "int"), ("q", .var "rat")] } []
   (((Parser.expr "x:= q/2. A ∧ B").toOption).getD (.var "ok"))).isEmpty
 #guard (Prog.byParts { state := [("x", .var "int"), ("q", .var "rat")] } []
   (((Parser.expr "q:= q/2. A ∧ B").toOption).getD (.var "ok"))).length == 1
 -- Only a state variable is assigned.
-#guard !step "w:= y. A ∧ B" "assignment by parts" "=" "(w:= y. A) ∧ (w:= y. B)"
+#guard refused "w:= y. A ∧ B" "assignment by parts" "=" "(w:= y. A) ∧ (w:= y. B)"
 
 -- Refinement by parts: two refinements prove the joined one, and not the other way.
 #guard step "A ∧ B ⇐ B ∧ C" "refinement by parts" "⇐" "(A ⇐ B) ∧ (B ⇐ C)"
 #guard step "A ∧ B ⇐ if x = 0 then A ∧ C else B ∧ C fi" "refinement by parts" "⇐"
   "(A ⇐ if x = 0 then A else B fi) ∧ (B ⇐ if x = 0 then C else C fi)"
-#guard !step "A ∧ B ⇐ B ∧ C" "refinement by parts" "=" "(A ⇐ B) ∧ (B ⇐ C)"
-#guard !step "A ∧ B ⇐ B ∧ C" "refinement by parts" "⇐" "(A ⇐ B) ∧ (A ⇐ C)"
-#guard !step "A ∧ B ⇐ if x = 0 then A ∧ C else B ∧ C fi" "refinement by parts" "⇐"
+#guard refused "A ∧ B ⇐ B ∧ C" "refinement by parts" "=" "(A ⇐ B) ∧ (B ⇐ C)"
+#guard refused "A ∧ B ⇐ B ∧ C" "refinement by parts" "⇐" "(A ⇐ B) ∧ (A ⇐ C)"
+#guard refused "A ∧ B ⇐ if x = 0 then A ∧ C else B ∧ C fi" "refinement by parts" "⇐"
   "(A ⇐ if x = 0 then A else B fi) ∧ (B ⇐ if y = 0 then C else C fi)"
 
 /-! ### Extending two files -/
@@ -80,7 +84,11 @@ def merged (a b : String) : Option Ctx := ((ctx a).merge (ctx b)).toOption
 -- A file of laws is about no state, unless a law is written in programming notation.
 #guard (merged "laws boolean\n" "state x: int\n").map (·.prog.state.length) == some 1
 #guard (merged "state x: int\n" "laws boolean\n").map (·.prog.state.length) == some 1
-#guard (merged "law l: ok ⇒ ok\n" "state x: int\n").isNone
+#guard (merged "law l: ∀a· a ∧ ok ⇒ a\n" "state x: int\n").isNone
+#guard (merged "state x: int\n" "law l: ∀a· a ∧ ok ⇒ a\n").isNone
+#guard (merged "theorem l: ok ⇒ ok\n" "state x: int\n").isNone
+-- Without `∀`, each identifier of a law is a law variable, so this `ok` is any boolean.
+#guard (merged "law l: ok ⇒ ok\n" "state x: int\n").isSome
 -- A law that uses a name without a declaration is about an integer, not a rational.
 #guard (merged "theorem l: x–x = 0\n    x–x    arithmetic\n=   0\n" "state x: int\n").isSome
 #guard (merged "theorem l: x–x = 0\n    x–x    arithmetic\n=   0\n" "state x: rat\n").isNone
