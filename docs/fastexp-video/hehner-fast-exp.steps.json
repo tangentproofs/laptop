@@ -2436,7 +2436,7 @@
   {
    "id": "s34",
    "title": "Result and time together",
-   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. The calculations that you saw are about whole numbers. A second checker proved every refinement again for rational x and z, and it proved this last join.",
+   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. The calculations that you saw are about whole numbers. No power and no logarithm is proved again: each of the six joins two that we have. A second checker proved every refinement for rational x and z, too.",
    "dur": 22,
    "slides": [
     56,
@@ -2448,11 +2448,96 @@
    },
    "file": "docs/fastexp-video/aptop/s34.aptop",
    "lean_file": "Aptop/Examples/FastExp/Step34.lean",
-   "code": "-- Start is  z′ = x^y ∧ Time\nStart ⇐ z:= 1. PT\n\n-- PT is  z′ = z×x^y ∧ Time\nPT ⇐ if even y then EvenPT else OddPT fi\n\n-- EvenPT is  even y ⇒ z′ = z×x^y ∧ Time\nEvenPT ⇐ if y=0 then ok else EvenPosPT fi\n\n-- OddPT is  odd y ⇒ z′ = z×x^y ∧ Time\nOddPT ⇐ z:= z×x. y:= y-1. EvenPT\n\n-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ Time\nEvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT\n\n-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ Time\nPosPT ⇐ if even y then EvenPosPT else OddPT fi\n",
+   "code": "-- ZT is  z′ = x^y ∧ Time\nZT ⇐ z:= 1. PT\n\n-- PT is  z′ = z×x^y ∧ Time\nPT ⇐ if even y then EvenPT else OddPT fi\n\n-- EvenPT is  even y ⇒ z′ = z×x^y ∧ Time\nEvenPT ⇐ if y=0 then ok else EvenPosPT fi\n\n-- OddPT is  odd y ⇒ z′ = z×x^y ∧ Time\nOddPT ⇐ z:= z×x. y:= y-1. EvenPT\n\n-- EvenPosPT is  even y ∧ y>0 ⇒ z′ = z×x^y ∧ Time\nEvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT\n\n-- PosPT is  y>0 ⇒ z′ = z×x^y ∧ Time\nPosPT ⇐ if even y then EvenPosPT else OddPT fi\n",
    "run": "$ interp --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3\n$ interp --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2\n$ interp --x=1.5 --y=4 s34.aptop\nx = 81/16, y = 0, z = 81/16, t = 2\n$ interp --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0\n",
    "holes": [],
    "goals": [],
-   "proofs": [],
+   "proofs": [
+    {
+     "calculation": "ZT parts",
+     "statement": "ZT = Z ∧ Start",
+     "text": "    ZT                                              definition of ZT\n=   z′ = x^y ∧ Time                                 definition of Z, definition of Start\n=   Z ∧ Start",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "2 steps, 2 checked by law"
+    },
+    {
+     "calculation": "PT parts",
+     "statement": "PT = P ∧ Time",
+     "text": "    PT                                              definition of PT\n=   z′ = z×x^y ∧ Time                               definition of P\n=   P ∧ Time",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "2 steps, 2 checked by law"
+    },
+    {
+     "calculation": "ZT refinement 1",
+     "statement": "ZT ⟸ z:= 1. PT",
+     "text": "    ZT ⟸ z:= 1. PT                                              ZT parts, PT parts\n=   Z ∧ Start ⟸ z:= 1. P ∧ Time                                 assignment by parts\n=   Z ∧ Start ⇐ (z:= 1. P) ∧ (z:= 1. Time)                      refinement by parts\n⇐   (Z ⟸ z:= 1. P) ∧ (Start ⟸ z:= 1. Time)                      Z refinement 1, Start refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "EvenPT parts",
+     "statement": "EvenPT = EvenP ∧ EvenT",
+     "text": "    EvenPT                                          definition of EvenPT\n=   even y ⇒ z′ = z×x^y ∧ Time                      distributive\n=   (even y ⇒ z′ = z×x^y) ∧ (even y ⇒ Time)         definition of EvenP, definition of EvenT\n=   EvenP ∧ EvenT",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "3 steps, 3 checked by law"
+    },
+    {
+     "calculation": "OddPT parts",
+     "statement": "OddPT = OddP ∧ OddT",
+     "text": "    OddPT                                           definition of OddPT\n=   odd y ⇒ z′ = z×x^y ∧ Time                       distributive\n=   (odd y ⇒ z′ = z×x^y) ∧ (odd y ⇒ Time)           definition of OddP, definition of OddT\n=   OddP ∧ OddT",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "3 steps, 3 checked by law"
+    },
+    {
+     "calculation": "PT refinement 1",
+     "statement": "PT ⇐ if even y then EvenPT else OddPT fi",
+     "text": "    PT ⇐ if even y then EvenPT else OddPT fi                    PT parts, EvenPT parts, OddPT parts\n=   P ∧ Time ⇐ if even y then EvenP ∧ EvenT else OddP ∧ OddT fi    refinement by parts\n⇐   (P ⇐ if even y then EvenP else OddP fi) ∧ (Time ⇐ if even y then EvenT else OddT fi)    P refinement 1, Time refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "4 steps, 4 checked by law"
+    },
+    {
+     "calculation": "EvenPosPT parts",
+     "statement": "EvenPosPT = EvenPosP ∧ EvenPosT",
+     "text": "    EvenPosPT                                                   definition of EvenPosPT\n=   even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time                          distributive\n=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ (even y ∧ y > 0 ⇒ Time)     definition of EvenPosP, definition of EvenPosT\n=   EvenPosP ∧ EvenPosT",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "3 steps, 3 checked by law"
+    },
+    {
+     "calculation": "EvenPT refinement 1",
+     "statement": "EvenPT ⇐ if y = 0 then ok else EvenPosPT fi",
+     "text": "    EvenPT ⇐ if y = 0 then ok else EvenPosPT fi                 EvenPT parts, EvenPosPT parts\n=   EvenP ∧ EvenT ⇐ if y = 0 then ok else EvenPosP ∧ EvenPosT fi    idempotent\n=   EvenP ∧ EvenT ⇐ if y = 0 then ok ∧ ok else EvenPosP ∧ EvenPosT fi    refinement by parts\n⇐   (EvenP ⇐ if y = 0 then ok else EvenPosP fi) ∧ (EvenT ⇐ if y = 0 then ok else EvenPosT fi)    EvenP refinement 1, EvenT refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "OddPT refinement 1",
+     "statement": "OddPT ⟸ z:= z×x. y:= y–1. EvenPT",
+     "text": "    OddPT ⟸ z:= z×x. y:= y–1. EvenPT                            OddPT parts, EvenPT parts\n=   OddP ∧ OddT ⟸ z:= z×x. y:= y–1. EvenP ∧ EvenT               assignment by parts\n=   OddP ∧ OddT ⇐ (z:= z×x. y:= y–1. EvenP) ∧ (z:= z×x. y:= y–1. EvenT)    refinement by parts\n⇐   (OddP ⟸ z:= z×x. y:= y–1. EvenP) ∧ (OddT ⟸ z:= z×x. y:= y–1. EvenT)    OddP refinement 1, OddT refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "PosPT parts",
+     "statement": "PosPT = PosP ∧ PosT",
+     "text": "    PosPT                                           definition of PosPT\n=   y > 0 ⇒ z′ = z×x^y ∧ Time                       distributive\n=   (y > 0 ⇒ z′ = z×x^y) ∧ (y > 0 ⇒ Time)           definition of PosP, definition of PosT\n=   PosP ∧ PosT",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "3 steps, 3 checked by law"
+    },
+    {
+     "calculation": "EvenPosPT refinement 1",
+     "statement": "EvenPosPT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosPT",
+     "text": "    EvenPosPT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosPT            EvenPosPT parts, PosPT parts\n=   EvenPosP ∧ EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP ∧ PosT    assignment by parts\n=   EvenPosP ∧ EvenPosT ⇐ (x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (x:= x×x. y:= y div 2. t:= t+1. PosT)    refinement by parts\n⇐   (EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT)    EvenPosP refinement 1, EvenPosT refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "5 steps, 5 checked by law"
+    },
+    {
+     "calculation": "PosPT refinement 1",
+     "statement": "PosPT ⇐ if even y then EvenPosPT else OddPT fi",
+     "text": "    PosPT ⇐ if even y then EvenPosPT else OddPT fi              PosPT parts, EvenPosPT parts, OddPT parts\n=   PosP ∧ PosT ⇐ if even y then EvenPosP ∧ EvenPosT else OddP ∧ OddT fi    refinement by parts\n⇐   (PosP ⇐ if even y then EvenPosP else OddP fi) ∧ (PosT ⇐ if even y then EvenPosT else OddT fi)    PosP refinement 1, PosT refinement 1\n=   ⊤ ∧ ⊤                                                       identity\n=   ⊤",
+     "file": "Ampheck/Proofs/fastexp-both.calc",
+     "checked": "4 steps, 4 checked by law"
+    }
+   ],
    "remaining": [],
    "diff": {
     "goals_closed": [],
@@ -2476,7 +2561,7 @@
    },
    "file": "docs/fastexp-video/aptop/s34.b4",
    "lean_file": null,
-   "code": ":0100\n:_Start\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _Start\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
+   "code": ":0100\n:_ZT\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _ZT\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
    "run": "$ interp --b4-code --x=2 --y=10 s34.aptop\n# 242 bytes\n",
    "holes": [],
    "goals": [],
@@ -2504,7 +2589,7 @@
    },
    "file": "docs/fastexp-video/aptop/s34.b4",
    "lean_file": null,
-   "code": ":0100\n:_Start\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _Start\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
+   "code": ":0100\n:_ZT\n      li $1 !z\n      _PT\n      rt\n:_PT\n      @y li $2 md li $0 eq nt h0 07 jm >L1\n      _EvenPT\n      jm >L2\n:L1\n      _OddPT\n:L2\n      rt\n:_EvenPT\n      @y li $0 eq nt h0 07 jm >L3\n      jm >L4\n:L3\n      _EvenPosPT\n:L4\n      rt\n:_OddPT\n      @z @x ml !z\n      @y li $1 sb !y\n      _EvenPT\n      rt\n:_EvenPosPT\n      @x @x ml !x\n      @y li $2 dv !y\n      @t li $1 ad !t\n      _PosPT\n      rt\n:_PosPT\n      @y li $2 md li $0 eq nt h0 07 jm >L5\n      _EvenPosPT\n      jm >L6\n:L5\n      _OddPT\n:L6\n      rt\n:main\n      _ZT\n      hl\n:0201 :x\n:0205 :y\n:0209 :z\n:020D :t\n",
    "run": "$ interp --b4 --x=2 --y=10 s34.aptop\nx = 256, y = 0, z = 1024, t = 3, time = 0\n$ interp --b4 --x=3 --y=5 s34.aptop\nx = 81, y = 0, z = 243, t = 2, time = 0\n$ interp --b4 --x=7 --y=0 s34.aptop\nx = 7, y = 0, z = 1, t = 0, time = 0\n$ interp --b4 --x=2 --y=30 s34.aptop\nx = 65536, y = 0, z = 1073741824, t = 4, time = 0\n",
    "holes": [],
    "goals": [],

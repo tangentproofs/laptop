@@ -87,6 +87,8 @@ structure Ctx where
   /-- The named specifications a parent file declared (`extends`), which an
   implementation must refine. -/
   inherited : List String := []
+  /-- The named specifications that a parent file already refined. -/
+  refined : List String := []
   deriving Repr, Inhabited
 
 /-- One line of a written proof. -/
@@ -672,6 +674,42 @@ def checkParsed (f : PFile) : Except String (List Checked) := do
 def checkFile (text : String) : Except String (List Checked) := do
   checkParsed (← file {} text)
 
+/-- What is in force after two parent files, `a` and then `b`. Both must be about
+the same state, since `ok`, `x:= e`, `P. Q` and a named specification say something
+about every state variable; and a name must mean one thing. What both have — the
+shipped laws, or a file that both extend — is there once. -/
+def Ctx.merge (a b : Ctx) : Except String Ctx := do
+  -- A parent that says nothing about a state, such as a file of laws, takes the other one's.
+  let says (c : Ctx) := !c.prog.state.isEmpty || !c.prog.specs.isEmpty
+    || c.laws.any fun l => !c.prog.isPlain l.stmt
+  -- As for a declaration after a law: a name that the laws of that file use without a
+  -- declaration is an integer there, so the other file may not make it a rational.
+  let stmts (c d : Ctx) := (c.laws.filter (!d.laws.contains ·)).map (·.stmt)
+  let mut prog := a.prog
+  if !says a then
+    prog ← prog.declareState (stmts a b) b.prog.state
+  else if !says b then
+    let _ ← ({} : Prog).declareState (stmts b a) a.prog.state
+  else if a.prog.state != b.prog.state then
+    throw "the files it extends declare different states"
+  for (n, body) in b.prog.specs do
+    match prog.specs.lookup n with
+    | some old =>
+        if old != body then throw s!"two files it extends define ‘{n}’ differently"
+    | none =>
+        -- The checks of a new name, against what the first parent already says.
+        prog ← prog.declareSpec (a.laws.map (·.stmt)) n body
+  -- The first parent's names are new to the second parent's statements, too.
+  for (n, _) in a.prog.specs do
+    if !b.prog.specs.any (·.1 == n) && b.laws.any (·.stmt.occurs n) then
+      throw s!"a law or theorem of one file it extends uses ‘{n}’, which another one \
+        defines as a specification"
+  -- What one parent refined, the other one does not owe any more.
+  let refined := (a.refined ++ b.refined).eraseDups
+  return { laws := a.laws ++ b.laws.filter (!a.laws.contains ·), prog := prog,
+           inherited := (a.inherited ++ b.inherited).eraseDups.filter (!refined.contains ·),
+           refined := refined }
+
 /-- Read a calculation file and the files it extends, each path relative to the
 file that names it. `depth` stops a cycle of `extends`. -/
 partial def load (path : System.FilePath) (depth : Nat := 0) : IO PFile := do
@@ -681,12 +719,12 @@ partial def load (path : System.FilePath) (depth : Nat := 0) : IO PFile := do
   let mut init : Ctx := {}
   for p in extendsOf text do
     let parent ← load (dir / p) (depth + 1)
-    init := { laws := init.laws ++ parent.cx.laws,
-              prog := { state := init.prog.state ++ parent.cx.prog.state,
-                        specs := init.prog.specs ++ parent.cx.prog.specs },
-              -- What the parent named or inherited and did not refine itself.
-              inherited := init.inherited ++ ((parent.cx.inherited ++ parent.ownSpecs).filter
-                fun n => !parent.theorems.any (·.refines == some n)) }
+    -- What the parent named or inherited is owed, unless it is refined.
+    match init.merge { parent.cx with
+        inherited := parent.cx.inherited ++ parent.ownSpecs
+        refined := parent.cx.refined ++ parent.theorems.filterMap (·.refines) } with
+    | .ok cx => init := cx
+    | .error e => throw (IO.userError s!"{path}: {e}")
   match file init text with
   | .ok f => return f
   | .error e => throw (IO.userError s!"{path}: {e}")

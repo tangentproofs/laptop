@@ -1,0 +1,103 @@
+# Fast exponentiation (aPToP lecture 12, slide 56): the result and the time together.
+#
+# 'fastexp.calc' refines the result and 'fastexp-time.calc' refines the time, with
+# the same six programs. Here each pair is one refinement of both, by Refinement by
+# Parts (aPToP §4.1). Nothing about powers or logarithms is proved again: the
+# calculations use the 12 refinements of those two files, by name.
+#
+# Each specification is a conjunction of two that are already refined. The theorems
+# called 'parts' show that, and the refinements need no more.
+
+extends "fastexp.calc"
+extends "fastexp-time.calc"
+
+spec ZT = z′ = x^y ∧ Time
+spec PT = z′ = z×x^y ∧ Time
+spec EvenPT = even y ⇒ z′ = z×x^y ∧ Time
+spec OddPT = odd y ⇒ z′ = z×x^y ∧ Time
+spec EvenPosPT = even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time
+spec PosPT = y > 0 ⇒ z′ = z×x^y ∧ Time
+
+# --- Each specification is two parts ---------------------------------------
+
+theorem ZT parts: ZT = Z ∧ Start
+    ZT                                              definition of ZT
+=   z′ = x^y ∧ Time                                 definition of Z, definition of Start
+=   Z ∧ Start
+
+theorem PT parts: PT = P ∧ Time
+    PT                                              definition of PT
+=   z′ = z×x^y ∧ Time                               definition of P
+=   P ∧ Time
+
+theorem EvenPT parts: EvenPT = EvenP ∧ EvenT
+    EvenPT                                          definition of EvenPT
+=   even y ⇒ z′ = z×x^y ∧ Time                      distributive
+=   (even y ⇒ z′ = z×x^y) ∧ (even y ⇒ Time)         definition of EvenP, definition of EvenT
+=   EvenP ∧ EvenT
+
+theorem OddPT parts: OddPT = OddP ∧ OddT
+    OddPT                                           definition of OddPT
+=   odd y ⇒ z′ = z×x^y ∧ Time                       distributive
+=   (odd y ⇒ z′ = z×x^y) ∧ (odd y ⇒ Time)           definition of OddP, definition of OddT
+=   OddP ∧ OddT
+
+theorem EvenPosPT parts: EvenPosPT = EvenPosP ∧ EvenPosT
+    EvenPosPT                                                   definition of EvenPosPT
+=   even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time                          distributive
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ (even y ∧ y > 0 ⇒ Time)     definition of EvenPosP, definition of EvenPosT
+=   EvenPosP ∧ EvenPosT
+
+theorem PosPT parts: PosPT = PosP ∧ PosT
+    PosPT                                           definition of PosPT
+=   y > 0 ⇒ z′ = z×x^y ∧ Time                       distributive
+=   (y > 0 ⇒ z′ = z×x^y) ∧ (y > 0 ⇒ Time)           definition of PosP, definition of PosT
+=   PosP ∧ PosT
+
+# --- The six refinements ---------------------------------------------------
+
+refine ZT ⟸ z:= 1. PT
+    ZT ⟸ z:= 1. PT                                              ZT parts, PT parts
+=   Z ∧ Start ⟸ z:= 1. P ∧ Time                                 assignment by parts
+=   Z ∧ Start ⇐ (z:= 1. P) ∧ (z:= 1. Time)                      refinement by parts
+⇐   (Z ⟸ z:= 1. P) ∧ (Start ⟸ z:= 1. Time)                      Z refinement 1, Start refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+
+refine PT ⇐ if even y then EvenPT else OddPT fi
+    PT ⇐ if even y then EvenPT else OddPT fi                    PT parts, EvenPT parts, OddPT parts
+=   P ∧ Time ⇐ if even y then EvenP ∧ EvenT else OddP ∧ OddT fi    refinement by parts
+⇐   (P ⇐ if even y then EvenP else OddP fi) ∧ (Time ⇐ if even y then EvenT else OddT fi)    P refinement 1, Time refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+
+refine EvenPT ⇐ if y = 0 then ok else EvenPosPT fi
+    EvenPT ⇐ if y = 0 then ok else EvenPosPT fi                 EvenPT parts, EvenPosPT parts
+=   EvenP ∧ EvenT ⇐ if y = 0 then ok else EvenPosP ∧ EvenPosT fi    idempotent
+=   EvenP ∧ EvenT ⇐ if y = 0 then ok ∧ ok else EvenPosP ∧ EvenPosT fi    refinement by parts
+⇐   (EvenP ⇐ if y = 0 then ok else EvenPosP fi) ∧ (EvenT ⇐ if y = 0 then ok else EvenPosT fi)    EvenP refinement 1, EvenT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+
+refine OddPT ⟸ z:= z×x. y:= y–1. EvenPT
+    OddPT ⟸ z:= z×x. y:= y–1. EvenPT                            OddPT parts, EvenPT parts
+=   OddP ∧ OddT ⟸ z:= z×x. y:= y–1. EvenP ∧ EvenT               assignment by parts
+=   OddP ∧ OddT ⇐ (z:= z×x. y:= y–1. EvenP) ∧ (z:= z×x. y:= y–1. EvenT)    refinement by parts
+⇐   (OddP ⟸ z:= z×x. y:= y–1. EvenP) ∧ (OddT ⟸ z:= z×x. y:= y–1. EvenT)    OddP refinement 1, OddT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+
+refine EvenPosPT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosPT
+    EvenPosPT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosPT            EvenPosPT parts, PosPT parts
+=   EvenPosP ∧ EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP ∧ PosT    assignment by parts
+=   EvenPosP ∧ EvenPosT ⇐ (x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (x:= x×x. y:= y div 2. t:= t+1. PosT)    refinement by parts
+⇐   (EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT)    EvenPosP refinement 1, EvenPosT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+
+refine PosPT ⇐ if even y then EvenPosPT else OddPT fi
+    PosPT ⇐ if even y then EvenPosPT else OddPT fi              PosPT parts, EvenPosPT parts, OddPT parts
+=   PosP ∧ PosT ⇐ if even y then EvenPosP ∧ EvenPosT else OddP ∧ OddT fi    refinement by parts
+⇐   (PosP ⇐ if even y then EvenPosP else OddP fi) ∧ (PosT ⇐ if even y then EvenPosT else OddT fi)    PosP refinement 1, PosT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤

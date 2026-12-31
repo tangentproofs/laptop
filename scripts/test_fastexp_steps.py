@@ -93,7 +93,7 @@ class Committed(unittest.TestCase):
                 shown.append(g["text"])
             shown += [p["text"] for p in s["proofs"]]
             for text in shown:
-                self.assertNotRegex(text, r"Lean|sorry|⊢|\bs'?\.|Spec|assign|fun |Even |Odd |Nat|↑|<= |\*", s["id"])
+                self.assertNotRegex(text, r"Lean|sorry|⊢|\bs'?\.|Spec|assign[XYZ]|fun |Even |Odd |Nat|↑|<= |\*", s["id"])
 
     def test_each_run_gives_the_power_and_the_time(self):
         for s in self.steps:
@@ -170,9 +170,9 @@ class Committed(unittest.TestCase):
         self.assertEqual({}, left)
 
     def test_each_refinement_of_the_final_programs_has_a_calculation_in_the_video(self):
-        """All six for the result (s28), all six for the time (s33), and none only used by name."""
+        """All six for the result (s28), for the time (s33) and for both (s34), and none only used by name."""
         seen = {calculations.same(p["statement"]) for s in self.steps for p in s["proofs"]}
-        for n in (27, 32):
+        for n in (27, 32, 33):
             rules = [l for l in self.steps[n]["code"].split("\n") if " ⇐ " in l and not l.startswith("--")]
             self.assertEqual(6, len(rules))
             for l in rules:

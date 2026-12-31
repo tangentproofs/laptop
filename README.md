@@ -426,13 +426,14 @@ theorem ex121g: (x:= 1. y:= 2) ≡ x′ = 1 ∧ y′ = 2
 
 Programs are specifications: `state` declares the state, `x′` is a final value,
 and `x:= e`, `P. Q` and `ok` are expanded by the rules `assignment`, `sequential
-composition` and `ok`, with the `substitution law`, `one point` and `vacuous
-quantifier` to simplify. `spec R = …` names a specification (`definition of R`
-unfolds it), and `refine R ⟸ PROGRAM` states a refinement to be proved. A file
-that `extends "spec.calc"` inherits the state, the specifications and the
-theorems of the file it extends, and must refine every specification it
-inherits or calls — the book's way of going from a specification to a program
-(`Aptop/Exercises/calc/sum.spec.calc` and `sum.calc`, Exercise 140).
+composition` and `ok`, with the `substitution law`, `assignment by parts`, `one
+point` and `vacuous quantifier` to simplify. `spec R = …` names a specification
+(`definition of R` unfolds it), and `refine R ⟸ PROGRAM` states a refinement to
+be proved. A file that `extends "spec.calc"` inherits the state, the
+specifications and the theorems of the file it extends, and must refine every
+specification it inherits or calls — the book's way of going from a
+specification to a program (`Aptop/Exercises/calc/sum.spec.calc` and `sum.calc`,
+Exercise 140).
 
 A state may mix domains: `state x, z: rat` and `state y, t: nat` translate
 `x, z` to Lean `Rat`, while `y, t` remain `Int` with nonnegative guards.

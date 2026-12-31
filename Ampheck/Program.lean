@@ -4,7 +4,7 @@ import Ampheck.Expr
 # Programming notation: the rules the kernel computes
 
 aPToP's programming notation is boolean expressions about a prestate `x, y, …`
-and a poststate `x′, y′, …`. Four of its definitions cannot be written as a law
+and a poststate `x′, y′, …`. Some of its rules cannot be written as a law
 of a law file, because a law of a law file rewrites by matching and these
 rewrite by *substitution*, or mention every state variable:
 
@@ -16,6 +16,14 @@ rewrite by *substitution*, or mention every state variable:
 * **substitution law** — `x:= e. P = P` with `e` for `x`; over `nat`, when
   `e` may not be a natural number, `x:= e. P = e: nat ∧ P` with `e` for `x`,
   since the assignment then has no final state.
+
+* **assignment by parts** — `x:= e. A ∧ B = (x:= e. A) ∧ (x:= e. B)`, read either
+  way, also for a run of assignments `x:= e. y:= f. …`. It is what refinement by
+  parts (aPToP §4.1) needs when the two parts share their assignments. It is not a
+  law of a law file because it is about a state variable `x`, and because it is
+  false for a program in the place of `x:= e`: `P. A ∧ B` has one intermediate
+  state for both parts, and `(P. A) ∧ (P. B)` may have two. An assignment has at
+  most one final state, so the two agree;
 
 and one law of the quantifier theory needs substitution too:
 
@@ -48,7 +56,8 @@ and so does a named specification, so substituting into an expression that holds
 one of them would be wrong: the substitution law's `P` and sequential
 composition's `P` and `Q` must be free of all of them (`Prog.isPlain`). A
 calculation expands them first — by **assignment**, **ok**, or the definition of
-a specification — which is how the book proceeds as well.
+a specification — which is how the book proceeds as well. **Assignment by parts**
+substitutes nothing, so its `A` and `B` may be any specifications, named ones too.
 -/
 
 namespace Ampheck
@@ -67,6 +76,7 @@ inductive Rule
   /-- `x:= e`. -/ | assignment
   /-- `P. Q`. -/ | seq
   /-- `x:= e. P`. -/ | substitution
+  /-- `x:= e. A ∧ B`. -/ | parts
   /-- `∃v: d· v = e ∧ b`. -/ | onePoint
   /-- `∃v: d· b` with `v` not in `b`. -/ | vacuous
   /-- A named specification. -/ | definition (name : String)
@@ -339,12 +349,49 @@ def onePointAll (e : Expr) : List (Nat × String × Nat × Expr × Expr) :=
 identifier, conjunct and value each one used). -/
 def onePoint (e : Expr) : List Expr := (onePointAll e).map (·.2.2.2.2)
 
+/-- Whether an expression is an assignment to a state variable, of a value that its
+domain can take. -/
+def isAssign (p : Prog) (bound : List (String × Expr)) : Expr → Bool
+  | .bin .assign (.var x) v =>
+      p.state.any (·.1 == x) && p.numericWellFormed bound (.bin .assign (.var x) v)
+  | _ => false
+
+/-- How many assignments two chains both begin with. -/
+def sharedRun (p : Prog) (bound : List (String × Expr)) : List Expr → List Expr → Nat
+  | a :: as, b :: bs => if a == b && p.isAssign bound a then p.sharedRun bound as bs + 1 else 0
+  | _, _ => 0
+
+/-- Assignment by parts: `x:= e. A ∧ B` to `(x:= e. A) ∧ (x:= e. B)`, for each way
+to cut a longer conjunction in two, and back. -/
+def byParts (p : Prog) (bound : List (String × Expr)) (e : Expr) : List Expr :=
+  match e with
+  | .bin .seq _ _ =>
+      let es := Expr.flattenOp .seq e
+      let run := es.dropLast
+      let cs := (es.getLast?.map Expr.conjuncts).getD []
+      if !run.all (p.isAssign bound) then [] else
+      (List.range (cs.length - 1)).filterMap fun k => do
+        let l ← Expr.rebuildOp .seq (run ++ [Expr.conj (cs.take (k + 1))])
+        let r ← Expr.rebuildOp .seq (run ++ [Expr.conj (cs.drop (k + 1))])
+        some (.bin .and l r)
+  | .bin .and l r =>
+      let as := Expr.flattenOp .seq l
+      let bs := Expr.flattenOp .seq r
+      -- Something must be left of each part after the assignments they share.
+      let k := min (p.sharedRun bound as bs) (min as.length bs.length - 1)
+      if k == 0 then [] else (do
+        let a ← Expr.rebuildOp .seq (as.drop k)
+        let b ← Expr.rebuildOp .seq (bs.drop k)
+        Expr.rebuildOp .seq (as.take k ++ [.bin .and a b])).toList
+  | _ => []
+
 /-- The name a rule is cited by. -/
 def ruleName : Rule → String
   | .ok => "ok"
   | .assignment => "assignment"
   | .seq => "sequential composition"
   | .substitution => "substitution law"
+  | .parts => "assignment by parts"
   | .onePoint => "one point"
   | .vacuous => "vacuous quantifier"
   | .definition n => "definition of " ++ n
@@ -352,12 +399,12 @@ def ruleName : Rule → String
   | .arith => "arithmetic"
   | .binAlg => "binary algebra"
 
-/-- The rules in force: the five when there is a state, and a definition per
+/-- The rules in force: those about programs when there is a state, and a definition per
 named specification. -/
 def rules (p : Prog) : List Rule :=
   -- A proof that declares no state is not about programs, and is offered what
   -- it always was.
-  (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .substitution, .onePoint, .vacuous, .domain])
+  (if p.state.isEmpty then [] else [.ok, .assignment, .seq, .substitution, .parts, .onePoint, .vacuous, .domain])
     ++ p.specs.map (.definition ·.1)
 
 /-- What a rule may replace the expression `e` with, at a place where `bound` are
@@ -380,6 +427,7 @@ def apply (p : Prog) (bound : List (String × Expr)) : Rule → Expr → List Ex
           if p.staysIn d v bound then [b.subst [(x, v)]]
           else [.bin .and (.bin .mem v d) (b.subst [(x, v)])]
       | none => []
+  | .parts, e => p.byParts bound e
   | .onePoint, e =>
       let (pre, _) := exPrefix e
       (onePointAll e).filterMap fun (layer, _, _, t, result) =>

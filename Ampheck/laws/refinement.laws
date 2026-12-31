@@ -10,6 +10,10 @@ refinement by cases: a ⇐ if b then c else d fi ≡ (a ⇐ b ∧ c) ∧ (a ⇐ 
 portation: (b ⇒ a) ⇐ c ≡ a ⇐ b ∧ c
 portation: (b ⇒ a) ⇐ c ≡ a ⇐ c ∧ b
 
-# Refinement by parts (aPToP §4.1): establish each conjunct separately.
-refinement by parts: (a ∧ b) ⇐ c ≡ (a ⇐ c) ∧ (b ⇐ c)
-refinement by parts: (a ∧ b) ⇐ (c ∧ d) ⇐ (a ⇐ c) ∧ (b ⇐ d)
+# 'refinement by parts' is Hehner's Refinement by Parts (aPToP §4.1): two
+# refinements by programs of one shape join into one refinement of both
+# specifications. This is the plain form and the form for an 'if'. For
+# assignments, which the two parts share, see the rule 'assignment by parts' in
+# Ampheck/Program.lean.
+refinement by parts: a ∧ b ⇐ c ∧ d ⟸ (a ⇐ c) ∧ (b ⇐ d)
+refinement by parts: a ∧ b ⇐ if c then d ∧ e else f ∧ g fi ⟸ (a ⇐ if c then d else f fi) ∧ (b ⇐ if c then e else g fi)

@@ -1,0 +1,40 @@
+# Tests of refinement by parts: each form of 'assignment by parts' that Lean must
+# prove again. y is natural, so y:= y–1 has no final state when y is 0, and then
+# neither side has one.
+
+state x: int
+state y: nat
+
+laws boolean refinement
+
+spec A = x′ = x
+spec B = y′ = y
+spec C = x′ = y
+
+theorem one: (x:= y. A ∧ B) ≡ (x:= y. A) ∧ (x:= y. B)
+    x:= y. A ∧ B                                    assignment by parts
+=   (x:= y. A) ∧ (x:= y. B)
+
+theorem no final state: (y:= y–1. A ∧ B) ≡ (y:= y–1. A) ∧ (y:= y–1. B)
+    y:= y–1. A ∧ B                                  assignment by parts
+=   (y:= y–1. A) ∧ (y:= y–1. B)
+
+theorem run: (x:= y. y:= y–1. A ∧ B) ≡ (x:= y. y:= y–1. A) ∧ (x:= y. y:= y–1. B)
+    x:= y. y:= y–1. A ∧ B                           assignment by parts
+=   (x:= y. y:= y–1. A) ∧ (x:= y. y:= y–1. B)
+
+theorem back: (x:= y. y:= y–1. A) ∧ (x:= y. y:= y–1. B) ≡ (x:= y. y:= y–1. A ∧ B)
+    (x:= y. y:= y–1. A) ∧ (x:= y. y:= y–1. B)       assignment by parts
+=   x:= y. y:= y–1. A ∧ B
+
+theorem shared: (x:= y. y:= 1. A) ∧ (x:= y. y:= 2. B) ≡ (x:= y. (y:= 1. A) ∧ (y:= 2. B))
+    (x:= y. y:= 1. A) ∧ (x:= y. y:= 2. B)           assignment by parts
+=   x:= y. (y:= 1. A) ∧ (y:= 2. B)
+
+theorem three: (x:= y. A ∧ B ∧ C) ≡ (x:= y. A) ∧ (x:= y. B ∧ C)
+    x:= y. A ∧ B ∧ C                                assignment by parts
+=   (x:= y. A) ∧ (x:= y. B ∧ C)
+
+theorem inside: (A. x:= y. B ∧ C) ≡ (A. (x:= y. B) ∧ (x:= y. C))
+    A. x:= y. B ∧ C                                 assignment by parts
+=   A. (x:= y. B) ∧ (x:= y. C)

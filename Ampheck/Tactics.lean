@@ -16,6 +16,8 @@ twin of the law it names. What it needs besides the twins is small and fixed:
   rules that eliminate an intermediate state (`substitution law`, `one point`):
   `∃x, … ∧ x = t ∧ …` is `… ∧ t = t ∧ …`, by `Ampheck.Calc.exists_eq_elim`;
 * `ampheck_rule`, which proves a rule's step with that simplification;
+* `ampheck_parts`, the same for `assignment by parts`, which also drops a guard
+  that both parts repeat;
 * `ampheck_step`, Lean's automation, for the steps no law or rule justifies — the
   ones a calculation hints as `arithmetic` — and said to be.
 -/
@@ -317,6 +319,13 @@ macro "ampheck_rule" : tactic =>
              Int.mul_nonneg, Int.ediv_nonneg, Int.natCast_nonneg]; done)
          | ((simp only [*, and_true, true_and, Int.reduceLE, Int.le_refl, Int.add_nonneg,
              Int.mul_nonneg, Int.ediv_nonneg, Int.natCast_nonneg]) <;> ampheck_ac))))
+
+/-- Prove a step of assignment by parts: eliminate the intermediate states, which
+the assignments pin, on both sides. What is left is one conjunction, with the
+guards of the state over `nat` written once on one side and twice on the other. -/
+macro "ampheck_parts" : tactic =>
+  `(tactic| (simp only [and_assoc, Ampheck.Calc.onePoint, eq_self_iff_true, true_and, and_true,
+      and_comm, and_left_comm, and_self, and_self_left]; done))
 
 /-- Prove one link of a translated calculation by Lean's automation: for the
 steps no law or rule justifies. -/

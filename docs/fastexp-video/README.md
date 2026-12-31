@@ -6,7 +6,7 @@
 - `interpreter-gaps.md`: what the interpreter cannot say yet.
 - `narration.json`: titles, slides, spoken text and durations. Edit this file by hand.
 - `aptop/s34.b4`: the b4 code of the last program, as the compiler made it.
-- `../../Ampheck/Proofs/fastexp.calc` and `fastexp-time.calc`: the calculations. `ampheck-note.md`: what Ampheck got for them, and what it still cannot do.
+- `../../Ampheck/Proofs/fastexp.calc`, `fastexp-time.calc` and `fastexp-both.calc`: the calculations. `ampheck-note.md`: what Ampheck got for them, and what it still cannot do.
 
 ## Run a step
 
