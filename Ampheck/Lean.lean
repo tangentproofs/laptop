@@ -121,6 +121,11 @@ def operandTyIn (env : Tys) (ty : Ty) (o : BinOp) (l r : Expr) : Ty :=
     else (o.operandTy).getD ((tyIn env l).getD ((tyIn env r).getD .boolean))
   else (o.operandTy).getD ((tyIn env l).getD ((tyIn env r).getD .boolean))
 
+/-- Whether an expression has a number for a value, in one branch of an `if` at least. -/
+def numberIn (env : Tys) : Expr → Bool
+  | .cond _ x y => numberIn env x || numberIn env y
+  | e => [some .number, some .rational].contains (tyIn env e)
+
 /-- The type of the elements of a domain, when the kernel knows the domain. -/
 def domainTy : Expr → Option Ty
   | .var "nat" | .var "int" => some .number
@@ -143,7 +148,7 @@ partial def infer (bound : List String) (expect : Option Ty) (env : Tys) : Expr 
       match o.operandTy with
       | some t => infer bound (some t) (infer bound (some t) env l) r
       | none =>
-          if o == .mem then infer bound (some .number) env l
+          if o == .mem then infer bound (some ((domainTy r).getD .number)) env l
           else
             let t := (tyIn env l).orElse fun _ => tyIn env r
             infer bound t (infer bound t env l) r
@@ -247,6 +252,12 @@ partial def term (sc : Scope) (ty : Ty) : Expr → CommandElabM Term
   | .bin o l r => do
       let lt := operandTyIn sc.env ty o l r
       if o == .mem then
+        if domainTy r == some .boolean then
+          -- Every proposition is a binary value. A number is not one, and `True`
+          -- would then not say what the line says.
+          if numberIn sc.env l then
+            throwError s!"Ampheck: {l.render} is a number, and {r.render} has no numbers"
+          return ← `(True)
         let x ← term sc .number l
         return ← match r with
           | .var "nat" => `(0 ≤ $x)
@@ -865,11 +876,13 @@ partial def ctxEq (sc : Scope) (facts : List (Expr × Term)) (n : Nat)
       let dt := (domainTy d).getD .number
       let sc' := { sc with env := ids.map (·, dt) ++ sc.env,
                            ren := sc.ren.filter fun p => !ids.contains p.1 }
-      -- `x: nat` is the guard `0 ≤ x`; `x: int` says nothing.
+      -- `x: nat` is the guard `0 ≤ x`; `x: int` and `x: bin` are `True`.
       let guarded := d == .var "nat"
       let hs := ids.map fun v => guardHyp (ident v).getId.toString
       let mems ← (ids.zip hs).filterMapM fun (v, h) => do
-        if guarded then return some (Expr.bin .mem (.var v) d, (h : Term)) else return none
+        if guarded then return some (Expr.bin .mem (.var v) d, (h : Term))
+        else if (domainTy d).isSome then return some (Expr.bin .mem (.var v) d, ← `(trivial))
+        else return none
       let sub ← ctxEq sc' (factsPast sc.prog ids facts ++ mems) (n + 1) leaf .boolean b
       (ids.zip hs).foldrM (fun (v, h) acc => do
         let x := ident v
@@ -1145,7 +1158,8 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
           (by simp only [eq_self_iff_true, true_and, and_true] <;> ampheck_ac)))
         pure (pf, How.rule, true, true)
     | some .domain, _ =>
-        -- The theorem's own hypothesis that the variable is in its domain.
+        -- Over `nat`, the hypothesis that the variable is in its domain; over
+        -- `int`, `rat` and `bin`, `S'` is `True`.
         let pf ← `((show $S' = $T' from eq_true (by first | exact True.intro | assumption)))
         pure (pf, How.rule, true, true)
     | some .parts, _ =>

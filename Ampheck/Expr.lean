@@ -275,6 +275,11 @@ end BinOp
 
 namespace Expr
 
+/-- The names that already mean something: `ok`, the domains and the named operators.
+A declaration may not take them, and a quantifier may not bind them. -/
+def reservedNames : List String :=
+  ["ok", "rat", "int", "nat", "bin", "bool", "div", "even", "odd", "log"]
+
 /-- Parenthesize when asked. -/
 private def paren (b : Bool) (s : String) : String :=
   if b then "(" ++ s ++ ")" else s

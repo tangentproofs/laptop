@@ -65,8 +65,11 @@ class Committed(unittest.TestCase):
             self.assertEqual(c["text"].count("theorem "), len(c["verdict"]))
             if c["id"] in ds.RULES:
                 self.assertEqual(ds.rule_file(c["id"], *ds.RULES[c["id"]][3]), c["text"])
-            # Lean proves each one again, but it cannot translate the last one.
-            self.assertEqual(c["id"] != "deadlock", f'"../../../{path}"' in lean, path)
+            elif c["id"] == "deadlock":
+                self.assertEqual(ds.deadlock_file(), c["text"])
+                self.assertTrue(c["text"].endswith("\n=   ⊤\n"))
+            # Lean proves each one again.
+            self.assertIn(f'"../../../{path}"', lean)
 
     def test_storyboard_is_current(self):
         counts = ds.read(f"{ds.DOC}/ampheck/sweep.txt")

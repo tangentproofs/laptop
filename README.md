@@ -444,7 +444,9 @@ theorem ex121g: (x:= 1. y:= 2) ≡ x′ = 1 ∧ y′ = 2
 Programs are specifications: `state` declares the state, `x′` is a final value,
 and `x:= e`, `P. Q` and `ok` are expanded by the rules `assignment`, `sequential
 composition` and `ok`, with the `substitution law`, `assignment by parts`, `one
-point` and `vacuous quantifier` to simplify. `spec R = …` names a specification
+point`, `vacuous quantifier` and `domain` to simplify. `domain` replaces `x: d` by
+`⊤` for a variable `x` of domain `d`, and `e: bin` by `⊤` for a binary expression
+`e`, such as `⊥`. `spec R = …` names a specification
 (`definition of R` unfolds it), and `refine R ⟸ PROGRAM` states a refinement to
 be proved. A file that `extends "spec.calc"` inherits the state, the
 specifications and the theorems of the file it extends, and must refine every
