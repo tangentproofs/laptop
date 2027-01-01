@@ -1203,12 +1203,128 @@ x = 256, y = 0, z = 1024, t = 3
 New in the program:
 
 ```
-Start ⇐ z:= 1. PT
+ZT ⇐ z:= 1. PT
 PT ⇐ if even y then EvenPT else OddPT fi
 EvenPT ⇐ if y=0 then ok else EvenPosPT fi
 OddPT ⇐ z:= z×x. y:= y-1. EvenPT
 EvenPosPT ⇐ x:= x×x. y:= y div 2. t:= t+1. PosPT
 PosPT ⇐ if even y then EvenPosPT else OddPT fi
+```
+
+- Proved (`ZT parts`, 2 steps, 2 checked by law):
+
+```
+    ZT                                              definition of ZT
+=   z′ = x^y ∧ Time                                 definition of Z, definition of Start
+=   Z ∧ Start
+```
+
+- Proved (`PT parts`, 2 steps, 2 checked by law):
+
+```
+    PT                                              definition of PT
+=   z′ = z×x^y ∧ Time                               definition of P
+=   P ∧ Time
+```
+
+- Proved (`ZT refinement 1`, 5 steps, 5 checked by law):
+
+```
+    ZT ⟸ z:= 1. PT                                              ZT parts, PT parts
+=   Z ∧ Start ⟸ z:= 1. P ∧ Time                                 assignment by parts
+=   Z ∧ Start ⇐ (z:= 1. P) ∧ (z:= 1. Time)                      refinement by parts
+⇐   (Z ⟸ z:= 1. P) ∧ (Start ⟸ z:= 1. Time)                      Z refinement 1, Start refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+```
+
+- Proved (`EvenPT parts`, 3 steps, 3 checked by law):
+
+```
+    EvenPT                                          definition of EvenPT
+=   even y ⇒ z′ = z×x^y ∧ Time                      distributive
+=   (even y ⇒ z′ = z×x^y) ∧ (even y ⇒ Time)         definition of EvenP, definition of EvenT
+=   EvenP ∧ EvenT
+```
+
+- Proved (`OddPT parts`, 3 steps, 3 checked by law):
+
+```
+    OddPT                                           definition of OddPT
+=   odd y ⇒ z′ = z×x^y ∧ Time                       distributive
+=   (odd y ⇒ z′ = z×x^y) ∧ (odd y ⇒ Time)           definition of OddP, definition of OddT
+=   OddP ∧ OddT
+```
+
+- Proved (`PT refinement 1`, 4 steps, 4 checked by law):
+
+```
+    PT ⇐ if even y then EvenPT else OddPT fi                    PT parts, EvenPT parts, OddPT parts
+=   P ∧ Time ⇐ if even y then EvenP ∧ EvenT else OddP ∧ OddT fi    refinement by parts
+⇐   (P ⇐ if even y then EvenP else OddP fi) ∧ (Time ⇐ if even y then EvenT else OddT fi)    P refinement 1, Time refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+```
+
+- Proved (`EvenPosPT parts`, 3 steps, 3 checked by law):
+
+```
+    EvenPosPT                                                   definition of EvenPosPT
+=   even y ∧ y > 0 ⇒ z′ = z×x^y ∧ Time                          distributive
+=   (even y ∧ y > 0 ⇒ z′ = z×x^y) ∧ (even y ∧ y > 0 ⇒ Time)     definition of EvenPosP, definition of EvenPosT
+=   EvenPosP ∧ EvenPosT
+```
+
+- Proved (`EvenPT refinement 1`, 5 steps, 5 checked by law):
+
+```
+    EvenPT ⇐ if y = 0 then ok else EvenPosPT fi                 EvenPT parts, EvenPosPT parts
+=   EvenP ∧ EvenT ⇐ if y = 0 then ok else EvenPosP ∧ EvenPosT fi    idempotent
+=   EvenP ∧ EvenT ⇐ if y = 0 then ok ∧ ok else EvenPosP ∧ EvenPosT fi    refinement by parts
+⇐   (EvenP ⇐ if y = 0 then ok else EvenPosP fi) ∧ (EvenT ⇐ if y = 0 then ok else EvenPosT fi)    EvenP refinement 1, EvenT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+```
+
+- Proved (`OddPT refinement 1`, 5 steps, 5 checked by law):
+
+```
+    OddPT ⟸ z:= z×x. y:= y–1. EvenPT                            OddPT parts, EvenPT parts
+=   OddP ∧ OddT ⟸ z:= z×x. y:= y–1. EvenP ∧ EvenT               assignment by parts
+=   OddP ∧ OddT ⇐ (z:= z×x. y:= y–1. EvenP) ∧ (z:= z×x. y:= y–1. EvenT)    refinement by parts
+⇐   (OddP ⟸ z:= z×x. y:= y–1. EvenP) ∧ (OddT ⟸ z:= z×x. y:= y–1. EvenT)    OddP refinement 1, OddT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+```
+
+- Proved (`PosPT parts`, 3 steps, 3 checked by law):
+
+```
+    PosPT                                           definition of PosPT
+=   y > 0 ⇒ z′ = z×x^y ∧ Time                       distributive
+=   (y > 0 ⇒ z′ = z×x^y) ∧ (y > 0 ⇒ Time)           definition of PosP, definition of PosT
+=   PosP ∧ PosT
+```
+
+- Proved (`EvenPosPT refinement 1`, 5 steps, 5 checked by law):
+
+```
+    EvenPosPT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosPT            EvenPosPT parts, PosPT parts
+=   EvenPosP ∧ EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP ∧ PosT    assignment by parts
+=   EvenPosP ∧ EvenPosT ⇐ (x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (x:= x×x. y:= y div 2. t:= t+1. PosT)    refinement by parts
+⇐   (EvenPosP ⟸ x:= x×x. y:= y div 2. t:= t+1. PosP) ∧ (EvenPosT ⟸ x:= x×x. y:= y div 2. t:= t+1. PosT)    EvenPosP refinement 1, EvenPosT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
+```
+
+- Proved (`PosPT refinement 1`, 4 steps, 4 checked by law):
+
+```
+    PosPT ⇐ if even y then EvenPosPT else OddPT fi              PosPT parts, EvenPosPT parts, OddPT parts
+=   PosP ∧ PosT ⇐ if even y then EvenPosP ∧ EvenPosT else OddP ∧ OddT fi    refinement by parts
+⇐   (PosP ⇐ if even y then EvenPosP else OddP fi) ∧ (PosT ⇐ if even y then EvenPosT else OddT fi)    PosP refinement 1, PosT refinement 1
+=   ⊤ ∧ ⊤                                                       identity
+=   ⊤
 ```
 
 Nothing open.
@@ -1219,6 +1335,8 @@ Run:
 $ interp --x=2 --y=10 s34.aptop
 x = 256, y = 0, z = 1024, t = 3
 ```
+
+**Show:** the six refinements, one after the other. Each has the same form: name the two parts, share the assignments or the `if`, and use the two refinements from s28 and s33. The six `parts` calculations are short and can go by fast.
 
 **Ampheck catches:** the bound depends on two facts about the log. It never decreases, and halving takes exactly one from it. The second is the law `log half`, and it needs `even y` and `y > 0`.
 
@@ -1234,7 +1352,7 @@ The b4 code, in place of the program:
 
 ```
 :0100
-:_Start
+:_ZT
       li $1 !z
       _PT
       rt
@@ -1273,7 +1391,7 @@ The b4 code, in place of the program:
 :L6
       rt
 :main
-      _Start
+      _ZT
       hl
 :0201 :x
 :0205 :y
@@ -1307,9 +1425,7 @@ x = 256, y = 0, z = 1024, t = 3, time = 0
 
 ## Limits to state on screen or in the description
 
-- **Proved by Ampheck, for whole numbers:** each refinement of the result (s02-s28) and of the time (s30-s33). Each step of each calculation is checked by a law. Lean then proves the same calculations again, with no automation.
-- **Whole numbers only:** Hehner's `x` and `z` are rational, but Ampheck has only integers. Lean has a separate proof of each refinement for rational `x` and `z`.
-- **Proved by Lean, not by Ampheck:** the last step, s34, which joins the result and the time. Ampheck has no calculation for it yet.
+- **Proved by Ampheck, for rational `x` and `z` and natural `y` and `t`:** each refinement of the result (s02-s28) and of the time (s30-s33), and of both together (s34). Each step of each calculation is checked by a law. Lean then proves the same calculations again, with no automation.
 - **Tested, not proved:** the script that writes the program from the refinements in Lean, and that finds the calculation for each refinement.
 - **Only run:** every number in a `run`, and the time table and exact time in s29.
 - The interpreter has exact rationals, and prints them as fractions: `x = 1.5` is `3/2`. On b4 a number that is not an integer is a rounded single-precision real.

@@ -283,7 +283,10 @@ def program(refs, defs):
         # program has a name of its own when its specification has none, or is `T` again.
         if name is None or (body and body[:3] == ("bin", ".", ("bin", ":=", ("var", "z"), ("num", "1")))
                             and names.count(lhs) > 1):
-            name = "Start"
+            # The join of two named specifications has the two names, as `PT` has: `Start` is
+            # already the first line of the program for the time alone.
+            parts = [e[1] for e in lhs[2:] if e[0] == "name"] if lhs[:2] == ("bin", "∧") else []
+            name = "".join(parts) if len(parts) == 2 else "Start"
         meaning = defs[name] if name in defs else lhs
         shown = SHOWN.get(name, name)
         out.append(f"-- {shown} is  {write(unfold(meaning, defs, () if name == 'T' else ('T',)))}")

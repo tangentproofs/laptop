@@ -15,7 +15,8 @@ What comes from where:
   The Lean text is kept next to each one, in `lean`.
 * What the video shows for it: the calculation of the same refinement in Ampheck/Proofs/*.calc, as far
   as narration.json says (`lines`; 1 if it says nothing). The step that closes it has the whole
-  calculation, in `proofs`. Ampheck checks each one, and must check every step by a law.
+  calculation, in `proofs`. The step that joins the result and the time has the calculation of each
+  refinement of its program. Ampheck checks each one, and must check every step by a law.
 * The transcript of a step, aptop/sNN.run: what the interpreter printed.
 * The b4 code at the end, aptop/s34.b4: what `interp --b4-code` prints for the last program.
 
@@ -36,9 +37,10 @@ STEPS = "Aptop/Examples/FastExp"
 DEFS = ["Aptop/ProgramTheory/FastExp.lean", f"{STEPS}/Setup.lean"]
 INTERP = os.path.abspath(os.environ.get("INTERP_BIN", ".lake/build/bin/interp"))
 AMPHECK = os.path.abspath(os.environ.get("AMPHECK_BIN", ".lake/build/bin/ampheck"))
-CALCS = ["Ampheck/Proofs/fastexp.calc", "Ampheck/Proofs/fastexp-time.calc"]
-# This step joins the result and the time. Lean proves that; no calculation in Ampheck does yet.
-NO_AMPHECK = {"s34"}
+CALCS = ["Ampheck/Proofs/fastexp.calc", "Ampheck/Proofs/fastexp-time.calc", "Ampheck/Proofs/fastexp-both.calc"]
+# This step joins the result and the time. It closes no goal of the step before it, but each
+# refinement of its program is new, so it shows the calculation of each one.
+JOIN = {"s34"}
 
 # The same four runs at each step, so that a viewer can compare the steps.
 RUNS = [["--x=2", "--y=10"], ["--x=3", "--y=5"], ["--x=1.5", "--y=4"], ["--x=7", "--y=0"]]
@@ -202,12 +204,14 @@ def lean_step(path, book, visible, program):
     return program, code, runs, holes, list(goals.values())
 
 
-def proofs(book, closed, goals, shown):
+def proofs(book, closed, goals, shown, new=()):
     """The whole calculations of the goals that a step closes, then those that join their cases.
 
+    `new` has more refinements to prove, which no step before had as a goal.
     A calculation that another one uses comes before it, unless an earlier step had it (`shown`)."""
     still = {g["refinement"] for g in goals}
     want = [g["statement"] for g in closed] + [g["refinement"] for g in closed if g["refinement"] not in still]
+    want += new
     out = []
     for c in map(book.find, want):
         out += [d for d in [*book.uses(c), c] if d not in out and d.name not in shown]
@@ -241,18 +245,18 @@ def build():
             else:
                 path, file = f"{STEPS}/Step{n:02d}.lean", f"{APTOP}/{sid}.aptop"
                 program, code, runs, holes, goals = lean_step(path, book, dict(m.get("lines", {})), program)
-                if sid not in NO_AMPHECK:
-                    book.agree(code)
+                book.agree(code)
                 run = run_step(f"{sid}.aptop", code, runs)
                 out[file] = code
             ids, hids = [g["id"] for g in goals], [h["id"] for h in holes]
             closed = [g for g in prev_goals if g["id"] not in ids]
+            new = [l for l in code.split("\n") if re.match(r"\w+ ⇐ ", l)] if sid in JOIN else []
             before, hbefore = [g["id"] for g in prev_goals], [h["id"] for h in prev_holes]
             steps.append({
                 "id": sid, "title": m["title"], "narration": m["narration"], "dur": m["dur"],
                 "slides": m["slides"], "refinement": m["refinement"],
                 "file": file, "lean_file": path, "code": code, "run": run,
-                "holes": holes, "goals": goals, "proofs": proofs(book, closed, goals, shown),
+                "holes": holes, "goals": goals, "proofs": proofs(book, closed, goals, shown, new),
                 "remaining": [h["spec"] for h in holes],
                 "diff": {
                     "goals_closed": [g["id"] for g in closed],

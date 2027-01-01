@@ -126,7 +126,7 @@ each is proved. -/
 def power : List Law := lawFile% "laws/power.laws" "Ampheck.Twin.power"
 
 /-- The laws that take a refinement apart, `Ampheck/laws/refinement.laws`: Hehner's
-Refinement by Cases, and portation in the shape a refinement has. -/
+Refinement by Cases and Refinement by Parts, and portation in the shape a refinement has. -/
 def refinement : List Law := lawFile% "laws/refinement.laws" "Ampheck.Twin.refinement"
 
 end Laws
@@ -155,6 +155,7 @@ small integers. -/
 theorem number_holdsOnInts :
     Laws.number.all (Law.holdsOnInts [-2, -1, 0, 1, 2]) = true := by decide
 
+set_option maxRecDepth 100000 in
 /-- The refinement laws are boolean tautologies, as the boolean list is. -/
 theorem refinement_isTautology : Laws.refinement.all Law.isTautology = true := by decide
 

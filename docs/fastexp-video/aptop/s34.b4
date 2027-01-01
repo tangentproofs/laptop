@@ -1,5 +1,5 @@
 :0100
-:_Start
+:_ZT
       li $1 !z
       _PT
       rt
@@ -38,7 +38,7 @@
 :L6
       rt
 :main
-      _Start
+      _ZT
       hl
 :0201 :x
 :0205 :y

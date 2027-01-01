@@ -1148,6 +1148,9 @@ def certLink (env : Tys) (p : Prog) (ty : Ty) (a b : Expr) (c : Cert) :
         -- The theorem's own hypothesis that the variable is in its domain.
         let pf ← `((show $S' = $T' from eq_true (by first | exact True.intro | assumption)))
         pure (pf, How.rule, true, true)
+    | some .parts, _ =>
+        let pf ← `((show $S' = $T' by ampheck_parts))
+        pure (pf, How.rule, true, true)
     | some _, _ =>
         let pf ← `((show $S' = $T' by ampheck_rule))
         pure (pf, How.rule, true, true)

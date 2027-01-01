@@ -3,11 +3,11 @@
 # The time t counts how often y is halved. 'log y' is the binary logarithm
 # rounded down to a whole number; t is a whole number, so t′ ≤ t + log y with
 # this log says the same as with the real one. The specification is called Time
-# and not T, because T is ⊤ here.
+# and not T, because T is ⊤ here. The state is the state of fastexp.calc.
 
-state x: int
+state x: rat
 state y: nat
-state z: int
+state z: rat
 state t: nat
 
 laws boolean power refinement

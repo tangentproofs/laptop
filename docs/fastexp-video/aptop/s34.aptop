@@ -1,5 +1,5 @@
--- Start is  z′ = x^y ∧ Time
-Start ⇐ z:= 1. PT
+-- ZT is  z′ = x^y ∧ Time
+ZT ⇐ z:= 1. PT
 
 -- PT is  z′ = z×x^y ∧ Time
 PT ⇐ if even y then EvenPT else OddPT fi

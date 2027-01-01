@@ -93,7 +93,7 @@ class Committed(unittest.TestCase):
                 shown.append(g["text"])
             shown += [p["text"] for p in s["proofs"]]
             for text in shown:
-                self.assertNotRegex(text, r"Lean|sorry|⊢|\bs'?\.|Spec|assign|fun |Even |Odd |Nat|↑|<= |\*", s["id"])
+                self.assertNotRegex(text, r"Lean|sorry|⊢|\bs'?\.|Spec|assign[XYZ]|fun |Even |Odd |Nat|↑|<= |\*", s["id"])
 
     def test_each_run_gives_the_power_and_the_time(self):
         for s in self.steps:
@@ -170,9 +170,9 @@ class Committed(unittest.TestCase):
         self.assertEqual({}, left)
 
     def test_each_refinement_of_the_final_programs_has_a_calculation_in_the_video(self):
-        """All six for the result (s28), all six for the time (s33), and none only used by name."""
+        """All six for the result (s28), for the time (s33) and for both (s34), and none only used by name."""
         seen = {calculations.same(p["statement"]) for s in self.steps for p in s["proofs"]}
-        for n in (27, 32):
+        for n in (27, 32, 33):
             rules = [l for l in self.steps[n]["code"].split("\n") if " ⇐ " in l and not l.startswith("--")]
             self.assertEqual(6, len(rules))
             for l in rules:
@@ -323,6 +323,25 @@ class Calculations(unittest.TestCase):
                 c.text(n)
         with self.assertRaises(calculations.Unproved):
             self.book().find("P ⇐ y:= y-2. P")
+
+    def test_each_claim_is_what_its_calculation_proves(self):
+        # `=` binds more tightly than `∧`: `A = B ∧ C` is `(A = B) ∧ C`. So a claim that joins
+        # the first line to the last needs the wide `≡`, unless both are plain operands.
+        wide = {"=": "≡", "⇒": "⟹", "⇐": "⟸"}
+        def refuses(first, sign, last, claim):
+            bare = lambda text: re.sub(r"[()\s]", "", text)
+            if last == "⊤" and bare(claim) == bare(first):
+                return False
+            tight = not re.search("[∧∨⇒⇐⟸.]", first + last)
+            return bare(claim) not in [bare(first + s + last) for s in [wide[sign]] + [sign] * tight]
+        self.assertTrue(refuses("A", "=", "B ∧ C", "A = B ∧ C"))
+        self.assertFalse(refuses("A", "=", "B ∧ C", "A ≡ B ∧ C"))
+        for path in [*fs.CALCS, "Ampheck/Proofs/parts.calc"]:
+            for c in calculations.parse(path, read(path))[1]:
+                lines = [re.split(r"\s{2,}", l[4:])[0] for l in c.lines]
+                signs = {l[0] for l in c.lines[1:]} - {"="} or {"="}
+                self.assertEqual(len(signs), 1, c.name)
+                self.assertFalse(refuses(lines[0], signs.pop(), lines[-1], c.statement), c.name)
 
     def test_what_a_calculation_uses(self):
         b = self.book()
