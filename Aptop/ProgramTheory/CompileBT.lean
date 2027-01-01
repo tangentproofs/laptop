@@ -17,6 +17,14 @@ run, its state, and the choice points, each what is left and the state to go
 back to. The compiled program simulates it (`bt_simulates`), and what it finds
 is what the language allows (`bt_sound`), and when it fails, the language has
 no poststate (`bt_fail`).
+
+The snapshot currently copies the variable cells and the alternative's code
+address. It does not copy the control stack or the machine clock. Accordingly,
+`BStep` excludes `tick`, and its choice and failing-`ensure` rules require
+`frames ks = 0`. `BRel.same` records that saved times and channel cursors agree
+with the current state. The compilation theorem covers a lone program, not
+choices in a network. Exhausting choice-point storage is covered separately by
+`BFull`, `sim_full`, and `bt_full`: the compiled machine halts with flag −2.
 -/
 
 namespace Aptop.ProgramTheory.CompileBT
