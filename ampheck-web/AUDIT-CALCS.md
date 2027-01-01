@@ -7,22 +7,22 @@ Hierarchical picker: `public/examples/manifest.json`.
 |----|-----------|--------|--------|
 | `ex121a` | yes | **PASS** | every apply ok, no gaps |
 | `ex121b` | yes | **PASS** | every apply ok, no gaps |
-| `ex121c` | no | **PASS** | every apply ok, no gaps |
-| `ex121d` | no | **FAIL** | no applicable suggestion from a law named ‘arithmetic’ @ apply arithmetic : = ⊤ ⇒ ∃x: int· y′ = 2×x |
-| `ex121e` | no | **PASS** | every apply ok, no gaps |
+| `ex121c` | yes | **PASS** | every apply ok, no gaps |
+| `ex121d` | yes | **PASS** | every apply ok, no gaps |
+| `ex121e` | yes | **PASS** | every apply ok, no gaps |
 | `ex121f` | yes | **PASS** | every apply ok, no gaps |
 | `ex121g` | yes | **PASS** | every apply ok, no gaps |
-| `ex121h` | no | **FAIL** | no applicable suggestion from a law named ‘ex121g’ @ apply ex121g : = x′ = 1 ∧ y′ = 2 |
-| `ex121i` | no | **FAIL** | no applicable suggestion from a law named ‘arithmetic’ @ apply arithmetic : = x′ = 3 ∧ y′ = 2 |
-| `ex121j` | no | **FAIL** | step 1: unresolved hint “assignment, assignment” |
-| `ex121k` | no | **FAIL** | no applicable suggestion from a law named ‘arithmetic’ @ apply arithmetic : = ∃x″: int· ∃y″: int· x″ > 1 ∧ x″ = x′–1 |
+| `ex121h` | yes | **PASS** | every apply ok, no gaps |
+| `ex121i` | yes | **PASS** | every apply ok, no gaps |
+| `ex121j` | no | **FAIL** | no applicable suggestion from a law named ‘assignment’ @ apply assignment : = x:= 1. if y > x then x′ = x+1 ∧ y′ = y else x:= y fi |
+| `ex121k` | yes | **PASS** | every apply ok, no gaps |
 | `ex12ab` | yes | **PASS** | every apply ok, no gaps |
 | `ex12ae` | yes | **PASS** | every apply ok, no gaps |
 | `ex12bc` | yes | **PASS** | every apply ok, no gaps |
-| `ex136a` | no | **FAIL** | step 3: unresolved hint “Associative Law for binary =” |
-| `ex136b` | no | **FAIL** | step 4: unresolved hint “Associativity and Symmetry of ⧧” |
-| `ex137a` | no | **FAIL** | step 3: empty hint (would need direct) |
-| `ex137b` | no | **FAIL** | no applicable suggestion from a law named ‘substitution law’ @ apply substitution law : = a′=b ∧ b′ = (a+b)–b ∧ c′=c |
+| `ex136a` | yes | **PASS** | every apply ok, no gaps |
+| `ex136b` | yes | **PASS** | every apply ok, no gaps |
+| `ex137a` | yes | **PASS** | every apply ok, no gaps |
+| `ex137b` | yes | **PASS** | every apply ok, no gaps |
 | `ex139` | no | **FAIL** | step 3: empty hint (would need direct) |
 | `ex140-R` | no | **FAIL** | step 3: empty hint (would need direct) |
 | `ex5a` | no | **FAIL** | no applicable suggestion from a law named ‘binary law’ @ apply binary law : = ¬¬⊥ |

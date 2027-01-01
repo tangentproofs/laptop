@@ -36,9 +36,9 @@ Standing: **apply-only** for PASS (refuse on gap / no red `!`). FAIL/MISSING are
 
 | Status | Count |
 |--------|------:|
-| PASS | 19 |
-| FAIL | 7 |
-| MISSING | 33 |
+| PASS | 29 |
+| FAIL | 4 |
+| MISSING | 26 |
 | OUT_OF_SCOPE | 1 |
 | **Total candidates** | **60** |
 
@@ -55,8 +55,8 @@ Plus **6** kernel demos (always PASS, separate top-level group).
 | §10.1 Ex.6 — Prove binary laws | 6 | 0 | 17 | 0 | 23 |
 | §10.1 Ex.7 — if-then-else laws | 1 | 0 | 7 | 0 | 8 |
 | §10.1 Ex.12 — Drink and drive | 3 | 0 | 0 | 1 | 4 |
-| §10.4 Ex.121 — Simplify programs | 4 | 0 | 7 | 0 | 11 |
-| §10.4 Ex.136–140 — Programs & refinement | 0 | 6 | 0 | 0 | 6 |
+| §10.4 Ex.121 — Simplify programs | 10 | 1 | 0 | 0 | 11 |
+| §10.4 Ex.136–140 — Programs & refinement | 4 | 2 | 0 | 0 | 6 |
 
 ## Ampheck-candidate inventory (detail)
 
@@ -140,26 +140,26 @@ Hierarchical picker data: `ampheck-web/public/examples/manifest.json` (copy: `am
 |----|---------|-------|--------|------|---------------------|
 | `ex121a` | §10.4 Ex.121(a) | Substitution after x:= y+1 | **PASS** | `examples/ex121a.calc` | — |
 | `ex121b` | §10.4 Ex.121(b) | Substitution into a conjunction | **PASS** | `examples/ex121b.calc` | — |
-| `ex121c` | §10.4 Ex.121(c) | x:= y+1. y′=2×x | **MISSING** | `examples/ex121c.calc` | missing: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
-| `ex121d` | §10.4 Ex.121(d) | x:= 1 with exists; needs quantifier + arithmetic | **MISSING** | `examples/ex121d.calc` | grammar: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
-| `ex121e` | §10.4 Ex.121(e) | x:= y with exists; binder capture | **MISSING** | `examples/ex121e.calc` | grammar: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
+| `ex121c` | §10.4 Ex.121(c) | x:= y+1. y′=2×x | **PASS** | `examples/ex121c.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex121d` | §10.4 Ex.121(d) | x:= 1 with exists; needs quantifier + arithmetic | **PASS** | `examples/ex121d.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex121e` | §10.4 Ex.121(e) | x:= y with exists; binder capture | **PASS** | `examples/ex121e.calc` | Checked rules; Lean replay and gap-free serve replay |
 | `ex121f` | §10.4 Ex.121(f) | Assignment then ok | **PASS** | `examples/ex121f.calc` | — |
 | `ex121g` | §10.4 Ex.121(g) | Two assignments | **PASS** | `examples/ex121g.calc` | — |
-| `ex121h` | §10.4 Ex.121(h) | Named spec P; needs definition of P | **MISSING** | `examples/ex121h.calc` | program/state: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
-| `ex121i` | §10.4 Ex.121(i) | Three assignments | **MISSING** | `examples/ex121i.calc` | program/state: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
-| `ex121j` | §10.4 Ex.121(j) | Assignment then if | **MISSING** | `examples/ex121j.calc` | program/state: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
-| `ex121k` | §10.4 Ex.121(k) | Impossible / inconsistency style | **MISSING** | `examples/ex121k.calc` | missing: Write .calc from Aptop/Exercises/calc/ch4.calc and audit |
+| `ex121h` | §10.4 Ex.121(h) | Named spec P; needs definition of P | **PASS** | `examples/ex121h.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex121i` | §10.4 Ex.121(i) | Three assignments | **PASS** | `examples/ex121i.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex121j` | §10.4 Ex.121(j) | Assignment then if | **FAIL** | `examples/ex121j.calc` | Lean proof passes; strict interactive replay needs nested zooms ([#113](https://github.com/tangentproofs/laptop/issues/113)) |
+| `ex121k` | §10.4 Ex.121(k) | Impossible / inconsistency style | **PASS** | `examples/ex121k.calc` | Checked rules; Lean replay and gap-free serve replay |
 
 #### §10.4 Ex.136–140 — Programs & refinement
 
 | id | bookRef | title | status | path | blocker / next step |
 |----|---------|-------|--------|------|---------------------|
-| `ex136a` | §10.4 Ex.136(a) | x:= x=y. x:= x=y ≡ ok | **FAIL** | `examples/ex136a.calc` | compound hint: step 3: unresolved hint “Associative Law for binary =” |
-| `ex136b` | §10.4 Ex.136(b) | swap via ⧧ | **FAIL** | `examples/ex136b.calc` | compound hint: step 4: unresolved hint “Associativity and Symmetry of ⧧” |
-| `ex137a` | §10.4 Ex.137(a) | b:= a–b. b:= a–b ≡ ok | **FAIL** | `examples/ex137a.calc` | compound hint: step 3: empty hint (would need direct) |
-| `ex137b` | §10.4 Ex.137(b) | swap via +/– | **FAIL** | `examples/ex137b.calc` | substitution: substitution law fails on arithmetic shape |
-| `ex139` | §10.4 Ex.139 | Refine P with n:=n+1 and if | **FAIL** | `examples/ex139.calc` | program/state: step 3: empty hint (would need direct) |
-| `ex140-R` | §10.4 Ex.140 | Sum 0..n–1 via Q loop | **FAIL** | `examples/ex140-R.calc` | program/state: step 3: empty hint (would need direct) |
+| `ex136a` | §10.4 Ex.136(a) | x:= x=y. x:= x=y ≡ ok | **PASS** | `examples/ex136a.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex136b` | §10.4 Ex.136(b) | swap via ⧧ | **PASS** | `examples/ex136b.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex137a` | §10.4 Ex.137(a) | b:= a–b. b:= a–b ≡ ok | **PASS** | `examples/ex137a.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex137b` | §10.4 Ex.137(b) | swap via +/– | **PASS** | `examples/ex137b.calc` | Checked rules; Lean replay and gap-free serve replay |
+| `ex139` | §10.4 Ex.139 | Refine P with n:=n+1 and if | **FAIL** | `examples/ex139.calc` | Equality is false over nat; port the checked refinement separately ([#108](https://github.com/tangentproofs/laptop/issues/108)) |
+| `ex140-R` | §10.4 Ex.140 | Sum 0..n–1 via Q loop | **FAIL** | `examples/ex140-R.calc` | Unsupported summation/range syntax ([#109](https://github.com/tangentproofs/laptop/issues/109)) |
 
 ## Full Chapter 10 exercise roll-call
 
@@ -312,7 +312,7 @@ docstrings / `MISSING.md` §5. Ampheck-candidate parents link to the detail tabl
 
 | # | Ampheck? | Default status | Note |
 |--:|--------|----------------|------|
-| 121 | yes | PASS×4, MISSING×7 | see candidates (11 part(s)) |
+| 121 | yes | PASS×10, FAIL | see candidates (11 part(s)) |
 | 122 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
 | 123 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
 | 124 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
@@ -327,8 +327,8 @@ docstrings / `MISSING.md` §5. Ampheck-candidate parents link to the detail tabl
 | 133 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
 | 134 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
 | 135 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
-| 136 | yes | FAIL×2 | see candidates (2 part(s)) |
-| 137 | yes | FAIL×2 | see candidates (2 part(s)) |
+| 136 | yes | PASS×2 | see candidates (2 part(s)) |
+| 137 | yes | PASS×2 | see candidates (2 part(s)) |
 | 138 | no | OUT_OF_SCOPE | Lean formalized or stub; not Ampheck calc format |
 | 139 | yes | FAIL | see candidates (1 part(s)) |
 | 140 | yes | FAIL | see candidates (1 part(s)) |

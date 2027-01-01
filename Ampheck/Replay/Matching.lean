@@ -1,4 +1,5 @@
 import Ampheck.Replay.Sessions
+import Ampheck.Replay.Suggestions
 
 /-!
 # Replays: gaps, matching, parts, segments and the collapses
@@ -35,6 +36,16 @@ theorem gap_proves :
 
 /-! ### Matching modulo associativity, symmetry and the identity -/
 
+/-- What the laws of one name suggest is what matching only those laws gives. -/
+theorem suggestedBy_eq (name : String) (dir : Dir) (e : Expr) :
+    suggestedBy name dir e = match (session.steps [.start .boolean dir e]).toOption with
+      | some d => (d.suggestionsFor (· == name)).map fun s => (s.op, s.result)
+      | none => [] := by
+  unfold suggestedBy
+  cases (session.steps [.start .boolean dir e]).toOption with
+  | none => rfl
+  | some d => exact congrArg (List.map _) (d.filter_suggestions_eq name)
+
 /-- Specialization offers every sub-conjunction of `x ∧ y ∧ z`: the three single
 conjuncts and the three pairs. Only `x ∧ y` was offered before matching went
 modulo associativity, and only `x` and `x ∧ y` before it went modulo symmetry.
@@ -48,7 +59,9 @@ theorem specialization_reads_every_way :
       = [(.imp, var "x"), (.imp, var "z"), (.imp, var "y"),
          (.imp, bin .and (var "x") (var "y")),
          (.imp, bin .and (var "y") (var "z")),
-         (.imp, bin .and (var "x") (var "z"))] := by decide +kernel
+         (.imp, bin .and (var "x") (var "z"))] := by
+  rw [suggestedBy_eq]
+  decide +kernel
 
 /-- Symmetry rearranges the three operands every way but the one it started
 with, which the identity-rewrite gate drops. Every one writes a line of the same
@@ -65,7 +78,9 @@ theorem symmetry_reads_every_way :
          (.eq, bin .and (var "y") (bin .and (var "x") (var "z"))),
          (.eq, bin .and (bin .and (var "x") (var "z")) (var "y")),
          (.eq, bin .and (bin .and (var "y") (var "x")) (var "z")),
-         (.eq, bin .and (var "x") (bin .and (var "z") (var "y")))] := by decide +kernel
+         (.eq, bin .and (var "x") (bin .and (var "z") (var "y")))] := by
+  rw [suggestedBy_eq]
+  decide +kernel
 
 /-! ### The order the suggestions come in -/
 
@@ -74,7 +89,9 @@ go backwards, and ranking the ranked list is the ranked list. -/
 theorem suggestions_are_ranked :
     ((session.steps [.start .boolean .down conjunction]).toOption.map fun d =>
       (ranked (d.suggestions.map key), Doc.rank d.suggestions == d.suggestions))
-      = some (true, true) := by decide +kernel
+      = some (true, true) := by
+  simp only [suggestions_ranked]
+  decide +kernel
 
 theorem assoc_proves : proved assoc = some (bin .imp conjunction (var "x")) := by decide +kernel
 
@@ -103,7 +120,7 @@ theorem minimize_complete :
 theorem segmentFold_proves :
     provedIn segmentSession segmentFold
       = some (bin .eq segmentLine (bin .and (bin .and (var "x") (var "y")) (var "z"))) := by
-  decide
+  decide +kernel
 
 theorem segmentFold_complete :
     ((segmentSession.steps segmentFold).toOption.map fun d => (d.gaps, d.stack.length))
@@ -301,7 +318,7 @@ theorem the_whole_line_is_not_a_zoom_target :
 theorem segmentZoom_proves :
     provedIn segmentSession segmentZoom
       = some (bin .eq segmentLine (bin .and (bin .and (var "x") (var "y")) (var "z"))) := by
-  decide
+  decide +kernel
 
 theorem segmentZoom_complete :
     ((segmentSession.steps segmentZoom).toOption.map fun d => (d.gaps, d.stack.length))

@@ -1283,6 +1283,18 @@ def declareTest : IO Bool := do
     let (s', last) := run s (args.drop (args.length - 1))
     ok && !last && s'.doc == s.doc && s'.history == s.history
   let okProof := ["state x: int", "start = ok", "apply ok : = x′ = x"]
+  expect "interactive decisions check arithmetic and boolean identities"
+    (allowed ["state a, b: int", "start = a - (a - b)", "apply Arithmetic : = b"]
+      && allowed ["state x, y: bin", "start = (x⧧y)⧧y", "apply binary algebra : = x"])
+  expect "decisions refuse wrong results, missing targets and wrong connectives"
+    (refused ["start = 2+2", "apply arithmetic : = 5"]
+      && refused ["start = 2+2", "apply arithmetic"]
+      && refused ["start ⇒ 2+2=4", "apply arithmetic : ⇒ ⊤"])
+  expect "a truth table cannot treat integer state as boolean"
+    (refused ["state x, y: int", "start = (x=y)=y", "apply binary algebra : = x"])
+  expect "arithmetic respects rational scope, including a rebound variable"
+    (refused ["state x: rat", "start = x > 0", "apply arithmetic : = x ≥ 1"]
+      && refused ["state x: int", "start = ∀x: rat· x > 0", "apply arithmetic : = ∀x: rat· x ≥ 1"])
   expect "a state variable is refused after a step" (refused (okProof ++ ["state y: int"]))
   expect "a state variable is refused right after the start"
     (refused ["state x: int", "start = ok", "state y: int"])

@@ -15,11 +15,19 @@ LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --selftest
 LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --check=Ampheck/Proofs/fastexp-both.calc
 LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --check=Ampheck/Proofs/parts.calc
 
+# Passing web examples must replay through the same serve API as the picker.
+npm ci --prefix ampheck-web
+npm run build --prefix ampheck-web
+LEAN_NUM_THREADS=1 node ampheck-web/scripts/audit-calcs.mjs
+
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get
 
 # These calculations are not imported by the site (see PR #86).
 LEAN_NUM_THREADS=1 lake build Aptop.Exercises.Calc Aptop.Examples.Dining.Calc
+
+# The site generator does not import the Chapter 10 inventory. Check it directly.
+LEAN_NUM_THREADS=1 lake build Aptop.Exercises
 
 # Reproduce the video files using the checked calculations and the interpreter.
 LEAN_NUM_THREADS=1 lake build Aptop.Examples.FastExp.Setup interp

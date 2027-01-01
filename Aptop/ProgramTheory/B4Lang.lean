@@ -993,12 +993,35 @@ def B4Program.checkFloors (bp : B4Program) (s : St) : Except String Unit :=
       instruction from a real to an integer, and a word does not say if it is a binary"
   else .ok ()
 
+/-- List the items a statement assigns: with each store in an array `x` that has a
+mark array `m x`, also store `1` in the same item of `m x`. The index has been
+checked, and is computed again before anything it reads has changed. -/
+def _root_.Aptop.ProgramTheory.CompileB4.Stmt.marking (m : ℕ → Option ℕ) : Stmt → Stmt
+  | .store x i e => match m x with
+    | some k => .seq (.store k i (Exp.lit (.int 1))) (.store x i e)
+    | none => .store x i e
+  | .fill x es => match m x with
+    | some k => .seq (.fill k (es.map fun _ => Exp.lit (.int 1))) (.fill x es)
+    | none => .fill x es
+  | .seq p q => .seq (p.marking m) (q.marking m)
+  | .cond c p q => .cond c (p.marking m) (q.marking m)
+  | .choice p q => .choice (p.marking m) (q.marking m)
+  | .prob a b p q => .prob a b (p.marking m) (q.marking m)
+  | .loop c p => .loop c (p.marking m)
+  | .scope x e p => .scope x e (p.marking m)
+  | p => p
+
+/-- The name of the mark array of an array, which no program can write. -/
+def markName (w : String) : String := "#" ++ w ++ ".items"
+
 /-- Get a program ready for b4's arrays, which keep their length: find the arrays
 (the variables indexed, measured with `#`, assigned a list literal, or copied to
 or from one) and their lengths (the list each starts with, or else the literal
 assigned to it, or else the array copied to it); check every literal and copy has
 that length; write each copy `A:= B` as `A:= [B 0; …]`; and start an array that
-does not start as a list as that many zeros. -/
+does not start as a list as that many zeros. The machines share no memory, so an
+array that two processes assign is an array of each: each machine then marks the
+items it assigns in a hidden array, from which the result is put together. -/
 def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     Except String (B4Program × St × List (ℕ × ℕ) × List ℕ) := do
   -- the seed of the probabilistic choices: anything from 1 to 2³¹ – 2
@@ -1094,6 +1117,13 @@ def B4Program.prepare (bp : B4Program) (s : St) (seed : ℕ := 1) :
     | some k, .int _ => .list (List.replicate k (.int 0))
     | some k, .bool _ => .list (List.replicate k (.int 0))
     | _, v => v
+  let marked : List ℕ := arrs.filter fun x =>
+    (bp'.procs.filter fun p => (p.writes bp'.writesLook).contains x).length > 1
+  let mark : ℕ → Option ℕ := fun x => (marked.idxOf? x).map (bp.names.length + ·)
+  let bp' : B4Program := ⟨bp'.procs.map (·.marking mark), bp'.defs.map fun (k, p) => (k, p.marking mark),
+    bp.names ++ marked.map fun x => markName (name x), bp.chans⟩
+  let s' : St := (marked.zipIdx bp.names.length).foldl (fun s (x, k) =>
+    Function.update s k (.list (List.replicate ((capOf x).getD 0) (.int 0)))) s'
   for p in bp'.procs ++ bp'.defs.map (·.2) do
     if sdepth p > STACKSZ then
       throw "a list literal or array copy is too long for b4's stack of 256 words"
@@ -1160,6 +1190,9 @@ structure B4Outcome where
   cols : List (String × ℕ) := []
   /-- The variables and arrays that hold reals (their words are the reals' bits). -/
   reals : List String := []
+  /-- The item of an array that two processes both assigned, if there is one: then
+  there is no poststate, and the array shown has the first one's. -/
+  clash : Option String := none
   deriving DecidableEq, Repr
 
 /-- Whether a statement backtracks (`or`, `ensure`). -/
@@ -1215,7 +1248,7 @@ def B4Program.runBT (bp : B4Program) (s : St) (fuel : ℕ) (seed : ℕ := 1) :
     (bp.names.zipIdx.filter fun (n, k) => !n.startsWith "#" && !isArr k).map fun (n, k) => (n, value k),
     [], (bp.names.zipIdx.filter fun (n, k) => !n.startsWith "#" && isArr k).map
       fun (n, k) => (n, cells k),
-    cols.map (fun (x, c) => (bp.names.getD x "?", c)), reals.map (bp.names.getD · "?")⟩
+    cols.map (fun (x, c) => (bp.names.getD x "?", c)), reals.map (bp.names.getD · "?"), none⟩
 
 /-- Run on b4: compile and load each process, run the swarm (a lone process is a
 swarm of one), and read back the result. -/
@@ -1249,10 +1282,28 @@ def B4Program.run (bp : B4Program) (s : St) (fuel : ℕ) (seed : ℕ := 1) :
   let value := fun x => match owner x with
     | some i => ((w.ms[i]?).map fun m => B4Program.value (getVal m.mem (L.addr x))).getD 0
     | none => (s x).toInt
-  let cells := fun x => match L.arrayAt x, owner x with
-    | some (a₀, cap), some i => ((w.ms[i]?).map fun m =>
-        (List.range cap).map fun j => B4Program.value (getVal m.mem (a₀ + 4 * j))).getD []
-    | _, _ => (s x).toList.map Value.b4Int
+  -- the array `x` of each machine whose process may assign it
+  let copies : ℕ → List (List ℤ) := fun x => match L.arrayAt x with
+    | some (a₀, cap) => (w.ms.zip bp.procs).filterMap fun (m, p) =>
+        if (p.writes bp.writesLook).contains x then
+          some ((List.range cap).map fun j => B4Program.value (getVal m.mem (a₀ + 4 * j)))
+        else none
+    | none => []
+  -- with the items it assigned, when there is more than one such machine
+  let marks : ℕ → Option (List (List ℤ)) := fun x => (bp.names.idxOf? (markName (name x))).map copies
+  let cells : ℕ → List ℤ := fun x => match copies x, marks x with
+    | [], _ => (s x).toList.map Value.b4Int
+    | l :: _, none => l
+    | l :: ls, some ms => l.zipIdx.map fun (v, j) =>
+        (((l :: ls).zip ms).findSome? fun (l, m) => if m.getD j 0 == 1 then l[j]? else none).getD v
+  -- an item that two of them assigned; a machine that stopped at a bad index is told first
+  let clash : Option String := if st == .fault then none else L.arrays.findSome? fun (x, cap) =>
+    (marks x).bind fun ms =>
+      ((List.range cap).find? fun j => (ms.filter fun m => m.getD j 0 == 1).length > 1).map fun j =>
+        let item : List ℕ := match cols.lookup x with
+          | some c => [j / c, j % c]
+          | none => [j]
+        itemName bp.names x (.list (item.map fun (k : ℕ) => Value.int k))
   let isArr := fun k => L.arrays.any (·.1 == k)
   .ok ⟨st, (w.ms.map fun m => (getClk m).toNat).foldl max 0,
     (bp.names.zipIdx.filter fun (n, k) => !n.startsWith "#" && !bp.chans.any (·.2.1 == k) &&
@@ -1261,7 +1312,7 @@ def B4Program.run (bp : B4Program) (s : St) (fuel : ℕ) (seed : ℕ := 1) :
       (n, (w.chans c).map fun (v, t) => (B4Program.value v, t.toNat)),
     (bp.names.zipIdx.filter fun (n, k) => !n.startsWith "#" && isArr k).map
       fun (n, k) => (n, cells k),
-    cols.map (fun (x, c) => (bp.names.getD x "?", c)), reals.map (bp.names.getD · "?")⟩
+    cols.map (fun (x, c) => (bp.names.getD x "?", c)), reals.map (bp.names.getD · "?"), clash⟩
 
 /-- Parse and run on b4. -/
 def b4Outcome (names : List String) (ts : Toks) (s : St) (fuel : ℕ) (seed : ℕ := 1) :
@@ -1276,6 +1327,7 @@ def B4Outcome.arraysAre (b : B4Outcome) (look : String → Option Value) : Bool 
 
 /-- Whether a run on b4 shows what the network machine computed. -/
 def B4Outcome.agrees (b : B4Outcome) (o : NetOutcome) : Bool :=
+  b.clash.isNone &&
   (match o.status, b.status with
     | .done, .halted => b.time == o.time.toNat && o.time != ⊤
     | .deadlock, .deadlock => true
@@ -1284,6 +1336,14 @@ def B4Outcome.agrees (b : B4Outcome) (o : NetOutcome) : Bool :=
     (fun (n, v) => (n, v.b4Int)) &&
   b.arraysAre (fun n => o.vars.lookup n) &&
   b.scripts == o.scripts.map (fun (n, l) => (n, l.map fun (v, t) => (v.b4Int, t.toNat)))
+
+/-- Whether a run on b4 agrees with what `netOutcome` gives for the same program, as far
+as the two can be compared: one that ran out of fuel cannot. Both find that two
+processes assigned one item, or neither does. -/
+def B4Outcome.agreesNet (b : B4Outcome) (r : Except String NetOutcome) : Bool :=
+  b.status == .running || match r with
+    | .ok n => n.status == .running || b.agrees n
+    | .error e => b.clash.isSome || !e.startsWith "both processes of a || assign "
 
 /-- Whether a run of a single program on b4 shows what the interpreter computed. -/
 def B4Outcome.agreesWith (b : B4Outcome) (names : List String) (s : St) : Bool :=
@@ -1379,6 +1439,75 @@ private def b4Error (src : String) (y : Value := .int 8) : String :=
 #guard ["p:= y. q:= p. a:= floor q", "P(p) ⇐ a:= floor p\nP(y+1)", "A:= [0; 0]. A 1:= y. a:= floor (A 1) + #A",
     "p:= y > 1. a:= floor (if p then y else 0 fi)", "x:= y/2. a:= floor (y div 2)",
     "(c! y) || (c?. a:= floor c)", "(c! y > 1) || (c?. a:= floor (log y))"].all fun src => b4Error src = ""
+
+/-! #### Items of one array in two processes -/
+
+/-- Programs whose processes assign items of `A`, each process with its own store: the
+name, whether `--net` is given, the first `A`, the source, and the final variables or
+the error, on the network machine and on b4 alike. -/
+def networkItemTests : List (String × Bool × Value × String × Except String (List (String × Value))) :=
+  let ints : List ℤ → Value := fun l => .list (l.map Value.int)
+  let zeros := ints [0, 0, 0]
+  let both : String → Except String (List (String × Value)) := fun w => .error s!"both processes of a || assign {w}"
+  [("items, --net", true, zeros, "A 0:= 7 || A 1:= 9", .ok [("A", ints [7, 9, 0])]),
+   ("items, channels", false, zeros, "(A 0:= 7. c! A 0) || (c?. A 1:= c+1. x:= A 0)",
+     .ok [("A", ints [7, 8, 0]), ("x", .int 0)]),
+   ("items, own copies", true, ints [1, 2, 3], "(A 0:= 7. x:= A 1) || (A 1:= 9. y:= A 0. z:= A 1)",
+     .ok [("A", ints [7, 9, 3]), ("x", .int 2), ("y", .int 1), ("z", .int 9)]),
+   ("items, three processes", true, zeros, "A 2:= 1 || A 0:= 2 || A 1:= 3", .ok [("A", ints [2, 3, 1])]),
+   ("items, computed indices", true, zeros, "(i:= 0. while i < 2 do A i:= i+5. i:= i+1 od) || (j:= 2. A j:= 4)",
+     .ok [("A", ints [5, 6, 4]), ("i", .int 2), ("j", .int 2)]),
+   ("items, calls", true, zeros, "L ⇐ A 0:= 7\nR ⇐ A 1:= 9. A 2:= 8\nL || R", .ok [("A", ints [7, 9, 8])]),
+   ("items, two dimensions", true, .list [ints [0, 0], ints [0, 0]], "A 0 1:= 7 || A 1 1:= 9",
+     .ok [("A", .list [ints [0, 7], ints [0, 9]])]),
+   ("items, one not reached", true, zeros, "if A 0 = 0 then A 1:= 5 else A 2:= 5 fi || A 2:= 6",
+     .ok [("A", ints [0, 5, 6])]),
+   ("items, whole array on one side", true, zeros, "ok || (A:= [1;2;3]. A 1:= 9)", .ok [("A", ints [1, 9, 3])]),
+   -- Assigning the value an item had is still assigning it.
+   ("items, old value", true, zeros, "A 0:= 0 || A 1:= 9", .ok [("A", ints [0, 9, 0])]),
+   ("one item", true, zeros, "A 1:= 7 || A 1:= 9", both "A 1"),
+   ("one item, one value", true, zeros, "A 1:= 0 || A 1:= 9", both "A 1"),
+   ("one item, channels", false, zeros, "(A 1:= 7. c! 1) || (c?. A c:= 9)", both "A 1"),
+   ("one item, first and third", true, zeros, "A 2:= 1 || A 0:= 2 || A 2:= 3", both "A 2"),
+   ("one item, two dimensions", true, .list [ints [0, 0], ints [0, 0]], "A 1 0:= 7 || A 1 0:= 9", both "A 1 0"),
+   ("an item and the whole array", true, zeros, "A:= [1;2;3] || A 1:= 9", both "A 1"),
+   ("the whole array twice", true, zeros, "A:= [1;2;3] || A:= [4;5;6]", both "A"),
+   ("a variable beside items", true, zeros, "(A 0:= 1. x:= 1) || (A 1:= 2. x:= 2)", both "x")]
+
+/-- Whether the network machine and b4 give what a test of `networkItemTests` says. -/
+def networkItemsAre : String × Bool × Value × String × Except String (List (String × Value)) → Bool
+  | (_, net, a, src, want) =>
+    match readToks src with
+    | .error _ => false
+    | .ok ts =>
+      let start := initWith [(0, a)]
+      match netOutcome net ["A"] ts start 1000 1000 true, b4Outcome ["A"] ts start 100000, want with
+      | .ok n, .ok b, .ok vars => n.status == .done && n.vars == vars && b.agrees n
+      -- b4 finds a clash when the machines have run, and other errors before
+      | .error e, .ok b, .error m => e == m && b.clash.any fun i => m == s!"both processes of a || assign {i}"
+      | .error e, .error e', .error m => e == m && e' == m
+      | _, _, _ => false
+
+#guard networkItemTests.all networkItemsAre
+
+-- A value that leaves 32 bits can make only one of the two find a clash: they then disagree.
+#guard [("A 1:= 1 || A 1:= 2", true), ("A 0:= 1 || A 1:= 2", true),
+    ("(i:= 65536 * 65536. if i = 0 then A 1:= 1 else A 0:= 1 fi) || A 1:= 2", false),
+    ("(i:= 65536 * 65536. if i = 0 then A 0:= 1 else A 1:= 1 fi) || A 1:= 2", false)].all fun (src, want) =>
+  let start := initWith [(0, .list [.int 0, .int 0])]
+  (readToks src).toOption.any fun ts => (b4Outcome ["A"] ts start 1000).toOption.any fun b =>
+    b.agreesNet (netOutcome true ["A"] ts start 100 100 true) == want
+
+-- A machine that stops at an index outside its array has not assigned that item.
+#guard (readToks "A 5:= 1 || A 5:= 2").toOption.any fun ts =>
+  (b4Outcome ["A"] ts (initWith [(0, .list [.int 0])]) 1000).toOption.any fun b =>
+    b.status == .fault && b.clash.isNone
+
+-- A `||` inside a process may not assign items of one array on both sides.
+#guard (readToks "x:= 1 || (ok. (A 0:= 7 || A 1:= 9))").toOption.any fun ts =>
+  match netOutcome true ["A"] ts (initWith [(0, .list [.int 0, .int 0])]) 100 100 with
+  | .error e => e == "both processes of a || assign A"
+  | .ok _ => false
 
 end Demo
 
