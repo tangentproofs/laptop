@@ -62,6 +62,7 @@ export const LAW_ALIASES: Record<string, string> = {
   'rewrite last assignment': 'assignment',
   'expand last assignment': 'assignment',
   'sequential composition': 'sequential composition',
+  'concurrent composition': 'concurrent composition',
   'one point': 'one point',
   'vacuous quantifier': 'vacuous quantifier',
   'arithmetic': 'arithmetic',

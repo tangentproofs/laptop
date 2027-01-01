@@ -725,7 +725,7 @@ eat-down: 15 pairs, 30 calculations
 eat-eat: 5 pairs, 10 calculations
 ```
 
-- Each calculation starts at `A. B` and ends at the final value of each variable. `B. A` ends at the same line. That line is `P ∧ Q`, which is how Section 8.0 defines `A || B`. Ampheck has no `||` yet (#71), so this last reading is by us, not by Ampheck.
+- Each calculation starts at `A. B` and ends at the final value of each variable. `B. A` ends at the same line. That line is `P ∧ Q`, which is how Section 8.0 defines `A || B`. The calculations here do not write `A || B`, so this last reading is by us. Ampheck can check it now, with the rule `concurrent composition`.
 - The calculations in s03 and s07 to s13 are also proved in Lean, in `Aptop/Examples/Dining/Calc.lean`. The other pairs of the sweep are checked by Ampheck only.
 - For any `think` and `eat`, and for all `i` and `j`, Lean proves that the two orders are equal: `Aptop/Concurrency/DiningPhilosophers.lean`. There, `think i` and `eat i` change one variable `mind i`.
 - No deadlock: Ampheck checks that `P 0` has a final state from every state. The last line is `⊥: bin ∧ ⊥: bin`, "`⊥` is a binary value", and Ampheck has no law for that yet (#73). Lean proves the claim for each philosopher (`implementable_Pi`). That a transformation adds no deadlock is then an argument, not one theorem: each transformation gives an equal program.
@@ -756,7 +756,6 @@ He also leaves the choice of the next philosopher open. That no one starves cann
 
 | Gap | Issue |
 | --- | --- |
-| Ampheck has no concurrent composition | #71 |
 | Ampheck has no arrays and no unknown functions, so each pair is one calculation | #72 |
 | Ampheck has no law for `⊥: bin`, and no Lean translation of `∃` over `bin` | #73 |
 | Ampheck needs much time when the state has many variables, so each calculation has only those that it uses | #74 |

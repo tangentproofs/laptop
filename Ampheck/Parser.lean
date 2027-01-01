@@ -13,7 +13,8 @@ The grammar, weakest operator first:
 
 ```
 expr   := seq  (('≡' | '⟹' | '⟸') seq)*
-seq    := asgn ('.' asgn)*
+seq    := par  ('.' par)*
+par    := asgn ('||' asgn)*
 asgn   := imp  [':=' imp]          (the left side a variable)
 imp    := or   (('⇒' | '⇐') or)*
 or     := and  ('∨' and)*
@@ -28,7 +29,9 @@ atom   := identifier | number | '⊤' | '⊥' | '(' expr ')'
 ```
 
 `.` and `:=` are the book's programming notation: `x:= e` is an assignment and
-`P. Q` sequential composition, both specifications and so both boolean. An
+`P. Q` sequential composition, both specifications and so both boolean. `P || Q`
+is concurrent composition. The book has it on the level of `.`; here, as in the
+interpreter's language, it binds more tightly, so `P. Q || R` is `P. (Q || R)`. An
 identifier may end in primes, `x′` (or `x'`), naming the final value of `x`.
 Since `.` is also the ASCII spelling of the `·` that ends a quantifier's domain,
 a domain stops short of a `.`: `∀x: nat. b` still reads as it always did.
@@ -160,7 +163,7 @@ private def isIdentRest (c : Char) : Bool :=
 /-- Every symbol, longest spelling first, so that `==>` is read before `==`
 and `==` before `=>`. -/
 private def symbols : List (List Char × Tok) :=
-  [ (":=".toList, .op .assign),
+  [ (":=".toList, .op .assign), ("||".toList, .op .par),
     ("==>".toList, .bigOp .imp), ("<==".toList, .bigOp .rimp),
     ("-->".toList, .bigOp .imp), ("<--".toList, .bigOp .rimp),
     ("->".toList, .op .imp), ("<-".toList, .op .rimp),
@@ -265,6 +268,7 @@ private partial def pLevel (lvl : Nat) (ts : List Tok) : PRes :=
   -- large operators.
   | 1 => do
       let (e, r) ← pLevel 2 ts
+      let (e, r) ← parChain e r
       seqChain e r
   -- Assignment: `x:= e`, the expression running as far as `⇒ ⇐` reach.
   | 2 => do
@@ -355,7 +359,16 @@ private partial def seqChain (acc : Expr) (ts : List Tok) : PRes :=
   match ts with
   | .period :: rest => do
       let (e, r) ← pLevel 2 rest
+      let (e, r) ← parChain e r
       seqChain (Expr.bin .seq acc e) r
+  | _ => .ok (acc, ts)
+
+/-- Continue a chain of concurrent compositions. -/
+private partial def parChain (acc : Expr) (ts : List Tok) : PRes :=
+  match ts with
+  | .op .par :: rest => do
+      let (e, r) ← pLevel 2 rest
+      parChain (Expr.bin .par acc e) r
   | _ => .ok (acc, ts)
 
 /-- Continue a left-associative chain at level `lvl`; `big` says whether the

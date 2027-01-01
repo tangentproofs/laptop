@@ -45,6 +45,7 @@ private def binOp : BinOp → Lean.Ident
   | .mem => Lean.mkCIdent ``BinOp.mem
   | .assign => Lean.mkCIdent ``BinOp.assign
   | .seq => Lean.mkCIdent ``BinOp.seq
+  | .par => Lean.mkCIdent ``BinOp.par
 
 /-- Quote a `Quant` as a term. -/
 private def quant : Quant → Lean.Ident

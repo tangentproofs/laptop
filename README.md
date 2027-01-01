@@ -462,6 +462,31 @@ power and number laws have integer and rational Lean twins.
 `Ampheck/Proofs/fastexp.calc` checks over rationals, and its Lean module
 enforces `ampheck.requireNoAutomation`.
 
+`P || Q` is concurrent composition (Section 8.0), and the rule `concurrent
+composition` replaces it by its definition, `P ∧ Q`:
+
+```
+state x, y, z: int
+
+theorem swap: (x:= y || y:= x) ≡ x′ = y ∧ y′ = x ∧ z′ = z
+    x:= y || y:= x                 concurrent composition
+=   x′ = y ∧ y′ = x ∧ z′ = z
+```
+
+A process owns the variables that it assigns, and the ones whose final value it
+speaks of. It sees any other variable at its initial value. A variable that both
+processes own is refused, and the message names it. A variable that neither one owns
+does not change when both are programs. When one of them is another kind of
+specification, such as `x′ > x`, Ampheck cannot know who owns that variable, so it
+refuses the line until one of them says what happens to it. The rule expands the
+whole of each process, with its `ok`, assignments, `.` and named specifications, and
+you cannot zoom in to a process: `ok` says less there than on the whole state. A
+program that refines a specification may assign more than the specification speaks
+of, so a file is refused when that makes two processes assign one variable. As in
+`interp`, `||` binds more tightly than `.`. The book does not divide the time variable
+between the processes. Ampheck does not have that rule: it refuses a `t` that both
+assign. `Ampheck/Proofs/concurrent.calc` has examples.
+
 Every law has a **Lean twin**, a theorem `Ampheck.Twin.boolean.l7` generated from
 the law file and proved by Lean, and the kernel records how it took each step.
 So the Lean proof of a step *is* the law it names: the twin, instantiated where

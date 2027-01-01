@@ -83,7 +83,7 @@ chapter intro; there is no Lean statement.
   | 11 | `⇒ ⇐`, **continuing** | `⇒ => ->` and `<== <-`, grouped **to the right** | `⇒ ⇐`, grouped **to the left** |
   | 12 | `:= ! ?` | `:=`, `c! e`, `c?` (statements) | — |
   | 13 | `exit when`, `go to`, `wait until`, `assert`, `ensure`, `or` | `exit … when`, `assert`, `ensure` (statements); `or` binds tighter than `\|\|` and looser than `:=` | — |
-  | 14 | `.` `\|\|` `value` | `.`, and `\|\|` binding **tighter** than `.` | — |
+  | 14 | `.` `\|\|` `value` | `.`, and `\|\|` binding **tighter** than `.` | `.`, and `\|\|` binding **tighter** than `.` |
   | 15 | `∀· ∃· Σ· Π·` (abbreviated quantifiers), `new·`, `frame·` | `new x:= e in P end`, bracketed by its keywords | `∀ ∃`, whose body runs to the end of the expression, **past** level 16 |
   | 16 | large `= ⇒ ⇐`, **continuing** | `== --> <--` (or `≡ ⟹ ⟸`), grouped **to the left** | `≡ ⟹ ⟸`, grouped **to the left** |
 
@@ -95,7 +95,7 @@ chapter intro; there is no Lean statement.
     left.
   - **`¬`.** In the interpreter the glyph `¬` binds tightest (`¬x = y` is
     `(¬x) = y`), and the word `not` takes the book's level 8.
-  - **`.` and `||`.** The book puts them on one level. The interpreter binds
+  - **`.` and `||`.** The book puts them on one level. Both parsers bind
     `||` tighter, so `P. Q || R` is `P. (Q || R)`.
   - **Ampheck's quantifiers.** Their body runs past the large operators, as in the
     Netty document's grammar, where the book's level 15 stops at level 16.

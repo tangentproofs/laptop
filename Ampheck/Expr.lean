@@ -63,6 +63,9 @@ inductive BinOp
                              | assign
   /-- `P. Q`, sequential composition of specifications. -/
                              | seq
+  /-- `P || Q`, concurrent composition: each process on the variables it owns
+  (`Prog.parBody`). -/
+                             | par
   deriving Repr, DecidableEq, Inhabited, Hashable
 
 /-- The type of a line of a proof. Ampheck allows lines of any type; the kernel
@@ -166,6 +169,7 @@ def symbol : BinOp → String
   | mem => ":"
   | assign => ":="
   | seq => "."
+  | par => "||"
 
 /-- Binding power, following the aPToP grammar of the Netty document: the
 larger the number, the *weaker* the operator binds. Note that `¬` (8) sits
@@ -181,9 +185,12 @@ def prec : BinOp → Nat
   -- A superscript binds more tightly than any other operator.
   | pow => 2
   -- aPToP's table: `:=` binds more weakly than `⇒ ⇐`, and `.` more weakly still,
-  -- so `x:= x+1. y′ > x` is `(x:= (x+1)). (y′ > x)`.
+  -- so `x:= x+1. y′ > x` is `(x:= (x+1)). (y′ > x)`. The book has `||` on the
+  -- level of `.`; here it binds more tightly, as in the interpreter's language, so
+  -- `P. Q || R` is `P. (Q || R)`.
   | assign => 12
-  | seq => 13
+  | par => 13
+  | seq => 14
 
 /-- The operators the document declares associative, so that an association
 `a ∧ b ∧ c` has three main operands rather than two. -/
@@ -232,7 +239,7 @@ def operandTy : BinOp → Option Ty
   | eq | ne | mem => none
   -- The left of `:=` is a variable and the right whatever type it has.
   | assign => none
-  | seq => some .boolean
+  | seq | par => some .boolean
 
 /-- The position of operand `i` (`0` left, `1` right).
 
@@ -256,6 +263,8 @@ def posOf : BinOp → Nat → Pos
   -- variable and expression are neither.
   | seq, _ => .positive
   | assign, _ => .neutral
+  -- A process is not a place to rewrite (`Expr.operands`).
+  | par, _ => .neutral
 
 /-- Whether the operator can appear in the left margin of a proof, that is,
 whether it is one of the three directions of some type. `⧧` cannot: the three
@@ -269,7 +278,7 @@ def flip : BinOp → Option BinOp
   | eq => some eq | imp => some rimp | rimp => some imp
   | lt => some gt | gt => some lt | le => some ge | ge => some le
   | ne => some ne
-  | and | or | add | sub | mul | pow | div | rdiv | mem | assign | seq => none
+  | and | or | add | sub | mul | pow | div | rdiv | mem | assign | seq | par => none
 
 end BinOp
 
@@ -437,6 +446,11 @@ An associative main operator contributes its whole flattened association. -/
 def operands : Expr → List Expr
   | neg a => [a]
   | app _ a => [a]
+  -- A process of `P || Q` is not a place to work in. It is about the variables it
+  -- owns only, so `ok` and `x:= e` say less there than on the whole state, and a
+  -- step that is right for the whole state would be wrong. The rule `concurrent
+  -- composition` replaces the whole of it.
+  | bin .par _ _ => []
   | bin op l r => if op.assoc then flattenOp op (bin op l r) else [l, r]
   -- The condition and the two branches, in reading order: three places a user can
   -- zoom in to, and three places a law can be applied to.
@@ -494,6 +508,7 @@ def replaceOperand (e : Expr) (i : Nat) (new : Expr) : Option Expr :=
   match e with
   | neg _ => if i == 0 then some (neg new) else none
   | app f _ => if i == 0 then some (app f new) else none
+  | bin .par _ _ => none
   | bin op l r =>
       if op.assoc then
         let es := flattenOp op (bin op l r)
