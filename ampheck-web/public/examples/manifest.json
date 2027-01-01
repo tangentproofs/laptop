@@ -456,30 +456,24 @@
               "id": "ex121c",
               "title": "x:= y+1. y′=2×x",
               "bookRef": "§10.4 Ex.121(c)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "missing",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121c.calc"
             },
             {
               "id": "ex121d",
               "title": "x:= 1 with exists; needs quantifier + arithmetic",
               "bookRef": "§10.4 Ex.121(d)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "grammar",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121d.calc"
             },
             {
               "id": "ex121e",
               "title": "x:= y with exists; binder capture",
               "bookRef": "§10.4 Ex.121(e)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "grammar",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121e.calc"
             },
             {
@@ -502,40 +496,34 @@
               "id": "ex121h",
               "title": "Named spec P; needs definition of P",
               "bookRef": "§10.4 Ex.121(h)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "program/state",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121h.calc"
             },
             {
               "id": "ex121i",
               "title": "Three assignments",
               "bookRef": "§10.4 Ex.121(i)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "program/state",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121i.calc"
             },
             {
               "id": "ex121j",
               "title": "Assignment then if",
               "bookRef": "§10.4 Ex.121(j)",
-              "status": "missing",
+              "status": "fail",
               "kind": "calc",
-              "blocker": "program/state",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
-              "path": "examples/ex121j.calc"
+              "path": "examples/ex121j.calc",
+              "blocker": "Nested assignment expansions need zooms in interactive replay",
+              "nextStep": "Represent checked zooms in the calc loader (#113)"
             },
             {
               "id": "ex121k",
               "title": "Impossible / inconsistency style",
               "bookRef": "§10.4 Ex.121(k)",
-              "status": "missing",
+              "status": "pass",
               "kind": "calc",
-              "blocker": "missing",
-              "nextStep": "Write .calc from Aptop/Exercises/calc/ch4.calc and audit",
               "path": "examples/ex121k.calc"
             }
           ]
@@ -548,41 +536,33 @@
               "id": "ex136a",
               "title": "x:= x=y. x:= x=y ≡ ok",
               "bookRef": "§10.4 Ex.136(a)",
-              "status": "fail",
+              "status": "pass",
               "kind": "calc",
-              "path": "examples/ex136a.calc",
-              "blocker": "compound hint",
-              "nextStep": "step 3: unresolved hint “Associative Law for binary =”"
+              "path": "examples/ex136a.calc"
             },
             {
               "id": "ex136b",
               "title": "swap via ⧧",
               "bookRef": "§10.4 Ex.136(b)",
-              "status": "fail",
+              "status": "pass",
               "kind": "calc",
-              "path": "examples/ex136b.calc",
-              "blocker": "compound hint",
-              "nextStep": "step 4: unresolved hint “Associativity and Symmetry of ⧧”"
+              "path": "examples/ex136b.calc"
             },
             {
               "id": "ex137a",
               "title": "b:= a–b. b:= a–b ≡ ok",
               "bookRef": "§10.4 Ex.137(a)",
-              "status": "fail",
+              "status": "pass",
               "kind": "calc",
-              "path": "examples/ex137a.calc",
-              "blocker": "compound hint",
-              "nextStep": "step 3: empty hint (would need direct)"
+              "path": "examples/ex137a.calc"
             },
             {
               "id": "ex137b",
               "title": "swap via +/–",
               "bookRef": "§10.4 Ex.137(b)",
-              "status": "fail",
+              "status": "pass",
               "kind": "calc",
-              "path": "examples/ex137b.calc",
-              "blocker": "substitution",
-              "nextStep": "substitution law fails on arithmetic shape"
+              "path": "examples/ex137b.calc"
             },
             {
               "id": "ex139",
@@ -591,8 +571,8 @@
               "status": "fail",
               "kind": "calc",
               "path": "examples/ex139.calc",
-              "blocker": "program/state",
-              "nextStep": "step 3: empty hint (would need direct)"
+              "blocker": "Equality is false over nat; book statement is refinement",
+              "nextStep": "Port the checked refinement separately; retain domain guards (#108)"
             },
             {
               "id": "ex140-R",
@@ -601,8 +581,8 @@
               "status": "fail",
               "kind": "calc",
               "path": "examples/ex140-R.calc",
-              "blocker": "program/state",
-              "nextStep": "step 3: empty hint (would need direct)"
+              "blocker": "Summation/range syntax is not supported",
+              "nextStep": "Add checked summation semantics and split the combined hint (#109)"
             }
           ]
         }

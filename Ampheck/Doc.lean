@@ -1,5 +1,6 @@
 import Ampheck.Law
 import Ampheck.Program
+import Ampheck.Arith
 
 /-!
 # The proof document
@@ -1259,6 +1260,35 @@ def step (d : Doc) : Cmd → Except String Doc
       let s ← orElseError s!"there is no suggestion {n}" d.suggestions[n]?
       d.applySuggestion s bind
   | .applyNamed name expect bind => do
+      -- Decisions check an explicitly requested equality; they do not enumerate
+      -- suggestions. Use the same polynomial/truth-table checks as calc files.
+      if name.toLower == "arithmetic" || name.toLower == "binary algebra" then
+        let f ← orElseError "the proof has not been started" d.frame?
+        let fl ← orElseError "the proof has not been started" d.focusLine?
+        let (op, e) ← orElseError "a decision needs the line it should write" expect
+        if op != .eq || !(f.dir.allows f.ty op) then
+          throw "a decision shows an equality; write = here"
+        if !bind.isEmpty then throw "a decision takes no variable bindings"
+        if !d.prog.numericWellFormed d.scope e then throw Prog.illFormed
+        let binary := name.toLower == "binary algebra"
+        let ok := fun bound s t =>
+          if binary then
+            -- A truth table is about booleans, not an integer variable that
+            -- happens to take only 0 and 1 in the table.
+            let boolVar := fun v => match d.prog.domainAt bound v with
+              | some dom => dom == .var "bin" || dom == .var "bool"
+              | none => d.prog.state.isEmpty
+            (s.vars ++ t.vars).all boolVar && Arith.taut s t
+          else
+            (if d.prog.rationalArith bound s || d.prog.rationalArith bound t then
+              Arith.rational s t else Arith.arith s t).isSome
+        let ds ← orElseError "the decision does not show the requested equality"
+          (Arith.diffs ok fl.expr e d.scope)
+        if ds.isEmpty then throw "the decision would repeat the same line"
+        return ← d.applySuggestion
+          { law := name.toLower, op := .eq, result := e, holes := [],
+            part := .whole, site := fl.expr,
+            rule := some (if binary then .binAlg else .arith), replacement := e }
       -- With no bindings this is what it always was: the suggestions that can be
       -- taken as they stand. With bindings it is the suggestions whose every
       -- unconstrained variable the bindings supply, and `expect` is then the line

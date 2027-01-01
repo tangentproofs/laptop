@@ -54,6 +54,23 @@ checks both halves. The server listens on the loopback interface only.
 
 ## Using it
 
+Program calculations declare their state before starting, for example
+`state a, b, c: int`. The kernel supplies `assignment`, `ok`, and
+`substitution law`; named specifications use `definition of NAME`.
+`apply arithmetic : = EXPRESSION` checks polynomial arithmetic, and
+`apply binary algebra : = EXPRESSION` checks boolean truth tables. These
+decisions need an explicit target; they do not enumerate suggestions. A truth
+table cannot treat integer state variables as booleans.
+
+The Ex121 examples except (j), plus Ex136(a/b) and Ex137(a/b), load with checked
+steps and are also re-proved in Lean. Ex121(j) has a checked Lean proof but needs
+interactive zooms ([#113](https://github.com/tangentproofs/laptop/issues/113)).
+Coverage of #55 is partial: the web Ex139 equality is false
+over its declared natural state ([#108](https://github.com/tangentproofs/laptop/issues/108)),
+and Ex140 needs summation/range syntax
+([#109](https://github.com/tangentproofs/laptop/issues/109)). Both remain FAIL;
+inspection loads may show gaps, but passing examples use strict `apply` only.
+
 * **tutorial** opens eight short guided lessons in these same panes (also at
   `/ampheck/#tutorial`, or `#tutorial-N` for lesson N): the panes and what a
   proof proves, taking a suggestion, choosing among suggestions, filling in a law

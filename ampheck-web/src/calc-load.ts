@@ -112,6 +112,16 @@ export const BOOK_CALCS: BookCalc[] = [
   { id: 'ex121b', label: 'Substitution into a conjunction', file: 'examples/ex121b.calc' },
   { id: 'ex121f', label: 'Assignment then ok', file: 'examples/ex121f.calc' },
   { id: 'ex121g', label: 'Two assignments', file: 'examples/ex121g.calc' },
+  { id: 'ex121c', label: 'Substitution into multiplication', file: 'examples/ex121c.calc' },
+  { id: 'ex121d', label: 'Substitution past a bound variable', file: 'examples/ex121d.calc' },
+  { id: 'ex121e', label: 'Capture-avoiding substitution', file: 'examples/ex121e.calc' },
+  { id: 'ex121h', label: 'A named program', file: 'examples/ex121h.calc' },
+  { id: 'ex121i', label: 'Three assignments', file: 'examples/ex121i.calc' },
+  { id: 'ex121k', label: 'Composition and one-point elimination', file: 'examples/ex121k.calc' },
+  { id: 'ex136a', label: 'Binary assignment involution', file: 'examples/ex136a.calc' },
+  { id: 'ex136b', label: 'Binary swap', file: 'examples/ex136b.calc' },
+  { id: 'ex137a', label: 'Integer assignment involution', file: 'examples/ex137a.calc' },
+  { id: 'ex137b', label: 'Integer swap', file: 'examples/ex137b.calc' },
 ];
 
 /** Kernel demos in the same picker (valid complete sessions). */

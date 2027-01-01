@@ -10,6 +10,12 @@ python3 scripts/test_dining_steps.py
 # Check Ampheck, its replays and its command line, including the no-automation
 # requirement of the FastExp and rational certificates, with one Lean worker.
 LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck
+LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --selftest
+
+# Passing web examples must replay through the same serve API as the picker.
+npm ci --prefix ampheck-web
+npm run build --prefix ampheck-web
+LEAN_NUM_THREADS=1 node ampheck-web/scripts/audit-calcs.mjs
 
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get

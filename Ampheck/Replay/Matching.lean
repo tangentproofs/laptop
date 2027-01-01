@@ -120,7 +120,7 @@ theorem minimize_complete :
 theorem segmentFold_proves :
     provedIn segmentSession segmentFold
       = some (bin .eq segmentLine (bin .and (bin .and (var "x") (var "y")) (var "z"))) := by
-  decide
+  decide +kernel
 
 theorem segmentFold_complete :
     ((segmentSession.steps segmentFold).toOption.map fun d => (d.gaps, d.stack.length))
@@ -318,7 +318,7 @@ theorem the_whole_line_is_not_a_zoom_target :
 theorem segmentZoom_proves :
     provedIn segmentSession segmentZoom
       = some (bin .eq segmentLine (bin .and (bin .and (var "x") (var "y")) (var "z"))) := by
-  decide
+  decide +kernel
 
 theorem segmentZoom_complete :
     ((segmentSession.steps segmentZoom).toOption.map fun d => (d.gaps, d.stack.length))
