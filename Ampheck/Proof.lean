@@ -248,7 +248,15 @@ def holeBinds (s : Suggestion) (target : Expr) : List Subst :=
 /-- Every line one application of the law named `name` can write after the
 focus line of `d`, which is `k` zooms deep, at any depth up to `fuel` more
 zooms. `target` is the line the step should reach, used only to fill in
-variables the match leaves unconstrained. -/
+variables the match leaves unconstrained.
+
+A zoom into a segment of an association is never followed by another zoom. What
+is inside the segment is an operand or a shorter segment of the association
+itself, so the level above zooms to it directly: the direction, the names rebound
+and the facts gained are the same, and what is written differs at most in how the
+association is bracketed. Without this, every nest of segments is a path of its
+own, and their number is exponential in the number of operands. Paths are only
+left out, so no step is accepted that the full search would refuse. -/
 def reachFrom (name : String) (target src : Expr) :
     List Part → Nat → Nat → Doc → List Reach
   | path, k, fuel, d =>
@@ -261,9 +269,9 @@ def reachFrom (name : String) (target src : Expr) :
                                         path := path.reverse, sugg := s, bind := b } }
             | .error _ => none
           | .error _ => none
-      let deeper := match fuel with
-        | 0 => []
-        | f + 1 =>
+      let deeper := match fuel, path with
+        | 0, _ | _, .segment _ _ :: _ => []
+        | f + 1, _ =>
             match d.focusLine? with
             | some fl =>
                 ((Doc.parts fl.expr).filter Part.zoomable).flatMap fun p =>
