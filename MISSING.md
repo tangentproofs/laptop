@@ -144,7 +144,7 @@ translate English, and have no single formal statement: in §10.1 these are 13,
 parts, named in their module's docstring (4's succinctness, 11(e)–(f),
 15(b)–(d), 19's discussion, 29(c)–(f)).
 
-In §10.4 the proofs are written in aPToP's own notation, as calculation files
+Several §10.4 proofs are written in aPToP's own notation, as calculation files
 (`Aptop/Exercises/calc/`), checked step by step by the Ampheck kernel and
 translated into Lean theorems by `ampheck_proofs` (`Aptop.Exercises.Calc`):
 121, 136 and 137 (all parts), 139 and 140 (a specification file and an
