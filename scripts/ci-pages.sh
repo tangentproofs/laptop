@@ -11,6 +11,10 @@ python3 scripts/test_dining_steps.py
 # requirement of the FastExp and rational certificates, with one Lean worker.
 LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck
 
+# The calculations of the exercises and of the dining philosophers, each step proved in
+# Lean. The site does not import them, so nothing else builds them.
+time LEAN_NUM_THREADS=1 lake build Aptop.Exercises.Calc Aptop.Examples.Dining.Calc
+
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get
 
