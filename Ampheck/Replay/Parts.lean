@@ -43,6 +43,21 @@ def refused (a hint op b : String) : Bool :=
 #guard refused "A. B ∧ C" "assignment by parts" "=" "(A. B) ∧ (A. C)"
 #guard refused "x:= y. A. B ∧ C" "assignment by parts" "=" "(x:= y. A. B) ∧ (x:= y. A. C)"
 #guard refused "(A. B) ∧ (A. C)" "assignment by parts" "=" "A. B ∧ C"
+-- An implicit assignment can have many outcomes: `x:= x′` leaves x unconstrained.
+-- Its two copies can choose 0 and 1 separately, while their conjunction cannot.
+#guard refused "x:= x′. x = 0 ∧ x = 1" "assignment by parts" "="
+  "(x:= x′. x = 0) ∧ (x:= x′. x = 1)"
+#guard refused "(x:= x′. x = 0) ∧ (x:= x′. x = 1)" "assignment by parts" "="
+  "x:= x′. x = 0 ∧ x = 1"
+-- A poststate dependency inside a value's condition is not deterministic either.
+#guard refused "x:= if x′ = 0 then 0 else 1 fi. A ∧ B" "assignment by parts" "="
+  "(x:= if x′ = 0 then 0 else 1 fi. A) ∧ (x:= if x′ = 0 then 0 else 1 fi. B)"
+-- Named specifications can hide poststate dependencies in a value's condition.
+#guard refused "x:= if A then 0 else 1 fi. A ∧ B" "assignment by parts" "="
+  "(x:= if A then 0 else 1 fi. A) ∧ (x:= if A then 0 else 1 fi. B)"
+-- An ordinary condition on the initial state still determines one outcome.
+#guard step "x:= if x = 0 then 0 else 1 fi. A ∧ B" "assignment by parts" "="
+  "(x:= if x = 0 then 0 else 1 fi. A) ∧ (x:= if x = 0 then 0 else 1 fi. B)"
 -- Different assignments are not shared, and a disjunction is not two parts.
 #guard refused "(x:= 1. A) ∧ (x:= 2. B)" "assignment by parts" "=" "x:= 1. A ∧ B"
 #guard refused "(x:= y. A) ∧ (y:= x. B)" "assignment by parts" "=" "x:= y. A ∧ B"

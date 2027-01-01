@@ -2436,7 +2436,7 @@
   {
    "id": "s34",
    "title": "Result and time together",
-   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. The calculations that you saw are about whole numbers. No power and no logarithm is proved again: each of the six joins two that we have. A second checker proved every refinement for rational x and z, too.",
+   "narration": "The result and the time use the same refinements, so we can join them. Nothing is open. The answer is x to the y, and the time is at most log y. The calculations use rational x and z, and natural y and t. No power and no logarithm is proved again: each of the six joins two that we have. A second checker proves the same calculation steps again.",
    "dur": 22,
    "slides": [
     56,

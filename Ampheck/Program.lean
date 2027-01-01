@@ -350,10 +350,12 @@ identifier, conjunct and value each one used). -/
 def onePoint (e : Expr) : List Expr := (onePointAll e).map (·.2.2.2.2)
 
 /-- Whether an expression is an assignment to a state variable, of a value that its
-domain can take. -/
+domain can take and that depends only on the initial state. A value mentioning a
+final state (even through a named specification) need not determine one outcome. -/
 def isAssign (p : Prog) (bound : List (String × Expr)) : Expr → Bool
   | .bin .assign (.var x) v =>
       p.state.any (·.1 == x) && p.numericWellFormed bound (.bin .assign (.var x) v)
+        && p.isPlain v && !(p.state.any fun (y, _) => v.occurs (prime y))
   | _ => false
 
 /-- How many assignments two chains both begin with. -/
