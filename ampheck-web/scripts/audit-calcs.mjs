@@ -17,7 +17,7 @@ if (!existsSync(calcLoadPath)) {
   console.error('Build client first: (cd ampheck-web && npm run build)');
   process.exit(2);
 }
-const { parseCalcTheorems, theoremToScript, scriptFailureReason, BOOK_CALCS, PICKER_EXAMPLES } =
+const { parseCalcTheorems, theoremToScript, scriptFailureReason, passCalcsFromManifest, BOOK_CALCS, PICKER_EXAMPLES } =
   await import(pathToFileURL(calcLoadPath).href);
 
 const ampheckBin = process.env.AMPHECK_BIN || join(repoRoot, '.lake/build/bin/ampheck');
@@ -81,7 +81,11 @@ async function replay(k, lines) {
 }
 
 const files = readdirSync(examplesDir).filter((f) => f.endsWith('.calc')).sort();
-const pickerIds = new Set(BOOK_CALCS.map((b) => b.id));
+const manifest = JSON.parse(readFileSync(join(examplesDir, 'manifest.json'), 'utf8'));
+const pickerIds = new Set([...BOOK_CALCS, ...passCalcsFromManifest(manifest)].map((b) => b.id));
+for (const id of pickerIds) {
+  if (!files.includes(`${id}.calc`)) throw new Error(`passing picker entry has no calc: ${id}`);
+}
 const rows = [];
 console.log('ampheck:', ampheckBin);
 const k = new Kernel();

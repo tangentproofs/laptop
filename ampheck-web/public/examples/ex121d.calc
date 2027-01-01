@@ -1,9 +1,6 @@
-# MISSING stub — §10.4 Ex.121(d)
-# blocker: grammar
-# next: Write .calc from Aptop/Exercises/calc/ch4.calc and audit
+# aPToP Exercise 121(d) — checked program calculation.
 # Source: Aptop/Exercises/calc/ch4.calc
 
-# Stub from Aptop/Exercises/calc/ch4.calc (may not apply cleanly in Ampheck).
 laws boolean
 
 state x, y: int
