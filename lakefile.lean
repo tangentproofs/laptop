@@ -11,7 +11,7 @@ require b4 from git
 
 -- Mathlib last so its transitive pins win for `lake exe cache get` hashes.
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4" @ "09a9e06e4e5ccd5b783f25e52ad3ebecfb1e2d68"
+  "https://github.com/leanprover-community/mathlib4" @ "v4.35.0-rc1"
 
 package «Aptop» where
   precompileModules := false
