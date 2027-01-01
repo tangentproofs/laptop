@@ -150,3 +150,8 @@ theorem lift by assignment: (x:= y. x < 1) ≡ y < 1
 theorem halve: (x:= x/2. x < z) ≡ x/2 < z
     x:= x/2. x < z    substitution law
 =   x/2 < z
+
+# The right process copies the original x while the left halves it.
+theorem halve and copy: (x:= x/2 || z:= x) ≡ x′ = x/2 ∧ z′ = x ∧ y′ = y
+    x:= x/2 || z:= x    concurrent composition
+=   x′ = x/2 ∧ z′ = x ∧ y′ = y
