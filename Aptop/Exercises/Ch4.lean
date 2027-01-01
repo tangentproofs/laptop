@@ -1,16 +1,25 @@
 import Aptop.Exercises.Basic
+import Aptop.ProgramTheory.Programs
+import Aptop.Concurrency.ListConcurrency
 
 namespace Aptop.Exercises.Ch4
 
 open Aptop.Exercises
+open Aptop.ProgramTheory Aptop.ProgramTheory.Spec
+open Aptop.DataStructures
 
 /-! aPToP Exercise 121 is proved as a calculation in aPToP's notation (`Aptop.Exercises.Calc`):
 all eleven parts, `Aptop.Exercises.Calc.Ch4.ex121a` … `ex121k`, from `calc/ch4.calc`. -/
 
-/-- aPToP Exercise 122: Prove speci cation S is satis able for prestate σ if and only if (S. ⊤) . Note: ⊤ is the -/
-theorem exercise_122 : Statement 122 := by
-  -- exercise 122: statement only, proof deferred
-  sorry
+/-- **Exercise 122**: `S` is satisfiable for prestate `s` exactly when
+`S. ⊤` holds. The latter is independent of the final state `s'`. -/
+theorem exercise_122 {σ : Type*} (S : Spec σ) (s s' : σ) :
+    Satisfiable S s ↔ seq S top s s' := by
+  constructor
+  · rintro ⟨m, h⟩
+    exact ⟨m, h, trivial⟩
+  · rintro ⟨m, h, _⟩
+    exact ⟨m, h⟩
 
 /-- aPToP Exercise 123: Let x be an integer state variable. Is the following speci cation implementable? -/
 theorem exercise_123 : Statement 123 := by
@@ -249,22 +258,41 @@ theorem exercise_171 : Statement 171 := by
   -- exercise 171: statement only, proof deferred
   sorry
 
-/-- aPToP Exercise 172: √ (maximum item) Write a program to nd the maximum item in a list.
-Already has a formal development elsewhere in `Aptop/` (Exercise 172). -/
-theorem exercise_172 : Statement 172 := by
-  -- exercise 172: statement only, proof deferred
-  sorry
+/-- **Exercise 172** (maximum item): the existing segment-concurrent
+refinement, including its exact logarithmic time. The recursive calls are
+specifications, as in `ListConc.findmax_refines`; this does not assert a
+separate executable implementation. -/
+theorem exercise_172 (i j : ℕ) :
+    Refines (Aptop.Concurrency.ListConc.findmax i j)
+      (cond (fun _ => j - i = 1) ok
+        (seq Aptop.Concurrency.ListConc.tick
+          (seq (Aptop.Concurrency.ListConc.parSeg i
+            (Aptop.Concurrency.ListConc.mid i j) j
+            (Aptop.Concurrency.ListConc.findmax i (Aptop.Concurrency.ListConc.mid i j))
+            (Aptop.Concurrency.ListConc.findmax (Aptop.Concurrency.ListConc.mid i j) j))
+            (Aptop.Concurrency.ListConc.assignItem i fun s =>
+              max (s.L i) (s.L (Aptop.Concurrency.ListConc.mid i j)))))) :=
+  Aptop.Concurrency.ListConc.findmax_refines i j
 
 /-- aPToP Exercise 173: (list comparison) Using item comparison but not list comparison, write a program to -/
 theorem exercise_173 : Statement 173 := by
   -- exercise 173: statement only, proof deferred
   sorry
 
-/-- aPToP Exercise 174: √ (list summation) Write a program to nd the sum of a list of numbers.
-Already has a formal development elsewhere in `Aptop/` (Exercise 174). -/
-theorem exercise_174 : Statement 174 := by
-  -- exercise 174: statement only, proof deferred
-  sorry
+/-- **Exercise 174** (list summation): initialization followed by the
+expanded recursive refinement. `B` remains the recursive specification;
+its integer index bounds are explicit in `ListSummation.B`, matching the
+existing development's account of the book's implicit bounds. -/
+theorem exercise_174 (L : HList ℤ) :
+    Refines (ListSummation.A L)
+      (seq (assign ListSummation.SV.s fun _ => 0)
+        (seq (assign ListSummation.SV.n fun _ => 0)
+          (cond (fun st => st ListSummation.SV.n = ListSummation.len L) ok
+            (seq (assign ListSummation.SV.s fun st =>
+                st ListSummation.SV.s + L.at (st ListSummation.SV.n).toNat)
+              (seq (assign ListSummation.SV.n fun st => st ListSummation.SV.n + 1)
+                (ListSummation.B L)))))) :=
+  ListSummation.refine_A_expanded L
 
 /-- aPToP Exercise 175: (alternating sum) Write a program to nd the alternating sum L 0 – L 1 + L 2 – L 3 + ... -/
 theorem exercise_175 : Statement 175 := by
@@ -937,10 +965,9 @@ end Aptop.Exercises.Ch4
 /-!
 # Exercises — Program Theory
 
-Statement-only stubs for aPToP §10.4 / book Ch.4 (book Chapter 10). Each theorem names an
-exercise; the body is `sorry` with an explicit deferred-proof marker.
-**No proofs** are attempted here. Already-formalized exercises elsewhere in
-`Aptop/` keep their real developments; these stubs are the Chapter 10
-inventory.
+Exercise 122 is proved here; 172 and 174 expose the existing recursive
+refinements as concrete theorems. The calculation proofs listed above are
+checked in `Aptop.Exercises.Calc`. All other entries remain statement-only
+inventory stubs with explicit deferred-proof markers.
 -/
 

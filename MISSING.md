@@ -130,13 +130,13 @@ so “missing” is not confused with “unfinished demo”:
 | 10.1 | Basic Theories | `Aptop.Exercises.Ch1` | 37 | 27 | 10 | 0 |
 | 10.2 | Basic Data Structures | `Aptop.Exercises.Ch2` | 28 | 16 | 12 | 0 |
 | 10.3 | Function Theory | `Aptop.Exercises.Ch3` | 52 | 38 | 14 | 0 |
-| 10.4 | Program Theory | `Aptop.Exercises.Ch4` | 185 | 5 | | 180 |
+| 10.4 | Program Theory | `Aptop.Exercises.Ch4` | 185 | 8 | | 177 |
 | 10.5 | Programming Language | `Aptop.Exercises.Ch5` | 60 | | | 60 |
 | 10.6 | Recursive Definition | `Aptop.Exercises.Ch6` | 55 | | | 55 |
 | 10.7 | Theory Design and Implementation | `Aptop.Exercises.Ch7` | 55 | | | 55 |
 | 10.8 | Concurrency | `Aptop.Exercises.Ch8` | 18 | | | 18 |
 | 10.9 | Interaction | `Aptop.Exercises.Ch9` | 39 | | | 39 |
-| | **Total** | | **533** | **90** | **36** | **407** |
+| | **Total** | | **533** | **93** | **36** | **404** |
 
 *Informal* exercises ask to design notation, to explain in words, or to
 translate English, and have no single formal statement: in §10.1 these are 13,
@@ -153,5 +153,13 @@ implementation extending it) are proved.
 Numbering follows the book’s Chapter 10. Exercise **94** is in the book (the
 earlier inventory missed it, and it is now proved); **393** does not appear in
 this edition. A minority of exercises already
-have real developments under `Aptop/**` (e.g. 172, 174, 255, 491, …); the
-Chapter 10 stubs remain as inventory only.
+have real developments under `Aptop/**` (e.g. 172, 174, 255, 491, …).
+Where not yet connected to those developments, Chapter 10 stubs remain as
+inventory only. The remaining 404 stubs are tracked in
+[issue #107](https://github.com/tangentproofs/laptop/issues/107).
+
+Exercise 122 now states and proves the satisfiability/sequential-composition
+equivalence. Exercises 172 and 174 now expose the existing maximum-item and
+list-summation refinements with concrete statements in `Aptop.Exercises.Ch4`.
+Their recursive calls remain specifications, as documented in the source
+developments; no new executable-program or termination claim is made.
