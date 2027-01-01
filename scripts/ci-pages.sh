@@ -9,17 +9,26 @@ python3 scripts/test_dining_steps.py
 
 # Check Ampheck, its replays and its command line, including the no-automation
 # requirement of the FastExp and rational certificates, with one Lean worker.
-LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck
+LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck \
+  Ampheck.Replay.Parts Ampheck.Proofs.FastExp Ampheck.Replay.Power Ampheck.Replay.Context
+LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --selftest
+LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --check=Ampheck/Proofs/fastexp-both.calc
+LEAN_NUM_THREADS=1 .lake/build/bin/ampheck --check=Ampheck/Proofs/parts.calc
 
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get
 
+# These calculations are not imported by the site (see PR #86).
+LEAN_NUM_THREADS=1 lake build Aptop.Exercises.Calc Aptop.Examples.Dining.Calc
+
+# Reproduce the video files using the checked calculations and the interpreter.
+LEAN_NUM_THREADS=1 lake build Aptop.Examples.FastExp.Setup interp
+python3 scripts/fastexp_steps.py --check
+
 lake exe vbp build
 
-# The interpreter's command line and its self-test. The site does not import it. Lean
-# evaluates it here, because linking `interp` would compile all the Mathlib it imports.
-lake build InterpMain
-lake env lean --run InterpMain.lean --selftest
+# The interpreter's command line and its self-test.
+LEAN_NUM_THREADS=1 .lake/build/bin/interp --selftest
 
 # Post-build UX: stable statement permalinks + drill-down TOC.
 python3 scripts/enhance-site-ux.py
