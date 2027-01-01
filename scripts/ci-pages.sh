@@ -32,6 +32,7 @@ LEAN_NUM_THREADS=1 lake build Aptop.Exercises
 # Reproduce the video files using the checked calculations and the interpreter.
 LEAN_NUM_THREADS=1 lake build Aptop.Examples.FastExp.Setup interp
 python3 scripts/fastexp_steps.py --check
+python3 scripts/dining_steps.py --check
 
 lake exe vbp build
 
