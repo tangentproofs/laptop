@@ -14,6 +14,9 @@ LEAN_NUM_THREADS=1 lake build Ampheck AmpheckReplay ampheck
 # Always fetch Mathlib (and other) oleans from cache — never compile Mathlib from scratch.
 lake exe cache get
 
+# The site generator does not import the Chapter 10 inventory. Check it directly.
+LEAN_NUM_THREADS=1 lake build Aptop.Exercises
+
 lake exe vbp build
 
 # The interpreter's command line and its self-test. The site does not import it. Lean
